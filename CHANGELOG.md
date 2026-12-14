@@ -7,6 +7,11 @@ Todas as mudanças relevantes deste projeto são registradas aqui, seguindo
 ## [Não lançado]
 
 ### Adicionado
+- MVP somente leitura completo: comando `sync` (servidores → canais →
+  mensagens → anexos → pastas `servidor/canal/data` + `manifest.json` com
+  sha256 e deduplicação), adaptadores de armazenamento local e Dropbox
+  (Ports & Adapters), tipos no front-end e `docs/mvp-readonly.md`.
+  Tokens somente por variáveis de ambiente; testes sem rede real.
 - SSO com Discord (OAuth2, escopo `identify`): fluxo authorize/callback,
   troca de code no back-end, leitura de `/users/@me`, sessão em cookie
   assinado HttpOnly, handlers agnósticos de framework, tipos no front-end

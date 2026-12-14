@@ -189,6 +189,11 @@ class DiscordClient:
         data = self._get_json(f"/channels/{channel_id}/messages", {"limit": limit})
         return [Message.from_dict(m) for m in data]
 
+    def fetch_attachment_bytes(self, attachment: Attachment) -> bytes:
+        """Bytes do anexo via CDN; o token do bot NÃO é enviado."""
+        request = HttpRequest(method="GET", url=attachment.url, headers={"User-Agent": USER_AGENT})
+        return self._transport(request)
+
     def download_attachment(self, attachment: Attachment, dest_dir: str | Path) -> Path:
         """Baixa um anexo para dest_dir. O token NÃO vai para a CDN do Discord."""
         dest = Path(dest_dir)

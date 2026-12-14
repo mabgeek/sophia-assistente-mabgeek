@@ -56,3 +56,5 @@ junto ao código.
 - Não inventar funcionalidade: o que é planejado entra marcado como
   **planejado**, com a fase correspondente.
 - Segredo nenhum em documento: token e URL de webhook só no cofre seguro.
+
+- [MVP somente leitura](mvp-readonly.md) — Discord → arquivo organizado/Dropbox.

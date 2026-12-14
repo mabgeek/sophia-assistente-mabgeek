@@ -66,3 +66,30 @@ export const SSO_ME_PATH = "/auth/me";
 export function formatSsoUser(user: SsoUser): string {
   return `${user.display_name} (@${user.username})`;
 }
+
+/** MVP somente leitura: entrada do manifest de arquivos organizados. */
+export interface ArchiveEntry {
+  guild_id: string;
+  guild_name: string;
+  channel_id: string;
+  channel_name: string;
+  message_id: string;
+  attachment_id: string;
+  filename: string;
+  path: string;
+  size: number;
+  sha256: string;
+  timestamp: string;
+  author: string;
+}
+
+export interface ArchiveManifest {
+  generated_at: string;
+  total: number;
+  entries: ArchiveEntry[];
+}
+
+/** Resume o manifest do MVP para exibição no painel. */
+export function formatManifestSummary(manifest: ArchiveManifest): string {
+  return `${manifest.total} arquivo(s) organizados até ${manifest.generated_at.slice(0, 16).replace("T", " ")}`;
+}
