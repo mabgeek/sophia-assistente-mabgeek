@@ -6,6 +6,13 @@ Todas as mudanças relevantes deste projeto são registradas aqui, seguindo
 
 ## [Não lançado]
 
+### Adicionado
+- SSO com Discord (OAuth2, escopo `identify`): fluxo authorize/callback,
+  troca de code no back-end, leitura de `/users/@me`, sessão em cookie
+  assinado HttpOnly, handlers agnósticos de framework, tipos no front-end
+  TypeScript e documentação de configuração em `docs/sso-discord.md`.
+  Credenciais somente por variáveis de ambiente; testes sem rede real.
+
 ## [0.8.0] - 2026-12-14
 
 ### Adicionado

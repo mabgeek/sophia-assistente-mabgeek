@@ -1,0 +1,75 @@
+"""Serviço de SSO: orquestra authorize → callback → sessão (camada de serviço)."""
+
+from __future__ import annotations
+
+import secrets
+from dataclasses import dataclass
+
+from ..client import Transport
+from .config import SsoConfig
+from .domain import DiscordUser, Session
+from .oauth import DiscordOAuthClient, OAuthError
+from .session import InvalidSessionError, SessionCodec
+
+
+@dataclass(frozen=True)
+class LoginStart:
+    """Início do login: URL do Discord + state para cookie anti-CSRF."""
+
+    authorize_url: str
+    state: str
+
+
+@dataclass(frozen=True)
+class LoginResult:
+    """Login concluído: usuário, sessão e token do cookie de sessão."""
+
+    user: DiscordUser
+    session: Session
+    session_token: str
+
+
+class SsoService:
+    """Fluxo OAuth2 do Discord com sessão assinada da Sophia."""
+
+    def __init__(
+        self,
+        config: SsoConfig,
+        *,
+        oauth_client: DiscordOAuthClient | None = None,
+        transport: Transport | None = None,
+    ) -> None:
+        self.config = config
+        self._oauth = oauth_client or DiscordOAuthClient(config, transport=transport)
+        self.codec = SessionCodec(config)
+
+    @classmethod
+    def from_env(cls, *, transport: Transport | None = None) -> SsoService:
+        return cls(SsoConfig.from_env(), transport=transport)
+
+    def begin_login(self) -> LoginStart:
+        state = self.codec.sign_state(secrets.token_urlsafe(32))
+        return LoginStart(authorize_url=self._oauth.authorize_url(state), state=state)
+
+    def complete_login(
+        self, *, code: str | None, state: str | None, expected_state: str | None
+    ) -> LoginResult:
+        """Valida o state, troca o code no back-end e abre a sessão."""
+        if not code:
+            raise OAuthError("Callback sem authorization code.")
+        if not state or state != expected_state or not self.codec.verify_state(state):
+            raise OAuthError("State inválido no callback (possível CSRF); refaça o login.")
+        tokens = self._oauth.exchange_code(code)
+        user = self._oauth.current_user(tokens.access_token)
+        token, session = self.codec.encode(user)
+        return LoginResult(user=user, session=session, session_token=token)
+
+    def current_session(self, session_token: str | None) -> Session:
+        """Sessão válida a partir do cookie; levanta InvalidSessionError se não."""
+        return self.codec.decode(session_token)
+
+    def current_user_or_none(self, session_token: str | None) -> DiscordUser | None:
+        try:
+            return self.current_session(session_token).user
+        except InvalidSessionError:
+            return None

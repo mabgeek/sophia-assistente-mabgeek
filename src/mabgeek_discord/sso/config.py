@@ -1,0 +1,62 @@
+"""Configuração do SSO somente por variáveis de ambiente (sem segredos no código)."""
+
+from __future__ import annotations
+
+import os
+from collections.abc import Mapping
+from dataclasses import dataclass, field
+
+CLIENT_ID_ENV = "DISCORD_CLIENT_ID"
+CLIENT_SECRET_ENV = "DISCORD_CLIENT_SECRET"
+REDIRECT_URI_ENV = "DISCORD_REDIRECT_URI"
+SESSION_SECRET_ENV = "SOPHIA_SESSION_SECRET"
+SCOPES_ENV = "DISCORD_OAUTH_SCOPES"
+SESSION_TTL_ENV = "SOPHIA_SESSION_TTL_SECONDS"
+COOKIE_SECURE_ENV = "SOPHIA_COOKIE_SECURE"
+
+DEFAULT_SCOPES = ("identify",)
+DEFAULT_SESSION_TTL_SECONDS = 7 * 24 * 60 * 60  # 7 dias
+SESSION_COOKIE_NAME = "sophia_session"
+STATE_COOKIE_NAME = "sophia_oauth_state"
+
+
+class MissingSsoConfigError(RuntimeError):
+    """Variável de ambiente obrigatória do SSO não definida."""
+
+
+@dataclass(frozen=True)
+class SsoConfig:
+    """Credenciais e parâmetros do OAuth2 do Discord + sessão da Sophia."""
+
+    client_id: str
+    client_secret: str = field(repr=False)
+    redirect_uri: str = ""
+    session_secret: str = field(default="", repr=False)
+    scopes: tuple[str, ...] = DEFAULT_SCOPES
+    session_ttl_seconds: int = DEFAULT_SESSION_TTL_SECONDS
+    cookie_secure: bool = True
+
+    @classmethod
+    def from_env(cls, env: Mapping[str, str] | None = None) -> SsoConfig:
+        source = os.environ if env is None else env
+        values = {
+            name: (source.get(name) or "").strip()
+            for name in (CLIENT_ID_ENV, CLIENT_SECRET_ENV, REDIRECT_URI_ENV, SESSION_SECRET_ENV)
+        }
+        missing = [name for name, value in values.items() if not value]
+        if missing:
+            raise MissingSsoConfigError(
+                "Configuração do SSO incompleta; defina no ambiente: " + ", ".join(missing)
+            )
+        scopes = tuple((source.get(SCOPES_ENV) or " ".join(DEFAULT_SCOPES)).split())
+        ttl_raw = (source.get(SESSION_TTL_ENV) or "").strip()
+        secure_raw = (source.get(COOKIE_SECURE_ENV) or "true").strip().lower()
+        return cls(
+            client_id=values[CLIENT_ID_ENV],
+            client_secret=values[CLIENT_SECRET_ENV],
+            redirect_uri=values[REDIRECT_URI_ENV],
+            session_secret=values[SESSION_SECRET_ENV],
+            scopes=scopes or DEFAULT_SCOPES,
+            session_ttl_seconds=int(ttl_raw) if ttl_raw else DEFAULT_SESSION_TTL_SECONDS,
+            cookie_secure=secure_raw not in ("0", "false", "no", "off"),
+        )
