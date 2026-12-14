@@ -112,9 +112,9 @@
   <div class="logo">S</div>
   <div>
     <h1>Sophia — Gerador de Embeds</h1>
-    <p>Monte embeds e componentes do Discord: publique via webhook ou prepare botões/menus para o bot Sophia.</p>
+    <p>Monte embeds e componentes do Discord, use templates, agende localmente e publique via webhook ou prepare botões/menus para o bot Sophia.</p>
   </div>
-  <div class="badge">MabGeek · Fase 2</div>
+  <div class="badge">MabGeek · Fase 3</div>
 </header>
 
 <main>
@@ -215,7 +215,76 @@
     </div>
 
     <div class="card">
-      <h2><span>5.</span> Publicar via webhook</h2>
+      <h2><span>5.</span> Templates <span style="color:var(--muted);font-weight:400">(fase 3)</span></h2>
+      <div class="hint">Salve o payload atual como template reutilizável, com variáveis
+      <code>{{titulo}}</code>, <code>{{url}}</code> etc. Templates ficam no navegador
+      (<code>localStorage</code>, <strong>sem</strong> URL de webhook) e podem ser exportados/importados em JSON.</div>
+      <label for="template_select">Template</label>
+      <select id="template_select"></select>
+      <label for="template_name">Nome do novo template</label>
+      <input type="text" id="template_name" placeholder="Ex.: 📣 Anúncio semanal">
+      <label for="template_vars">Variáveis (uma por linha, formato <code>nome=valor</code>)</label>
+      <textarea id="template_vars" rows="3" placeholder="titulo=Novidade da semana&#10;url=https://mabgeek.com.br"></textarea>
+      <div class="actions">
+        <button type="button" class="btn-ghost" id="template_apply">Aplicar template</button>
+        <button type="button" class="btn-ghost" id="template_save">Salvar atual como template</button>
+        <button type="button" class="btn-ghost" id="template_delete">Excluir template</button>
+      </div>
+      <div class="actions">
+        <button type="button" class="btn-ghost" id="templates_export">Exportar templates (JSON)</button>
+        <button type="button" class="btn-ghost" id="templates_import_btn">Importar templates</button>
+      </div>
+      <input type="file" id="templates_import_file" accept="application/json,.json" hidden>
+    </div>
+
+    <div class="card">
+      <h2><span>6.</span> Mensagem agendada <span style="color:var(--muted);font-weight:400">(local · fase 3)</span></h2>
+      <div class="notice"><strong>⏰ Agendamento local:</strong> dispara somente com esta página
+      <strong>aberta</strong> e a URL do webhook preenchida no passo 8 (a URL nunca é salva).
+      Agendamento 24h, com a página fechada, exige o bot/servidor Sophia — etapa futura.</div>
+      <label for="schedule_name">Nome do agendamento</label>
+      <input type="text" id="schedule_name" placeholder="Ex.: Anúncio de sábado">
+      <div class="row">
+        <div><label for="schedule_at">Data/hora</label>
+        <input type="datetime-local" id="schedule_at"></div>
+        <div><label for="schedule_recurrence">Repetição</label>
+        <select id="schedule_recurrence">
+          <option value="once">Uma vez</option>
+          <option value="daily">Diariamente</option>
+          <option value="weekly">Semanalmente</option>
+        </select></div>
+      </div>
+      <div class="actions">
+        <button type="button" class="btn-ghost" id="schedule_add">Agendar mensagem atual</button>
+        <button type="button" class="btn-ghost" id="schedules_export">Exportar agendamentos (JSON)</button>
+        <button type="button" class="btn-ghost" id="schedules_import_btn">Importar agendamentos</button>
+      </div>
+      <input type="file" id="schedules_import_file" accept="application/json,.json" hidden>
+      <div id="schedule_list" class="hint"></div>
+    </div>
+
+    <div class="card">
+      <h2><span>7.</span> Components V2 <span style="color:var(--muted);font-weight:400">(fase 3)</span></h2>
+      <label class="switch"><input type="checkbox" id="v2_enabled"> Usar Components V2 (container) nesta mensagem</label>
+      <div class="hint">Com Components V2 o Discord <strong>não aceita</strong> texto (<code>content</code>)
+      nem embeds na mesma mensagem: o conteúdo vai nos blocos abaixo. Botões/menus do passo 4
+      entram dentro do container; interativos continuam exigindo o bot/Gateway.</div>
+      <label for="v2_heading">Título (Text Display, aceita markdown)</label>
+      <input type="text" id="v2_heading" placeholder="## 🎮 Novidades da MabGeek">
+      <label for="v2_body">Texto principal (Text Display)</label>
+      <textarea id="v2_body" rows="3" placeholder="Confira as **novidades** da semana!"></textarea>
+      <label class="switch"><input type="checkbox" id="v2_separator"> Separador após o texto</label>
+      <label for="v2_section_text">Seção com thumbnail — texto (opcional)</label>
+      <textarea id="v2_section_text" rows="2" placeholder="Texto da seção…"></textarea>
+      <label for="v2_section_thumbnail">Thumbnail da seção (URL, opcional)</label>
+      <input type="url" id="v2_section_thumbnail" placeholder="https://…/thumb.png">
+      <label for="v2_gallery">Galeria de imagens (uma URL por linha, máx. 10)</label>
+      <textarea id="v2_gallery" rows="3" placeholder="https://…/imagem1.png"></textarea>
+      <label class="switch"><input type="checkbox" id="v2_spoiler"> Container como spoiler</label>
+    </div>
+
+    <div class="card">
+      <h2><span>8.</span> Publicar via webhook</h2>
       <label for="webhook_url">URL do webhook do Discord</label>
       <input type="password" id="webhook_url" placeholder="https://discord.com/api/webhooks/…" autocomplete="off" spellcheck="false">
       <div class="hint">🔒 A URL do webhook é um segredo: ela <strong>não</strong> é salva no navegador (sem localStorage) e só é usada no envio. Nunca compartilhe essa URL.</div>
@@ -412,17 +481,20 @@ function isInteractiveComponent(component) {
 }
 
 function hasInteractiveComponents(payload) {
-  return (payload.components || []).some(row =>
-    (row.components || []).some(isInteractiveComponent));
+  const walk = items => (items || []).some(item =>
+    isInteractiveComponent(item) || walk(item.components));
+  return walk(payload.components);
 }
 
 // Remove componentes interativos (mantém botões de link) para envio via webhook.
 function stripInteractiveComponents(payload) {
   const copy = JSON.parse(JSON.stringify(payload));
   if (!copy.components) return copy;
-  copy.components = copy.components
-    .map(row => ({ ...row, components: (row.components || []).filter(c => !isInteractiveComponent(c)) }))
-    .filter(row => row.components.length);
+  const strip = items => (items || [])
+    .map(item => item.components ? { ...item, components: strip(item.components) } : item)
+    .filter(item => !isInteractiveComponent(item) &&
+      !(item.type === 1 && !(item.components || []).length));
+  copy.components = strip(copy.components);
   if (!copy.components.length) delete copy.components;
   return copy;
 }
@@ -572,6 +644,16 @@ function buildPayload(state) {
 
   const payload = {};
   const username = clean(state.username);
+  const componentsV2 = buildComponentsV2(state);
+  if (componentsV2.length) {
+    // Components V2: sem content/embeds na mesma mensagem (regra do Discord).
+    if (username) payload.username = username;
+    const avatarV2 = clean(state.avatar_url);
+    if (avatarV2) payload.avatar_url = avatarV2;
+    payload.flags = IS_COMPONENTS_V2;
+    payload.components = componentsV2;
+    return payload;
+  }
   if (username) payload.username = username;
   const avatar = clean(state.avatar_url);
   if (avatar) payload.avatar_url = avatar;
@@ -601,9 +683,16 @@ function validatePayload(payload) {
   if (payload.username && payload.username.length > LIMITS.username)
     errors.push("Nome do webhook passa de " + LIMITS.username + " caracteres.");
   const embed = payload.embeds && payload.embeds[0];
+  const isV2 = !!(payload.flags & IS_COMPONENTS_V2);
   if (!embed && !payload.content && !(payload.components && payload.components.length))
     errors.push("Preencha ao menos o conteúdo da mensagem, algum item do embed ou um componente.");
-  errors.push(...validateComponents(payload.components));
+  if (isV2) {
+    if (payload.content || (payload.embeds && payload.embeds.length))
+      errors.push("Components V2 não pode ir junto de content/embeds na mesma mensagem.");
+    errors.push(...validateComponentsV2(payload.components));
+  } else {
+    errors.push(...validateComponents(payload.components));
+  }
   if (embed) {
     if (embed.title && embed.title.length > LIMITS.title)
       errors.push("Título passa de " + LIMITS.title + " caracteres.");
@@ -628,6 +717,277 @@ function validatePayload(payload) {
   }
   return errors;
 }
+
+/* ===== Fase 3: templates, agendamento local e Components V2 =====
+   Padrões: funções puras (sem DOM/rede), Repository via serialização JSON
+   e validação separada da construção — mesma arquitetura das fases 1–2. */
+const IS_COMPONENTS_V2 = 1 << 15; // flag oficial do Discord (32768)
+const COMPONENT_TYPES = { actionRow: 1, button: 2, stringSelect: 3, section: 9,
+  textDisplay: 10, thumbnail: 11, mediaGallery: 12, separator: 14, container: 17 };
+const RECURRENCES = ["once", "daily", "weekly"];
+
+// Remove segredos (URL de webhook/token) de qualquer objeto exportável.
+function stripSecrets(value) {
+  if (Array.isArray(value)) return value.map(stripSecrets);
+  if (value && typeof value === "object") {
+    const out = {};
+    for (const [key, item] of Object.entries(value)) {
+      if (/webhook|token|secret|password/i.test(key)) continue;
+      out[key] = stripSecrets(item);
+    }
+    return out;
+  }
+  return value;
+}
+const cloneJson = value => JSON.parse(JSON.stringify(value == null ? null : value));
+
+/* --- Templates --- */
+function templateVariables(payload) {
+  const found = new Set();
+  const scan = value => {
+    if (typeof value === "string")
+      for (const m of value.matchAll(/\{\{\s*([A-Za-z0-9_.-]+)\s*\}\}/g)) found.add(m[1]);
+    else if (Array.isArray(value)) value.forEach(scan);
+    else if (value && typeof value === "object") Object.values(value).forEach(scan);
+  };
+  scan(payload);
+  return [...found].sort();
+}
+function applyTemplateVariables(payload, variables) {
+  const vars = variables || {};
+  const fill = value => {
+    if (typeof value === "string")
+      return value.replace(/\{\{\s*([A-Za-z0-9_.-]+)\s*\}\}/g,
+        (whole, name) => (name in vars ? String(vars[name]) : whole));
+    if (Array.isArray(value)) return value.map(fill);
+    if (value && typeof value === "object") {
+      const out = {};
+      for (const [k, v] of Object.entries(value)) out[k] = fill(v);
+      return out;
+    }
+    return value;
+  };
+  return fill(cloneJson(payload));
+}
+function createTemplate(name, payload, now) {
+  const cleanName = clean(name);
+  if (!cleanName) throw new Error("Template precisa de um nome.");
+  if (!payload || typeof payload !== "object" || Array.isArray(payload))
+    throw new Error("Template precisa de um payload válido.");
+  const created = now ? new Date(now) : new Date();
+  return { kind: "sophia-embed-template", version: 1, name: cleanName,
+    created_at: created.toISOString(), variables: templateVariables(payload),
+    payload: stripSecrets(cloneJson(payload)) };
+}
+function validateTemplate(template) {
+  const errors = [];
+  if (!template || typeof template !== "object") return ["Template inválido."];
+  if (!clean(template.name)) errors.push("Template sem nome.");
+  if (!template.payload || typeof template.payload !== "object")
+    errors.push("Template sem payload.");
+  else {
+    // Variáveis {{...}} são preenchidas com um valor neutro só para validar.
+    const probe = {};
+    for (const name of templateVariables(template.payload)) probe[name] = "https://example.com";
+    errors.push(...validatePayload(applyTemplateVariables(template.payload, probe))
+      .map(e => "Payload do template: " + e));
+  }
+  return errors;
+}
+function serializeTemplates(templates) {
+  return JSON.stringify({ kind: "sophia-embed-templates", version: 1,
+    templates: (templates || []).map(t => stripSecrets(cloneJson(t))) }, null, 2);
+}
+function parseTemplates(json) {
+  const data = typeof json === "string" ? JSON.parse(json) : json;
+  const list = Array.isArray(data) ? data : (data && data.templates);
+  if (!Array.isArray(list)) throw new Error("Arquivo de templates inválido: lista não encontrada.");
+  return list.map(item => {
+    const template = item && item.payload ? item : createTemplate(item && item.name, item && item.payload);
+    const errors = validateTemplate(template);
+    if (errors.length) throw new Error("Template \"" + (template.name || "?") + "\": " + errors.join(" "));
+    return { ...template, variables: templateVariables(template.payload),
+             payload: stripSecrets(template.payload) };
+  });
+}
+const BUILTIN_TEMPLATES = [
+  createTemplate("📣 Anúncio MabGeek", {
+    username: "Sophia | MabGeek", content: "{{mencao}}",
+    embeds: [{ title: "📣 {{titulo}}", description: "{{descricao}}", color: 0x7c5cff,
+      footer: { text: "MabGeek — Desenvolvimento" } }],
+    components: [{ type: 1, components: [
+      { type: 2, style: 5, label: "Saiba mais", url: "{{url}}" }] }]
+  }, "2026-12-14T00:00:00.000Z"),
+  createTemplate("🎮 Evento / live", {
+    username: "Sophia | MabGeek",
+    embeds: [{ title: "🎮 {{evento}}", description: "{{descricao}}", color: 0x248046,
+      fields: [{ name: "📅 Quando", value: "{{data_hora}}", inline: true },
+               { name: "📍 Onde", value: "{{local}}", inline: true }],
+      footer: { text: "MabGeek — Comunidade" } }]
+  }, "2026-12-14T00:00:00.000Z"),
+  createTemplate("🛒 Promoção da loja", {
+    username: "Sophia | MabGeek",
+    embeds: [{ title: "🛒 {{produto}}", description: "{{descricao}}", color: 0xda373c,
+      fields: [{ name: "💰 Preço", value: "{{preco}}", inline: true }],
+      footer: { text: "MabGeek — Loja" } }],
+    components: [{ type: 1, components: [
+      { type: 2, style: 5, label: "Comprar agora", url: "{{url}}" }] }]
+  }, "2026-12-14T00:00:00.000Z")
+];
+
+/* --- Mensagens agendadas (locais, sem bot) ---
+   O agendamento vive no navegador (localStorage, sem URL de webhook) ou em
+   JSON exportado. Só dispara com a página aberta e o webhook preenchido;
+   agendamento 24h de verdade exige o bot/servidor (fase futura). */
+function createSchedule(input, now) {
+  const runAt = new Date(input && input.run_at);
+  if (isNaN(runAt)) throw new Error("Agendamento precisa de data/hora válida.");
+  const recurrence = RECURRENCES.includes(input.recurrence) ? input.recurrence : "once";
+  if (!input.payload || typeof input.payload !== "object")
+    throw new Error("Agendamento precisa de um payload válido.");
+  const created = now ? new Date(now) : new Date();
+  return { kind: "sophia-scheduled-message", version: 1,
+    id: "sched-" + created.getTime().toString(36) + "-" +
+        Math.abs([...String(input.name || "")].reduce((a, c) => a * 31 + c.charCodeAt(0) | 0, 7)).toString(36),
+    name: clean(input.name) || "Mensagem agendada",
+    run_at: runAt.toISOString(), recurrence, enabled: input.enabled !== false,
+    created_at: created.toISOString(), last_run_at: null,
+    payload: stripSecrets(cloneJson(input.payload)) };
+}
+function validateSchedule(schedule) {
+  const errors = [];
+  if (!schedule || typeof schedule !== "object") return ["Agendamento inválido."];
+  if (isNaN(new Date(schedule.run_at))) errors.push("Data/hora do agendamento inválida.");
+  if (!RECURRENCES.includes(schedule.recurrence)) errors.push("Recorrência inválida (once/daily/weekly).");
+  if (!schedule.payload) errors.push("Agendamento sem payload.");
+  else errors.push(...validatePayload(schedule.payload).map(e => "Payload do agendamento: " + e));
+  return errors;
+}
+function nextRunAt(schedule, from) {
+  const base = new Date(schedule.run_at);
+  const reference = from ? new Date(from) : new Date();
+  if (isNaN(base)) return null;
+  if (schedule.recurrence === "once") return base > reference ? base.toISOString() : null;
+  const stepMs = (schedule.recurrence === "weekly" ? 7 : 1) * 24 * 60 * 60 * 1000;
+  let next = base.getTime();
+  while (next <= reference.getTime()) next += stepMs;
+  return new Date(next).toISOString();
+}
+function dueSchedules(schedules, now) {
+  const reference = now ? new Date(now) : new Date();
+  return (schedules || []).filter(s => s.enabled !== false &&
+    !isNaN(new Date(s.run_at)) && new Date(s.run_at) <= reference);
+}
+// Após disparar: once desativa; daily/weekly avança para a próxima ocorrência.
+function advanceSchedule(schedule, ranAt) {
+  const ran = ranAt ? new Date(ranAt) : new Date();
+  const copy = cloneJson(schedule);
+  copy.last_run_at = ran.toISOString();
+  if (copy.recurrence === "once") { copy.enabled = false; return copy; }
+  copy.run_at = nextRunAt(copy, ran);
+  return copy;
+}
+function serializeSchedules(schedules) {
+  return JSON.stringify({ kind: "sophia-scheduled-messages", version: 1,
+    schedules: (schedules || []).map(s => stripSecrets(cloneJson(s))) }, null, 2);
+}
+function parseSchedules(json) {
+  const data = typeof json === "string" ? JSON.parse(json) : json;
+  const list = Array.isArray(data) ? data : (data && data.schedules);
+  if (!Array.isArray(list)) throw new Error("Arquivo de agendamentos inválido: lista não encontrada.");
+  return list.map(item => {
+    const errors = validateSchedule(item);
+    if (errors.length) throw new Error("Agendamento \"" + (item.name || "?") + "\": " + errors.join(" "));
+    return { ...cloneJson(item), payload: stripSecrets(item.payload) };
+  });
+}
+
+/* --- Components V2 ---
+   Container (17) com Text Display (10), Separator (14), Section (9) com
+   acessório Thumbnail (11) e Media Gallery (12). Com a flag IS_COMPONENTS_V2
+   o Discord não aceita content/embeds na mesma mensagem. */
+function buildComponentsV2(state) {
+  const v2 = (state && state.components_v2) || {};
+  if (!v2.enabled) return [];
+  const children = [];
+  const heading = clean(v2.heading);
+  if (heading) children.push({ type: COMPONENT_TYPES.textDisplay, content: heading });
+  const body = clean(v2.body);
+  if (body) children.push({ type: COMPONENT_TYPES.textDisplay, content: body });
+  if (v2.separator) children.push({ type: COMPONENT_TYPES.separator,
+    divider: v2.separator_divider !== false,
+    spacing: v2.separator_spacing === "large" ? 2 : 1 });
+  const sectionText = clean(v2.section_text);
+  const thumb = clean(v2.section_thumbnail);
+  if (sectionText) {
+    const section = { type: COMPONENT_TYPES.section,
+      components: [{ type: COMPONENT_TYPES.textDisplay, content: sectionText }] };
+    if (thumb) section.accessory = { type: COMPONENT_TYPES.thumbnail,
+      media: { url: thumb } };
+    children.push(section);
+  }
+  const gallery = (Array.isArray(v2.gallery) ? v2.gallery
+    : String(v2.gallery || "").split("\n"))
+    .map(line => clean(typeof line === "string" ? line : line && line.url))
+    .filter(Boolean).slice(0, 10)
+    .map(url => ({ media: { url } }));
+  if (gallery.length) children.push({ type: COMPONENT_TYPES.mediaGallery, items: gallery });
+  const rows = buildComponents(state.components);
+  children.push(...rows);
+  if (!children.length) return [];
+  const container = { type: COMPONENT_TYPES.container, components: children };
+  const accent = hexToInt(v2.accent_color || state.color);
+  if (accent !== undefined) container.accent_color = accent;
+  if (v2.spoiler) container.spoiler = true;
+  return [container];
+}
+function validateComponentsV2(components) {
+  const errors = [];
+  const walk = (items, where) => {
+    (items || []).forEach((item, i) => {
+      const at = where + " " + (i + 1);
+      if (!item || typeof item.type !== "number") { errors.push(at + ": componente sem type."); return; }
+      if (item.type === COMPONENT_TYPES.textDisplay) {
+        if (!clean(item.content)) errors.push(at + ": Text Display precisa de conteúdo.");
+        else if (item.content.length > 4000) errors.push(at + ": Text Display passa de 4000 caracteres.");
+      } else if (item.type === COMPONENT_TYPES.separator) {
+        if (item.spacing != null && ![1, 2].includes(item.spacing))
+          errors.push(at + ": spacing do separador deve ser 1 (pequeno) ou 2 (grande).");
+      } else if (item.type === COMPONENT_TYPES.section) {
+        const texts = (item.components || []).filter(c => c.type === COMPONENT_TYPES.textDisplay);
+        if (!texts.length || texts.length > 3)
+          errors.push(at + ": Section precisa de 1 a 3 Text Displays.");
+        if (item.accessory && item.accessory.type === COMPONENT_TYPES.thumbnail &&
+            !(item.accessory.media && /^https?:\/\//.test(item.accessory.media.url || "")))
+          errors.push(at + ": thumbnail da Section precisa de URL válida.");
+        walk(item.components, at + " › texto");
+      } else if (item.type === COMPONENT_TYPES.mediaGallery) {
+        const items = item.items || [];
+        if (!items.length || items.length > 10)
+          errors.push(at + ": Media Gallery precisa de 1 a 10 imagens.");
+        items.forEach((entry, j) => {
+          if (!(entry.media && /^https?:\/\//.test(entry.media.url || "")))
+            errors.push(at + ", imagem " + (j + 1) + ": URL inválida.");
+        });
+      } else if (item.type === COMPONENT_TYPES.container) {
+        if (!(item.components || []).length) errors.push(at + ": Container vazio.");
+        if (item.accent_color != null &&
+            (!Number.isInteger(item.accent_color) || item.accent_color < 0 || item.accent_color > 0xffffff))
+          errors.push(at + ": accent_color inválida.");
+        walk(item.components, at + " › item");
+      } else if (item.type === COMPONENT_TYPES.actionRow) {
+        errors.push(...validateComponents([item]).map(e => at + ": " + e));
+      } else {
+        errors.push(at + ": tipo Components V2 não suportado nesta ferramenta (" + item.type + ").");
+      }
+    });
+  };
+  walk(components, "Components V2, item");
+  const total = JSON.stringify(components || []).length;
+  if ((components || []).length > 40) errors.push("Máximo de 40 componentes no total (Components V2).");
+  return errors;
+}
+
 // [buildPayload:end]
 
 /* ===== Interface ===== */
@@ -860,7 +1220,15 @@ function readState() {
       value: el.querySelector(".f-value").value,
       inline: el.querySelector(".f-inline").checked
     })),
-    components: readComponentRows()
+    components: readComponentRows(),
+    components_v2: {
+      enabled: $("v2_enabled").checked, heading: $("v2_heading").value,
+      body: $("v2_body").value, separator: $("v2_separator").checked,
+      section_text: $("v2_section_text").value,
+      section_thumbnail: $("v2_section_thumbnail").value,
+      gallery: $("v2_gallery").value, spoiler: $("v2_spoiler").checked,
+      accent_color: $("color_hex").value
+    }
   };
 }
 
@@ -882,6 +1250,14 @@ function applyState(s) {
   $("fields").innerHTML = "";
   (s.fields || []).forEach(addField);
   renderComponentRows(s.components || []);
+  const v2 = s.components_v2 || {};
+  $("v2_enabled").checked = !!v2.enabled;
+  $("v2_heading").value = v2.heading || ""; $("v2_body").value = v2.body || "";
+  $("v2_separator").checked = !!v2.separator;
+  $("v2_section_text").value = v2.section_text || "";
+  $("v2_section_thumbnail").value = v2.section_thumbnail || "";
+  $("v2_gallery").value = Array.isArray(v2.gallery) ? v2.gallery.join("\n") : (v2.gallery || "");
+  $("v2_spoiler").checked = !!v2.spoiler;
   refresh();
 }
 
@@ -941,7 +1317,12 @@ function refresh() {
     ? '<img src="' + esc(payload.avatar_url) + '" alt="" onerror="this.remove()">'
     : esc((payload.username || "S").trim().charAt(0).toUpperCase() || "S");
   $("pv_time").textContent = "hoje às " + new Date().toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" });
-  $("pv_content").innerHTML = payload.content ? md(payload.content) : "";
+  const v2Texts = (payload.flags & IS_COMPONENTS_V2)
+    ? ((payload.components[0] || {}).components || [])
+        .filter(c => c.type === COMPONENT_TYPES.textDisplay).map(c => c.content)
+    : [];
+  $("pv_content").innerHTML = payload.content ? md(payload.content)
+    : v2Texts.map(t => md(t)).join("<br>");
   $("pv_embed").style.display = payload.embeds ? "" : "none";
   $("pv_bar").style.background = state.color || "#7C5CFF";
 
@@ -989,7 +1370,10 @@ function refresh() {
   } else footerEl.hidden = true;
 
   // preview dos componentes
-  $("pv_components").innerHTML = (payload.components || []).map(row =>
+  const previewRows = (payload.flags & IS_COMPONENTS_V2)
+    ? ((payload.components[0] || {}).components || []).filter(c => c.type === 1)
+    : (payload.components || []);
+  $("pv_components").innerHTML = previewRows.map(row =>
     '<div class="pv-row">' + (row.components || []).map(component => {
       if (component.type === 3) {
         return '<div class="pv-select' + (component.disabled ? " disabled" : "") + '"><span>' +
@@ -1020,15 +1404,15 @@ function refresh() {
   return { payload, errors };
 }
 
-async function send() {
-  const { payload, errors } = refresh();
+async function sendPayload(payload, label) {
+  const errors = validatePayload(payload);
   const webhook = $("webhook_url").value.trim();
-  if (!webhook) { setStatus("err", "Informe a URL do webhook do Discord para enviar."); $("webhook_url").focus(); return; }
+  if (!webhook) { setStatus("err", "Informe a URL do webhook do Discord para enviar."); $("webhook_url").focus(); return false; }
   if (!/^https:\/\/(discord\.com|discordapp\.com|canary\.discord\.com|ptb\.discord\.com)\/api\/webhooks\//.test(webhook)) {
     setStatus("err", "Essa URL não parece um webhook do Discord (esperado: https://discord.com/api/webhooks/…). Confira e tente de novo.");
-    return;
+    return false;
   }
-  if (errors.length) { setStatus("err", "Corrija os problemas de validação antes de enviar:\n• " + errors.join("\n• ")); return; }
+  if (errors.length) { setStatus("err", "Corrija os problemas de validação antes de enviar:\n• " + errors.join("\n• ")); return false; }
 
   let payloadToSend = payload;
   let strippedNote = "";
@@ -1042,13 +1426,13 @@ async function send() {
     );
     if (!proceed) {
       setStatus("info", "Envio cancelado. Copie ou baixe o JSON completo para o bot Sophia publicar com os componentes interativos.");
-      return;
+      return false;
     }
     payloadToSend = stripInteractiveComponents(payload);
     strippedNote = " (componentes interativos removidos: eles exigem o bot/Gateway)";
     if (!payloadToSend.content && !payloadToSend.embeds && !payloadToSend.components) {
       setStatus("err", "Nada restou para enviar via webhook: a mensagem só tinha componentes interativos. Adicione texto, embed ou um botão de link — ou publique pelo bot.");
-      return;
+      return false;
     }
   }
 
@@ -1064,7 +1448,9 @@ async function send() {
       body: JSON.stringify(payloadToSend)
     });
     if (res.ok) {
-      setStatus("ok", "✅ Mensagem enviada com sucesso para o Discord!" + strippedNote);
+      setStatus("ok", "✅ " + (label ? label + " enviada" : "Mensagem enviada") +
+        " com sucesso para o Discord!" + strippedNote);
+      return true;
     } else {
       let detail = "";
       try {
@@ -1081,16 +1467,45 @@ async function send() {
       };
       setStatus("err", "❌ O Discord recusou o envio (HTTP " + res.status + "). " +
         (hints[res.status] || "") + (detail ? "\nDetalhe: " + detail : ""));
+      return false;
     }
   } catch (e) {
     setStatus("err", "❌ Falha de rede ao enviar. Verifique sua conexão e a URL do webhook.\nDetalhe: " + e.message);
+    return false;
   } finally {
     btn.disabled = false;
     btn.textContent = original;
   }
 }
 
+async function send() {
+  const { payload } = refresh();
+  await sendPayload(payload);
+}
+
 function importPayload(obj) {
+  if (obj.flags & IS_COMPONENTS_V2) {
+    const container = (obj.components || []).find(c => c.type === COMPONENT_TYPES.container) || {};
+    const children = container.components || [];
+    const texts = children.filter(c => c.type === COMPONENT_TYPES.textDisplay).map(c => c.content);
+    const section = children.find(c => c.type === COMPONENT_TYPES.section) || {};
+    const gallery = children.find(c => c.type === COMPONENT_TYPES.mediaGallery) || {};
+    const toHexV2 = n => typeof n === "number" ? "#" + n.toString(16).padStart(6, "0").toUpperCase() : "#7C5CFF";
+    applyState({
+      username: obj.username || "", avatar_url: obj.avatar_url || "", content: "",
+      color: toHexV2(container.accent_color), author: {}, footer: {}, fields: [],
+      components: stateFromComponents(children.filter(c => c.type === 1)),
+      components_v2: { enabled: true, heading: texts[0] || "", body: texts[1] || "",
+        separator: children.some(c => c.type === COMPONENT_TYPES.separator),
+        section_text: ((section.components || [])[0] || {}).content || "",
+        section_thumbnail: (section.accessory && section.accessory.media &&
+          section.accessory.media.url) || "",
+        gallery: (gallery.items || []).map(i => i.media && i.media.url).filter(Boolean),
+        spoiler: !!container.spoiler }
+    });
+    setStatus("ok", "JSON Components V2 importado com sucesso.");
+    return;
+  }
   const embed = (obj.embeds && obj.embeds[0]) || {};
   const toHex = n => typeof n === "number" ? "#" + n.toString(16).padStart(6, "0").toUpperCase() : "#7C5CFF";
   applyState({
@@ -1197,6 +1612,163 @@ $("add_select_row").addEventListener("click", () => {
   renderComponentRows(rows);
   refresh();
 });
+
+["v2_heading","v2_body","v2_section_text","v2_section_thumbnail","v2_gallery"]
+  .forEach(id => $(id).addEventListener("input", refresh));
+["v2_enabled","v2_separator","v2_spoiler"]
+  .forEach(id => $(id).addEventListener("change", refresh));
+
+/* ===== Fase 3: templates, agendamento local e Components V2 (interface) =====
+   Repository local: localStorage guarda templates/agendamentos SEM segredos
+   (stripSecrets); a URL do webhook continua só no campo, nunca persistida. */
+const TEMPLATES_KEY = "sophia-embed-templates-v1";
+const SCHEDULES_KEY = "sophia-scheduled-messages-v1";
+function loadLocal(key, fallback) {
+  try { const raw = localStorage.getItem(key); return raw ? JSON.parse(raw) : fallback; }
+  catch (_) { return fallback; }
+}
+function saveLocal(key, value) {
+  try { localStorage.setItem(key, JSON.stringify(stripSecrets(value))); } catch (_) {}
+}
+let userTemplates = loadLocal(TEMPLATES_KEY, []);
+let schedules = loadLocal(SCHEDULES_KEY, []);
+const allTemplates = () => [...BUILTIN_TEMPLATES, ...userTemplates];
+
+function renderTemplates() {
+  const select = $("template_select");
+  const current = select.value;
+  select.innerHTML = allTemplates().map((t, i) =>
+    '<option value="' + i + '">' + esc(t.name) +
+    (t.variables && t.variables.length ? " — variáveis: " + esc(t.variables.join(", ")) : "") +
+    "</option>").join("");
+  if (current && select.querySelector('option[value="' + current + '"]')) select.value = current;
+}
+function parseTemplateVars() {
+  const vars = {};
+  for (const line of $("template_vars").value.split("\n")) {
+    const eq = line.indexOf("=");
+    if (eq > 0) vars[line.slice(0, eq).trim()] = line.slice(eq + 1).trim();
+  }
+  return vars;
+}
+function downloadJson(filename, text) {
+  const blob = new Blob([text], { type: "application/json" });
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob); a.download = filename; a.click();
+  URL.revokeObjectURL(a.href);
+}
+$("template_apply").addEventListener("click", () => {
+  const template = allTemplates()[Number($("template_select").value)];
+  if (!template) return;
+  const payload = applyTemplateVariables(template.payload, parseTemplateVars());
+  const missing = templateVariables(payload);
+  importPayload(payload);
+  setStatus(missing.length ? "info" : "ok",
+    "Template \"" + template.name + "\" aplicado." +
+    (missing.length ? " Variáveis ainda sem valor: " + missing.join(", ") +
+      " — preencha em Variáveis (nome=valor) e aplique de novo, ou edite os campos." : ""));
+});
+$("template_save").addEventListener("click", () => {
+  try {
+    const { payload, errors } = refresh();
+    if (errors.length) { setStatus("err", "Corrija a validação antes de salvar o template."); return; }
+    const template = createTemplate($("template_name").value, payload);
+    userTemplates = [...userTemplates.filter(t => t.name !== template.name), template];
+    saveLocal(TEMPLATES_KEY, userTemplates); renderTemplates();
+    setStatus("ok", "Template \"" + template.name + "\" salvo no navegador (sem URL de webhook).");
+  } catch (err) { setStatus("err", err.message); }
+});
+$("template_delete").addEventListener("click", () => {
+  const template = allTemplates()[Number($("template_select").value)];
+  if (!template) return;
+  if (BUILTIN_TEMPLATES.some(t => t.name === template.name)) {
+    setStatus("info", "Templates embutidos não podem ser excluídos."); return;
+  }
+  userTemplates = userTemplates.filter(t => t.name !== template.name);
+  saveLocal(TEMPLATES_KEY, userTemplates); renderTemplates();
+  setStatus("ok", "Template \"" + template.name + "\" excluído.");
+});
+$("templates_export").addEventListener("click", () =>
+  downloadJson("templates-sophia.json", serializeTemplates(allTemplates())));
+$("templates_import_btn").addEventListener("click", () => $("templates_import_file").click());
+$("templates_import_file").addEventListener("change", async e => {
+  const file = e.target.files[0]; if (!file) return;
+  try {
+    const imported = parseTemplates(await file.text())
+      .filter(t => !BUILTIN_TEMPLATES.some(b => b.name === t.name));
+    userTemplates = [...userTemplates.filter(t => !imported.some(i => i.name === t.name)), ...imported];
+    saveLocal(TEMPLATES_KEY, userTemplates); renderTemplates();
+    setStatus("ok", imported.length + " template(s) importado(s).");
+  } catch (err) { setStatus("err", "Importação de templates falhou: " + err.message); }
+  e.target.value = "";
+});
+
+function renderSchedules() {
+  const list = $("schedule_list");
+  if (!schedules.length) { list.textContent = "Nenhuma mensagem agendada."; return; }
+  list.innerHTML = schedules.map(s =>
+    "<div>⏰ <strong>" + esc(s.name) + "</strong> — " +
+    esc(new Date(s.run_at).toLocaleString("pt-BR")) +
+    " (" + ({ once: "uma vez", daily: "diário", weekly: "semanal" }[s.recurrence] || s.recurrence) + ")" +
+    (s.enabled === false ? " · desativado" : "") +
+    ' <button type="button" class="btn-danger btn-small" data-schedule-remove="' + esc(s.id) + '">Remover</button></div>'
+  ).join("");
+}
+$("schedule_list").addEventListener("click", event => {
+  const id = event.target.dataset && event.target.dataset.scheduleRemove;
+  if (!id) return;
+  schedules = schedules.filter(s => s.id !== id);
+  saveLocal(SCHEDULES_KEY, schedules); renderSchedules();
+});
+$("schedule_add").addEventListener("click", () => {
+  try {
+    const { payload, errors } = refresh();
+    if (errors.length) { setStatus("err", "Corrija a validação antes de agendar."); return; }
+    if (!$("schedule_at").value) { setStatus("err", "Escolha a data/hora do agendamento."); return; }
+    const schedule = createSchedule({ name: $("schedule_name").value,
+      run_at: new Date($("schedule_at").value).toISOString(),
+      recurrence: $("schedule_recurrence").value, payload });
+    schedules = [...schedules, schedule];
+    saveLocal(SCHEDULES_KEY, schedules); renderSchedules();
+    setStatus("ok", "Agendado: \"" + schedule.name + "\" para " +
+      new Date(schedule.run_at).toLocaleString("pt-BR") +
+      ". Mantenha esta página aberta e o webhook preenchido para disparar.");
+  } catch (err) { setStatus("err", err.message); }
+});
+$("schedules_export").addEventListener("click", () =>
+  downloadJson("agendamentos-sophia.json", serializeSchedules(schedules)));
+$("schedules_import_btn").addEventListener("click", () => $("schedules_import_file").click());
+$("schedules_import_file").addEventListener("change", async e => {
+  const file = e.target.files[0]; if (!file) return;
+  try {
+    const imported = parseSchedules(await file.text());
+    schedules = [...schedules.filter(s => !imported.some(i => i.id === s.id)), ...imported];
+    saveLocal(SCHEDULES_KEY, schedules); renderSchedules();
+    setStatus("ok", imported.length + " agendamento(s) importado(s).");
+  } catch (err) { setStatus("err", "Importação de agendamentos falhou: " + err.message); }
+  e.target.value = "";
+});
+
+// Disparo local: a cada 30s, envia os vencidos se houver webhook no campo.
+async function runDueSchedules() {
+  const due = dueSchedules(schedules, new Date());
+  if (!due.length) return;
+  if (!$("webhook_url").value.trim()) {
+    setStatus("info", "⏰ Há " + due.length + " mensagem(ns) agendada(s) vencida(s), " +
+      "mas a URL do webhook não está preenchida (ela nunca é salva). Preencha no passo 8 para disparar.");
+    return;
+  }
+  for (const schedule of due) {
+    const ok = await sendPayload(schedule.payload, "Agendamento \"" + schedule.name + "\"");
+    if (ok) {
+      schedules = schedules.map(s => s.id === schedule.id ? advanceSchedule(s, new Date()) : s);
+      saveLocal(SCHEDULES_KEY, schedules); renderSchedules();
+    }
+  }
+}
+setInterval(runDueSchedules, 30000);
+renderTemplates();
+renderSchedules();
 
 applyState(EXAMPLE);
 </script>

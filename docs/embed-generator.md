@@ -16,7 +16,7 @@ terceiros sem licença.
 |---|---|---|
 | 1 | Builder de embed + preview + envio via webhook | ✅ pronta |
 | 2 | Botões/menus no builder + button roles no bot | ✅ pronta, falta teste com webhook/bot reais |
-| 3 | Mensagens agendadas, Components V2 e templates | 🔜 planejada |
+| 3 | Mensagens agendadas locais, Components V2 e templates | ✅ pronta (disparo local, página aberta) |
 | 4 | Editor visual no Painel Web + slash commands | 🔜 planejada |
 
 ## Como usar (resumo)
@@ -32,7 +32,13 @@ terceiros sem licença.
    (**Configurações do canal → Integrações → Webhooks → Novo webhook**), cole
    a URL no campo da ferramenta e clique em **Enviar para o Discord**.
 5. Também dá para **copiar/baixar o JSON** e **importar um JSON** existente —
-   importar payload com `components` reconstrói o editor de botões/menus.
+   importar payload com `components` reconstrói o editor de botões/menus, e
+   payload Components V2 reconstrói o editor V2.
+6. **Fase 3:** templates com variáveis `{{nome}}` (embutidos + salvos,
+   exportar/importar JSON), mensagens agendadas locais (uma vez/diário/
+   semanal, exportar/importar JSON) e Components V2 (container com Text
+   Display, separador, seção com thumbnail e galeria; `flags: 32768`, sem
+   `content`/`embeds` na mesma mensagem).
 
 ## Webhook × bot
 
@@ -74,8 +80,11 @@ até 25 opções. Tabela completa no `embed-generator/README.md`.
 ## Segurança
 
 - A URL do webhook é **segredo**: quem tem a URL publica no canal. A
-  ferramenta não salva a URL em lugar nenhum (sem `localStorage`, cookies ou
-  terceiros); ela fica só no campo e vai direto do navegador para o Discord.
+  ferramenta não salva a URL em lugar nenhum; ela fica só no campo e vai
+  direto do navegador para o Discord. Templates/agendamentos usam
+  `localStorage`, mas sempre sem URL de webhook/token (removidos ao
+  salvar/exportar). Agendamento local só dispara com a página aberta e o
+  webhook preenchido; 24h exige bot/servidor.
 - Nunca cole URL de webhook em chat, print, commit ou card.
 - Vazou? Apague o webhook no Discord e crie outro — a URL antiga para de
   funcionar na hora. Ver [operations.md](operations.md).
@@ -88,5 +97,6 @@ python3 -m unittest discover -s embed-generator/bot/tests -v
 ```
 
 Sem dependências, sem rede e sem segredo: cobrem payload, componentes,
-limites, round-trip de importação, remoção de interativos para webhook e a
-lógica de toggle de cargos.
+limites, round-trip de importação, remoção de interativos para webhook,
+templates (variáveis/exportação), agendamento (recorrência/vencimento),
+Components V2 e a lógica de toggle de cargos.

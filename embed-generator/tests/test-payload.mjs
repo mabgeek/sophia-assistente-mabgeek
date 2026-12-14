@@ -14,9 +14,19 @@ const end = html.indexOf("// [buildPayload:end]");
 assert(start !== -1 && end > start, "marcadores buildPayload não encontrados no index.html");
 const code = html.slice(start, end);
 const { buildPayload, validatePayload, LIMITS, buildComponents, stateFromComponents,
-        hasInteractiveComponents, stripInteractiveComponents, parseEmoji } = new Function(
+        hasInteractiveComponents, stripInteractiveComponents, parseEmoji,
+        IS_COMPONENTS_V2, buildComponentsV2, validateComponentsV2,
+        createTemplate, validateTemplate, templateVariables, applyTemplateVariables,
+        serializeTemplates, parseTemplates, BUILTIN_TEMPLATES,
+        createSchedule, validateSchedule, nextRunAt, dueSchedules, advanceSchedule,
+        serializeSchedules, parseSchedules, stripSecrets } = new Function(
   code + "\nreturn { buildPayload, validatePayload, LIMITS, buildComponents, stateFromComponents," +
-         " hasInteractiveComponents, stripInteractiveComponents, parseEmoji };"
+         " hasInteractiveComponents, stripInteractiveComponents, parseEmoji," +
+         " IS_COMPONENTS_V2, buildComponentsV2, validateComponentsV2," +
+         " createTemplate, validateTemplate, templateVariables, applyTemplateVariables," +
+         " serializeTemplates, parseTemplates, BUILTIN_TEMPLATES," +
+         " createSchedule, validateSchedule, nextRunAt, dueSchedules, advanceSchedule," +
+         " serializeSchedules, parseSchedules, stripSecrets };"
 )();
 
 // 1) Payload completo a partir de um estado de exemplo
@@ -183,4 +193,79 @@ assert.strictEqual(hasInteractiveComponents(exampleComponents), true);
 assert.deepStrictEqual(buildComponents(stateFromComponents(exampleComponents.components)),
   exampleComponents.components, "exemplo deve sobreviver ao round-trip de importação");
 
-console.log("✅ Todos os testes do payload passaram (fases 1 e 2).");
+// 10) Fase 3 — templates: variáveis, aplicação, export/import sem segredos
+assert.deepStrictEqual(templateVariables({ content: "{{b}} {{ a }} {{b}}" }), ["a", "b"]);
+const tpl = createTemplate("Anúncio", {
+  content: "{{mencao}}", webhook_url: "https://discord.com/api/webhooks/SEGREDO",
+  embeds: [{ title: "{{titulo}}" }]
+}, "2026-12-14T00:00:00.000Z");
+assert.deepStrictEqual(tpl.variables, ["mencao", "titulo"]);
+assert.strictEqual("webhook_url" in tpl.payload, false, "template nunca guarda webhook");
+assert.deepStrictEqual(validateTemplate(tpl), []);
+const applied = applyTemplateVariables(tpl.payload, { titulo: "Novidade!" });
+assert.strictEqual(applied.embeds[0].title, "Novidade!");
+assert.strictEqual(applied.content, "{{mencao}}", "variável sem valor permanece");
+assert.deepStrictEqual(parseTemplates(serializeTemplates([tpl]))[0].name, "Anúncio");
+assert(BUILTIN_TEMPLATES.length >= 3 && BUILTIN_TEMPLATES.every(t => validateTemplate(t).length === 0),
+  "templates embutidos válidos");
+const exampleTemplate = parseTemplates(readFileSync(join(root, "examples/exemplo-template.json"), "utf8"));
+assert.strictEqual(exampleTemplate.length, 1);
+assert.throws(() => parseTemplates('{"templates":[{"name":"x"}]}'), /Template/);
+assert.deepStrictEqual(stripSecrets({ a: { token: "x", b: 1 } }), { a: { b: 1 } });
+
+// 11) Fase 3 — agendamento local: criação, recorrência, vencidos, avanço
+const sched = createSchedule({ name: "Live", run_at: "2026-12-19T22:00:00.000Z",
+  recurrence: "weekly", payload: { content: "oi", webhook_url: "segredo" } },
+  "2026-12-14T00:00:00.000Z");
+assert.strictEqual("webhook_url" in sched.payload, false, "agendamento nunca guarda webhook");
+assert.deepStrictEqual(validateSchedule(sched), []);
+assert.strictEqual(nextRunAt(sched, "2026-12-20T00:00:00.000Z"), "2026-12-26T22:00:00.000Z");
+assert.strictEqual(nextRunAt({ ...sched, recurrence: "once" }, "2026-12-20T00:00:00.000Z"), null);
+assert.strictEqual(dueSchedules([sched], "2026-12-19T22:00:00.000Z").length, 1);
+assert.strictEqual(dueSchedules([{ ...sched, enabled: false }], "2026-12-20T00:00:00.000Z").length, 0);
+const advanced = advanceSchedule(sched, "2026-12-19T22:00:05.000Z");
+assert.strictEqual(advanced.run_at, "2026-12-26T22:00:00.000Z");
+assert.strictEqual(advanced.last_run_at, "2026-12-19T22:00:05.000Z");
+assert.strictEqual(advanceSchedule({ ...sched, recurrence: "once" }).enabled, false);
+assert.strictEqual(parseSchedules(serializeSchedules([sched]))[0].id, sched.id);
+const exampleSchedule = parseSchedules(readFileSync(join(root, "examples/exemplo-agendamento.json"), "utf8"));
+assert.strictEqual(exampleSchedule[0].recurrence, "weekly");
+assert.throws(() => createSchedule({ run_at: "não é data", payload: {} }), /data\/hora/);
+
+// 12) Fase 3 — Components V2: construção, flag, validações e exemplo
+const v2Payload = buildPayload({
+  username: "Sophia | MabGeek", content: "ignorado no V2", title: "ignorado",
+  author: {}, footer: {}, fields: [], color: "#7C5CFF",
+  components: [{ kind: "buttons", buttons: [
+    { style: "link", label: "Loja", url: "https://mabgeek.com.br" },
+    { style: "primary", label: "Participar", custom_id: "sophia:role:eventos" } ] }],
+  components_v2: { enabled: true, heading: "## Novidades", body: "Confira!",
+    separator: true, section_text: "Live sábado", section_thumbnail: "https://example.com/t.png",
+    gallery: "https://example.com/a.png\nhttps://example.com/b.png" }
+});
+assert.strictEqual(v2Payload.flags, IS_COMPONENTS_V2);
+assert.strictEqual("content" in v2Payload, false, "V2 sem content");
+assert.strictEqual("embeds" in v2Payload, false, "V2 sem embeds");
+const container = v2Payload.components[0];
+assert.strictEqual(container.type, 17);
+assert.strictEqual(container.accent_color, 0x7c5cff);
+assert.deepStrictEqual(container.components.map(c => c.type), [10, 10, 14, 9, 12, 1]);
+assert.strictEqual(container.components[4].items.length, 2);
+assert.deepStrictEqual(validatePayload(v2Payload), [], "payload V2 válido");
+assert.strictEqual(hasInteractiveComponents(v2Payload), true, "interativo dentro do container");
+const v2Stripped = stripInteractiveComponents(v2Payload);
+assert.strictEqual(hasInteractiveComponents(v2Stripped), false);
+assert.strictEqual(v2Stripped.components[0].components.at(-1).components[0].style, 5,
+  "botão de link mantido no container");
+assert(validatePayload({ flags: IS_COMPONENTS_V2, content: "x", components: v2Payload.components })
+  .some(e => e.includes("não pode ir junto")), "V2 + content é erro");
+assert(validateComponentsV2([{ type: 17, components: [{ type: 10, content: "" }] }])
+  .some(e => e.includes("Text Display")));
+assert(validateComponentsV2([{ type: 12, items: Array.from({ length: 11 },
+  () => ({ media: { url: "https://example.com/a.png" } })) }])
+  .some(e => e.includes("1 a 10")));
+assert.deepStrictEqual(buildComponentsV2({ components_v2: { enabled: false } }), []);
+const exampleV2 = JSON.parse(readFileSync(join(root, "examples/exemplo-components-v2.json"), "utf8"));
+assert.deepStrictEqual(validatePayload(exampleV2), [], "exemplo V2 válido");
+
+console.log("✅ Todos os testes do payload passaram (fases 1, 2 e 3).");

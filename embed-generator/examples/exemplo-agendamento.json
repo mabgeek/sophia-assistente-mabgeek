@@ -1,0 +1,28 @@
+{
+  "kind": "sophia-scheduled-messages",
+  "version": 1,
+  "schedules": [
+    {
+      "kind": "sophia-scheduled-message",
+      "version": 1,
+      "id": "sched-exemplo",
+      "name": "Anúncio de sábado",
+      "run_at": "2026-12-19T19:00:00.000Z",
+      "recurrence": "weekly",
+      "enabled": true,
+      "created_at": "2026-12-14T00:00:00.000Z",
+      "last_run_at": null,
+      "payload": {
+        "username": "Sophia | MabGeek",
+        "embeds": [
+          {
+            "title": "🎮 Live de sábado",
+            "description": "Hoje tem live da MabGeek, às 19h!",
+            "color": 8150271,
+            "footer": { "text": "MabGeek — Comunidade" }
+          }
+        ]
+      }
+    }
+  ]
+}
