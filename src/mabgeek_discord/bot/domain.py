@@ -28,6 +28,7 @@ class IncomingMessage:
     author_is_bot: bool = False
     mentions_bot: bool = False
     guild_name: str | None = None
+    guild_id: int | None = None  # None = DM; preenchido = servidor (multi-guild)
 
 
 @dataclass(frozen=True)
