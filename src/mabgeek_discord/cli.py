@@ -1,6 +1,6 @@
 """CLI da Sophia — Assistente Mab Geek (saída JSON).
 
-Uso: python -m mabgeek_discord <guilds|channels|messages|download>
+Uso: python -m mabgeek_discord <guilds|channels|messages|download|sync>
 """
 
 from __future__ import annotations
@@ -27,6 +27,13 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("channel_id")
     p.add_argument("dest")
     p.add_argument("--limit", type=int, default=50)
+    p = sub.add_parser("sync", help="MVP: servidores/canais/mensagens/anexos organizados p/ Dropbox")
+    p.add_argument("--dest", default="sophia-arquivo", help="Pasta local (ex.: pasta do Dropbox)")
+    p.add_argument("--guild-id", default=None)
+    p.add_argument("--channel-id", action="append", dest="channel_ids", default=None)
+    p.add_argument("--limit", type=int, default=50)
+    p.add_argument("--dropbox", action="store_true", help="Enviar direto ao Dropbox (DROPBOX_ACCESS_TOKEN)")
+    p.add_argument("--dropbox-root", default="/Sophia")
     return parser
 
 
@@ -40,10 +47,17 @@ def main(argv: list[str] | None = None, client: DiscordClient | None = None) -> 
             result = [asdict(c) for c in bot.list_channels(args.guild_id)]
         elif args.command == "messages":
             result = [asdict(m) for m in bot.list_messages(args.channel_id, limit=args.limit)]
+        elif args.command == "sync":
+            from .mvp import DropboxStorage, LocalStorage, ReadonlySyncService
+            storage = (DropboxStorage(root=args.dropbox_root) if args.dropbox
+                       else LocalStorage(args.dest))
+            manifest = ReadonlySyncService(bot, storage).sync(
+                guild_id=args.guild_id, channel_ids=args.channel_ids, limit=args.limit)
+            result = manifest.to_dict()
         else:  # download
             paths = bot.download_recent_attachments(args.channel_id, args.dest, limit=args.limit)
             result = {"downloaded": [str(p) for p in paths]}
-    except (MissingTokenError, DiscordAPIError) as exc:
+    except (MissingTokenError, DiscordAPIError, RuntimeError) as exc:
         print(json.dumps({"error": str(exc)}, ensure_ascii=False), file=sys.stderr)
         return 1
     print(json.dumps(result, ensure_ascii=False, indent=2))
