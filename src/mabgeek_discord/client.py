@@ -42,6 +42,7 @@ class HttpRequest:
     method: str
     url: str
     headers: dict[str, str] = field(default_factory=dict)
+    body: bytes | None = None
 
 
 # Transporte injetável para testes: recebe a requisição, devolve bytes do corpo.
@@ -50,7 +51,9 @@ Transport = Callable[[HttpRequest], bytes]
 
 def _urllib_transport(request: HttpRequest) -> bytes:
     """Transporte real via urllib; converte erro HTTP em DiscordAPIError."""
-    req = urllib.request.Request(request.url, method=request.method, headers=request.headers)
+    req = urllib.request.Request(
+        request.url, data=request.body, method=request.method, headers=request.headers
+    )
     try:
         with urllib.request.urlopen(req, timeout=30) as response:  # noqa: S310 (https fixo)
             return response.read()

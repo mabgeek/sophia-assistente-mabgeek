@@ -43,3 +43,26 @@ export function formatMessage(message: Message): string {
 export function formatChannel(channel: Channel): string {
   return `#${channel.name} (${channel.id})`;
 }
+
+/** Usuário autenticado via SSO com Discord (GET /auth/me do back-end). */
+export interface SsoUser {
+  id: string;
+  username: string;
+  global_name: string | null;
+  display_name: string;
+  avatar_url: string | null;
+}
+
+export interface SsoMeResponse {
+  user: SsoUser;
+}
+
+/** Rota do back-end que inicia o login OAuth2 no Discord. */
+export const DISCORD_LOGIN_PATH = "/auth/discord/login";
+export const DISCORD_LOGOUT_PATH = "/auth/logout";
+export const SSO_ME_PATH = "/auth/me";
+
+/** Formata o usuário logado como "Nome (@username)". */
+export function formatSsoUser(user: SsoUser): string {
+  return `${user.display_name} (@${user.username})`;
+}

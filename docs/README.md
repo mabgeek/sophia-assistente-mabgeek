@@ -46,6 +46,7 @@ junto ao código.
 | [../GIT-FLOW.md](../GIT-FLOW.md) | Modelo de branches em uma página |
 | [embed-generator.md](embed-generator.md) | Gerador de embeds, webhook × bot, button roles |
 | [operations.md](operations.md) | Operação, segurança e troubleshooting |
+| [sso-discord.md](sso-discord.md) | SSO com Discord (OAuth2): portal, variáveis, fluxo e segurança |
 | [../CHANGELOG.md](../CHANGELOG.md) | Histórico de versões |
 
 ## Como manter esta documentação
