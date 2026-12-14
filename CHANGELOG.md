@@ -7,6 +7,14 @@ Todas as mudanças relevantes deste projeto são registradas aqui, seguindo
 ## [Não lançado]
 
 ### Adicionado
+- Bot online (Gateway do Discord): processo persistente que mantém a Sophia
+  online, com presença, comandos `!ping`/`!status`/`!help`, resposta a
+  menções e button roles (`sophia:role:<slug>`, mesmo arquivo do gerador de
+  embeds). Novo comando CLI `bot` (com `--check`), `discord.py` como
+  dependência opcional `[bot]` (CLI/MVP/SSO seguem só com a stdlib),
+  camadas domain/config/roles/service/adapter, exemplo de serviço systemd
+  em `deploy/` e documentação em `docs/bot-online.md`. Token somente por
+  variável de ambiente; testes sem rede real.
 - MVP somente leitura completo: comando `sync` (servidores → canais →
   mensagens → anexos → pastas `servidor/canal/data` + `manifest.json` com
   sha256 e deduplicação), adaptadores de armazenamento local e Dropbox

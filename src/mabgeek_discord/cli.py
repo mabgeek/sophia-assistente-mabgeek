@@ -1,6 +1,6 @@
 """CLI da Sophia — Assistente Mab Geek (saída JSON).
 
-Uso: python -m mabgeek_discord <guilds|channels|messages|download|sync>
+Uso: python -m mabgeek_discord <guilds|channels|messages|download|sync|bot>
 """
 
 from __future__ import annotations
@@ -34,12 +34,17 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--limit", type=int, default=50)
     p.add_argument("--dropbox", action="store_true", help="Enviar direto ao Dropbox (DROPBOX_ACCESS_TOKEN)")
     p.add_argument("--dropbox-root", default="/Sophia")
+    p = sub.add_parser("bot", help="Sobe o bot online (Gateway); fica online até ser parado")
+    p.add_argument("--check", action="store_true",
+                   help="Só valida a configuração (sem conectar) e sai")
     return parser
 
 
 def main(argv: list[str] | None = None, client: DiscordClient | None = None) -> int:
     args = build_parser().parse_args(argv)
     try:
+        if args.command == "bot":
+            return _run_bot_command(check=args.check)
         bot = client or DiscordClient()
         if args.command == "guilds":
             result = [asdict(g) for g in bot.list_guilds()]
@@ -61,6 +66,31 @@ def main(argv: list[str] | None = None, client: DiscordClient | None = None) -> 
         print(json.dumps({"error": str(exc)}, ensure_ascii=False), file=sys.stderr)
         return 1
     print(json.dumps(result, ensure_ascii=False, indent=2))
+    return 0
+
+
+def _run_bot_command(check: bool = False) -> int:
+    """Comando ``bot``: valida a config e, sem --check, sobe o Gateway."""
+    from .bot.config import BotConfig
+
+    config = BotConfig.from_env()  # levanta MissingTokenError sem token
+    if check:
+        try:
+            import discord  # noqa: F401
+            discord_installed = True
+        except ImportError:
+            discord_installed = False
+        print(json.dumps({"bot": "config-ok", "discord_py_installed": discord_installed,
+                          **config.safe_summary()}, ensure_ascii=False, indent=2))
+        return 0 if discord_installed else 1
+    try:
+        import discord  # noqa: F401  (dependência opcional [bot])
+        from .bot.adapter import run_bot
+    except ImportError:
+        print(json.dumps({"error": "discord.py não instalado. Rode: pip install '.[bot]'"},
+                         ensure_ascii=False), file=sys.stderr)
+        return 1
+    run_bot(config)  # bloqueante: processo persistente (Ctrl+C para parar)
     return 0
 
 

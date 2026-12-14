@@ -1,0 +1,67 @@
+"""Configuração do bot online — somente variáveis de ambiente, sem segredos em código.
+
+- ``DISCORD_BOT_TOKEN`` (obrigatória): token do bot; nunca em arquivo do repo.
+- ``SOPHIA_BOT_PREFIX``: prefixo dos comandos (padrão ``!``).
+- ``SOPHIA_BOT_PRESENCE``: texto da presença/atividade (padrão MabGeek).
+- ``SOPHIA_BOT_MESSAGE_CONTENT``: ``1``/``0`` — intent privilegiada
+  *Message Content*; necessária para ler ``!ping`` em servidores. Ative em
+  Developer Portal → aplicação Sophia → Bot → Privileged Gateway Intents.
+  Com ``0``, o bot ainda responde a menções e botões de cargo.
+- ``SOPHIA_BUTTON_ROLES_FILE`` / ``SOPHIA_BUTTON_ROLE_BINDINGS``: mesmas
+  variáveis do gerador de embeds (atribuições botão → cargo).
+"""
+
+from __future__ import annotations
+
+import os
+from collections.abc import Mapping
+from dataclasses import dataclass
+
+from ..client import MissingTokenError
+
+DEFAULT_PRESENCE = "MabGeek | !help"
+
+
+@dataclass(frozen=True)
+class BotConfig:
+    """Configuração imutável do processo do bot."""
+
+    token: str
+    prefix: str = "!"
+    presence: str = DEFAULT_PRESENCE
+    message_content_intent: bool = True
+    button_roles_file: str = "button_roles.json"
+    button_role_bindings: str = ""
+
+    @classmethod
+    def from_env(cls, environ: Mapping[str, str] | None = None) -> BotConfig:
+        """Monta a config do ambiente; levanta MissingTokenError sem token."""
+        env: Mapping[str, str] = os.environ if environ is None else environ
+        token = env.get("DISCORD_BOT_TOKEN", "").strip()
+        if not token:
+            raise MissingTokenError(
+                "Variável de ambiente DISCORD_BOT_TOKEN não definida. "
+                "Guarde o token do bot no cofre seguro e exporte-o apenas no ambiente."
+            )
+        prefix = env.get("SOPHIA_BOT_PREFIX", "!").strip() or "!"
+        if len(prefix) > 3 or any(ch.isspace() for ch in prefix):
+            raise ValueError(f"SOPHIA_BOT_PREFIX inválido: {prefix!r} (1–3 caracteres, sem espaço)")
+        flag = env.get("SOPHIA_BOT_MESSAGE_CONTENT", "1").strip().lower()
+        return cls(
+            token=token,
+            prefix=prefix,
+            presence=env.get("SOPHIA_BOT_PRESENCE", DEFAULT_PRESENCE).strip() or DEFAULT_PRESENCE,
+            message_content_intent=flag not in {"0", "false", "no", "off"},
+            button_roles_file=env.get("SOPHIA_BUTTON_ROLES_FILE", "button_roles.json"),
+            button_role_bindings=env.get("SOPHIA_BUTTON_ROLE_BINDINGS", "").strip(),
+        )
+
+    def safe_summary(self) -> dict[str, object]:
+        """Resumo para logs/--check, sem revelar o token."""
+        return {
+            "prefix": self.prefix,
+            "presence": self.presence,
+            "message_content_intent": self.message_content_intent,
+            "button_roles_file": self.button_roles_file,
+            "token_defined": bool(self.token),
+        }
