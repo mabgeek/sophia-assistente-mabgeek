@@ -1,0 +1,78 @@
+{
+  "components": [
+    {
+      "components": [
+        {
+          "emoji": {
+            "name": "🛒"
+          },
+          "label": "Visitar a loja",
+          "style": 5,
+          "type": 2,
+          "url": "https://mabgeek.com.br"
+        },
+        {
+          "custom_id": "sophia:role:eventos",
+          "emoji": {
+            "name": "🎮"
+          },
+          "label": "Quero participar",
+          "style": 1,
+          "type": 2
+        }
+      ],
+      "type": 1
+    },
+    {
+      "components": [
+        {
+          "custom_id": "sophia:interesses",
+          "max_values": 2,
+          "options": [
+            {
+              "description": "Novidades e lançamentos",
+              "emoji": {
+                "name": "🎮"
+              },
+              "label": "Games",
+              "value": "games"
+            },
+            {
+              "description": "Lives e encontros da comunidade",
+              "emoji": {
+                "name": "📅"
+              },
+              "label": "Eventos",
+              "value": "eventos"
+            },
+            {
+              "description": "Ofertas da loja MabGeek",
+              "emoji": {
+                "name": "🏷️"
+              },
+              "label": "Promoções",
+              "value": "promocoes"
+            }
+          ],
+          "placeholder": "Escolha seus interesses…",
+          "type": 3
+        }
+      ],
+      "type": 1
+    }
+  ],
+  "embeds": [
+    {
+      "author": {
+        "name": "MabGeek"
+      },
+      "color": 8150271,
+      "description": "Confira as **novidades** da semana na MabGeek!\nUse os botões e o menu abaixo para participar.",
+      "footer": {
+        "text": "MabGeek — Desenvolvimento"
+      },
+      "title": "🎮 Novidades da MabGeek"
+    }
+  ],
+  "username": "Sophia | MabGeek"
+}
