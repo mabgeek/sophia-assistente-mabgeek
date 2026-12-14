@@ -1,68 +1,105 @@
-# Sophia — Assistente Mab Geek
+# Sophia — Assistente MabGeek
 
-Assistente **somente leitura** da Mab Geek no Discord (Projeto 001): lista servidores/canais, lê mensagens
-recentes e baixa anexos dos canais da equipe, para recuperar roteiros, pautas
-e arquivos e organizá-los no Dropbox. Primeiro uso: roteiros e pautas da
-edição 2 do Mab no Radar.
+Assistente da **MabGeek** no Discord (Projeto 001), desenvolvida pela Divisão
+de Desenvolvimento de Sistemas. Hoje a Sophia é um cliente **somente leitura**
+da API do Discord: lista servidores e canais, lê mensagens recentes e baixa
+anexos dos canais da equipe — para recuperar roteiros, pautas e arquivos e
+organizá-los (primeiro uso: roteiros e pautas da edição 2 do *Mab no Radar*).
+Ao lado dela vive o **gerador de embeds via webhooks**, ferramenta interna
+para montar e publicar mensagens ricas no Discord.
 
-Stack oficial da Fábrica de Software: **Python** no back-end, **TypeScript**
-no front-end, **JSON** como formato de saída/documentos.
+> **Repositório oficial:** `mabgeek/sophia-assistente-mabgeek` — é aqui que o
+> desenvolvimento acontece. **Board:** “MAB GEEK — Desenvolvimento” no Trello.
 
-## Estrutura
+## Stack
 
-- `src/mabgeek_discord/` — cliente da API REST oficial do Discord (v10) + CLI.
-  Somente biblioteca padrão do Python 3.12 (sem dependências de runtime).
-- `tests/` — pytest com transporte falso (sem rede, sem token real).
-- `frontend/` — tipos TypeScript espelhando a saída JSON e funções de formatação.
+| Camada | Tecnologia |
+|---|---|
+| Back-end | **Python 3.12** (somente biblioteca padrão no cliente Discord) |
+| Front-end | **TypeScript** (tipos e formatação da saída JSON) |
+| Formato de dados | **JSON** (saída da CLI e payloads do Discord) |
+| Ferramenta web | HTML autocontido, sem dependências e sem build |
 
-## Setup
+## Estrutura do repositório
+
+```text
+.
+├── README.md                  # este arquivo
+├── CHANGELOG.md               # histórico de versões (Keep a Changelog)
+├── GIT-FLOW.md                # modelo de branches aprovado
+├── pyproject.toml             # projeto Python e dependências de dev
+├── docs/                      # documentação da equipe (comece por docs/README.md)
+│   ├── getting-started.md     # setup e primeiros comandos
+│   ├── architecture.md        # como a Sophia é organizada
+│   ├── contributing.md        # como contribuir (Git Flow, PR, Trello)
+│   ├── development-standard.md# padrão completo aprovado (Git Flow + design patterns)
+│   ├── embed-generator.md     # gerador de embeds e button roles
+│   └── operations.md          # operação, token, segurança, troubleshooting
+├── src/mabgeek_discord/       # cliente REST do Discord (v10) + CLI
+├── frontend/                  # TypeScript: tipos e formatação da saída JSON
+├── tests/                     # testes Python (transporte falso, sem rede)
+└── embed-generator/           # gerador de embeds (fases 1 e 2) + bot/button_roles.py
+```
+
+## Como começar em 5 minutos
 
 ```bash
+git clone https://github.com/mabgeek/sophia-assistente-mabgeek.git
+cd sophia-assistente-mabgeek
+git checkout develop
+
 python3.12 -m venv .venv && source .venv/bin/activate
 pip install -e ".[dev]"
+
+export DISCORD_BOT_TOKEN="<token do cofre seguro>"   # nunca commitar
+python -m mabgeek_discord guilds                     # lista os servidores
 ```
 
-## Variável de ambiente (segredo)
-
-O token do bot é lido **somente** de `DISCORD_BOT_TOKEN`. Ele nunca fica em
-código, arquivo ou chat: guarde no cofre seguro e exporte só no ambiente de
-execução.
+Testes (sem rede e sem token real):
 
 ```bash
-export DISCORD_BOT_TOKEN="..."   # valor vindo do cofre seguro
+python -m pytest        # ou: python3 -m unittest discover -s tests
 ```
 
-## Uso (saída em JSON)
+Guia completo, incluindo o front-end TypeScript: **[docs/getting-started.md](docs/getting-started.md)**.
 
-```bash
-python -m mabgeek_discord guilds
-python -m mabgeek_discord channels <guild_id>
-python -m mabgeek_discord messages <channel_id> --limit 50
-python -m mabgeek_discord download <channel_id> ./downloads --limit 50
-```
+## Documentação
 
-## Permissões mínimas do bot
+O índice com trilhas por perfil (novo dev, revisor, operação) está em
+**[docs/README.md](docs/README.md)**. Atalhos:
 
-Ao convidar o bot para o servidor da Mab Geek, conceda apenas:
-**View Channel** e **Read Message History** nos canais da equipe.
-Nada de enviar/apagar mensagens, administrar canais ou membros.
-O bot deve ser criado com a **conta oficial do Discord da Mab Geek**,
-nunca com conta pessoal.
+- [Primeiros passos](docs/getting-started.md) · [Arquitetura](docs/architecture.md)
+- [Como contribuir](docs/contributing.md) · [Git Flow](GIT-FLOW.md) ·
+  [Padrão de desenvolvimento](docs/development-standard.md)
+- [Gerador de embeds](docs/embed-generator.md) · [Operação](docs/operations.md)
 
-## Testes, lint e CI
+## Git Flow (resumo)
 
-```bash
-ruff check .
-pytest -q
-cd frontend && npm ci && npm run build
-```
+- `main` = produção estável/protegida; `develop` = integração da sprint.
+  **Nada de commit direto** nas duas: tudo entra via pull request revisado e
+  aprovado pelo Sr. Cléo.
+- Trabalho novo sai da `develop` em `feature/<cartao>-<descricao>` (número do
+  card do Trello) e volta por PR para a `develop`. Correções urgentes usam
+  `hotfix/*` a partir da `main`; fechamento de versão usa `release/<versao>`
+  com tag SemVer.
+- Commits em **Conventional Commits**, código em inglês, documentação em pt-BR.
 
-A esteira em `../.github/workflows/ci.yml` roda lint + testes do back-end e
-o build do front-end a cada push/pull request.
+Detalhes: [GIT-FLOW.md](GIT-FLOW.md) e [docs/contributing.md](docs/contributing.md).
 
-## Versionamento
+## Segurança do token
 
-Versão atual: **0.1.0** (versionamento semântico MAJOR.MINOR.PATCH, mantida
-em sincronia em `pyproject.toml`, `src/mabgeek_discord/__init__.py` e
-`frontend/package.json`). Histórico completo em [CHANGELOG.md](CHANGELOG.md).
-Todo o código-fonte é comentado em português.
+- O token do bot é lido **somente** da variável de ambiente
+  `DISCORD_BOT_TOKEN`. Ele nunca fica em código, arquivo versionado, card,
+  print ou chat — guarde no cofre seguro e exporte só no ambiente de execução.
+- URL de webhook também é segredo: quem tem a URL publica no canal.
+- Vazou qualquer segredo? Trate como comprometido: rotacione/revogue na hora,
+  registre card em **Bloqueados** e avise o Sr. Cléo. Veja
+  [docs/operations.md](docs/operations.md).
+
+## Estado atual e próximos passos
+
+- ✅ Cliente Discord somente leitura (CLI em JSON) e front-end TypeScript de tipos.
+- ✅ Gerador de embeds fases 1 e 2 (builder, preview, webhook, botões/menus,
+  button roles) — aguardando teste com webhook/bot reais.
+- 🔜 Planejado: mensagens agendadas, Components V2 e templates (fase 3);
+  editor visual no Painel Web e slash commands (fase 4).
