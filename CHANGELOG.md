@@ -6,6 +6,25 @@ Todas as mudanças relevantes deste projeto são registradas aqui, seguindo
 
 ## [Não lançado]
 
+## [0.8.0] - 2026-12-14
+
+### Adicionado
+- Novo build completo da Sophia (pedido do Sr. Cléo no Slack em 14/12/2026),
+  com `BUILD.md` descrevendo projeto, baseline, versão da build, conteúdo,
+  requisitos, instalação, configuração, comandos e testes.
+- Gerador de embeds via webhooks (fases 1 e 2): builder com preview ao vivo,
+  componentes (botões e menus), payload validado e módulo Python de
+  button roles (Repository + Service + Handler).
+- Documentação estruturada para a equipe em `docs/`, `GIT-FLOW.md` e padrão
+  de desenvolvimento (Git Flow + design patterns) aprovado.
+- Registro de Dohko como Tech Leader e aprovador de PRs
+  (`docs/team-and-roles.md`).
+
+### Alterado
+- Versão do projeto atualizada para 0.8.0 (nova baseline do MVP aprovado:
+  Sophia somente leitura + gerador de embeds via webhook).
+
+
 ### Alterado
 - Projeto renomeado de "Robô de integração com o Discord (Projeto 001)"
   para **Sophia — Assistente Mab Geek** (pasta `sophia-assistente-mabgeek/`),
