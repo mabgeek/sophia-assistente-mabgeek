@@ -1,0 +1,33 @@
+{
+  "kind": "sophia-embed-templates",
+  "version": 1,
+  "templates": [
+    {
+      "kind": "sophia-embed-template",
+      "version": 1,
+      "name": "📣 Anúncio MabGeek",
+      "created_at": "2026-12-14T00:00:00.000Z",
+      "variables": ["descricao", "mencao", "titulo", "url"],
+      "payload": {
+        "username": "Sophia | MabGeek",
+        "content": "{{mencao}}",
+        "embeds": [
+          {
+            "title": "📣 {{titulo}}",
+            "description": "{{descricao}}",
+            "color": 8150271,
+            "footer": { "text": "MabGeek — Desenvolvimento" }
+          }
+        ],
+        "components": [
+          {
+            "type": 1,
+            "components": [
+              { "type": 2, "style": 5, "label": "Saiba mais", "url": "{{url}}" }
+            ]
+          }
+        ]
+      }
+    }
+  ]
+}

@@ -1,0 +1,30 @@
+{
+  "username": "Sophia | MabGeek",
+  "flags": 32768,
+  "components": [
+    {
+      "type": 17,
+      "accent_color": 8150271,
+      "components": [
+        { "type": 10, "content": "## 🎮 Novidades da MabGeek" },
+        { "type": 10, "content": "Confira as **novidades** da semana!" },
+        { "type": 14, "divider": true, "spacing": 1 },
+        {
+          "type": 9,
+          "components": [{ "type": 10, "content": "Live de sábado, às 19h, no canal da comunidade." }],
+          "accessory": { "type": 11, "media": { "url": "https://example.com/thumb.png" } }
+        },
+        {
+          "type": 12,
+          "items": [{ "media": { "url": "https://example.com/banner.png" } }]
+        },
+        {
+          "type": 1,
+          "components": [
+            { "type": 2, "style": 5, "label": "Visitar a loja", "emoji": { "name": "🛒" }, "url": "https://mabgeek.com.br" }
+          ]
+        }
+      ]
+    }
+  ]
+}
