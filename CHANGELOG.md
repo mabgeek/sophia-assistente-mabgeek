@@ -7,6 +7,18 @@ Todas as mudanças relevantes deste projeto são registradas aqui, seguindo
 ## [Não lançado]
 
 ### Adicionado
+- Integração com qualquer servidor (multi-guild): novo comando CLI
+  `invite-url` gera o link de convite OAuth2 (escopos `bot` +
+  `applications.commands`, permissões mínimas, sem `Administrator`, sem
+  usar o token — só `DISCORD_CLIENT_ID`); configuração separada por
+  servidor (`guild_id`) via Repository JSON local
+  (`SOPHIA_GUILD_CONFIGS_FILE`), com padrões seguros para servidor novo,
+  prefixo/toggles por servidor e tratamento de entrada/saída
+  (`on_guild_join`/`on_guild_remove`, saída marca inativo sem apagar);
+  tipos `GuildConfig`/`InviteUrlResponse` no front-end TypeScript e guia
+  em `docs/multi-server.md` (ligar **Public Bot**, permissões e porquês,
+  intents, hospedagem 24/7, verificação a partir de 100 servidores e
+  sharding). Comandos existentes inalterados; testes sem rede real.
 - Bot online (Gateway do Discord): processo persistente que mantém a Sophia
   online, com presença, comandos `!ping`/`!status`/`!help`, resposta a
   menções e button roles (`sophia:role:<slug>`, mesmo arquivo do gerador de

@@ -1,23 +1,41 @@
-"""Service do bot online: decide respostas e toggles, sem conhecer o Discord."""
+"""Service do bot online: decide respostas e toggles, sem conhecer o Discord.
+
+Multi-servidor: com um :class:`GuildConfigService` ligado, cada servidor usa
+suas próprias preferências (prefixo, comandos/menções/button roles ligados
+ou não). Sem ele — ou em DM — vale o comportamento global de sempre, então
+nada muda para quem já usa a Sophia num servidor só.
+"""
 
 from __future__ import annotations
 
 from collections.abc import Iterable
 
 from .domain import BotCommand, IncomingMessage, Reply, help_text, parse_command, status_text
+from .guilds import GuildConfig, GuildConfigService
 from .roles import RoleToggleResult, RoleToggleService, is_button_role_custom_id
 
 
 class SophiaBotService:
-    """Regras do bot: comandos, menção e button roles."""
+    """Regras do bot: comandos, menção, button roles e entrada/saída de servidores."""
 
-    def __init__(self, prefix: str = "!", role_service: RoleToggleService | None = None) -> None:
+    def __init__(
+        self,
+        prefix: str = "!",
+        role_service: RoleToggleService | None = None,
+        guild_service: GuildConfigService | None = None,
+    ) -> None:
         self._prefix = prefix
         self._role_service = role_service
+        self._guild_service = guild_service
 
     @property
     def prefix(self) -> str:
         return self._prefix
+
+    def _guild_config(self, guild_id: int | None, guild_name: str = "") -> GuildConfig | None:
+        if guild_id is None or self._guild_service is None:
+            return None
+        return self._guild_service.get_or_create(guild_id, guild_name)
 
     def handle_message(
         self,
@@ -29,28 +47,67 @@ class SophiaBotService:
         """Devolve a resposta para uma mensagem, ou None para ficar em silêncio."""
         if message.author_is_bot:
             return None  # nunca responder a bots (evita loops)
-        command = parse_command(message.content, self._prefix)
-        if command is BotCommand.PING:
-            text = "🏓 Pong!"
-            if latency_ms is not None:
-                text += f" Latência: {latency_ms:.0f} ms."
-            return Reply(text)
-        if command is BotCommand.STATUS:
-            return Reply(status_text(guild_count, latency_ms))
-        if command is BotCommand.HELP:
-            return Reply(help_text(self._prefix))
+        config = self._guild_config(message.guild_id, message.guild_name or "")
+        prefix = config.prefix if config is not None else self._prefix
+        command = parse_command(message.content, prefix)
+        if command is not None:
+            if config is not None and not config.commands_enabled:
+                return None  # comandos desligados neste servidor
+            if command is BotCommand.PING:
+                text = "🏓 Pong!"
+                if latency_ms is not None:
+                    text += f" Latência: {latency_ms:.0f} ms."
+                return Reply(text)
+            if command is BotCommand.STATUS:
+                return Reply(status_text(guild_count, latency_ms))
+            return Reply(help_text(prefix))  # HELP
         if message.mentions_bot:
-            return Reply(help_text(self._prefix))
+            if config is not None and not config.mention_reply_enabled:
+                return None
+            return Reply(help_text(prefix))
         return None
 
     def handle_button(
-        self, custom_id: str | None, current_role_ids: Iterable[int]
+        self,
+        custom_id: str | None,
+        current_role_ids: Iterable[int],
+        guild_id: int | None = None,
     ) -> RoleToggleResult | None:
         """Toggle de button role; None se o botão não é de cargo.
 
         Levanta UnknownCustomIdError se o botão não tem cargo associado —
-        o adaptador traduz isso numa resposta efêmera amigável.
+        o adaptador traduz isso numa resposta efêmera amigável. Servidor com
+        button roles desligados: silêncio (None).
         """
         if self._role_service is None or not is_button_role_custom_id(custom_id):
             return None
+        config = self._guild_config(guild_id)
+        if config is not None and not config.button_roles_enabled:
+            return None
         return self._role_service.toggle(custom_id or "", current_role_ids)
+
+    def handle_guild_join(self, guild_id: int, guild_name: str = "") -> GuildConfig | None:
+        """Sophia entrou num servidor: cria a config com padrões seguros."""
+        if self._guild_service is None:
+            return None
+        return self._guild_service.on_guild_join(guild_id, guild_name)
+
+    def handle_guild_remove(self, guild_id: int) -> GuildConfig | None:
+        """Sophia saiu de um servidor: marca a config inativa (não apaga)."""
+        if self._guild_service is None:
+            return None
+        return self._guild_service.on_guild_remove(guild_id)
+
+    def sync_known_guilds(self, guilds: Iterable[tuple[int, str]]) -> int:
+        """Garante config para cada servidor já conhecido (ex.: no on_ready).
+
+        Devolve quantos servidores foram sincronizados. Idempotente: não
+        sobrescreve preferências existentes.
+        """
+        if self._guild_service is None:
+            return 0
+        count = 0
+        for guild_id, guild_name in guilds:
+            self._guild_service.get_or_create(guild_id, guild_name)
+            count += 1
+        return count

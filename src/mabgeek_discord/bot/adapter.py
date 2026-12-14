@@ -18,6 +18,7 @@ import logging
 
 from .config import BotConfig
 from .domain import IncomingMessage
+from .guilds import GuildConfigService, JsonFileGuildConfigRepository
 from .roles import ToggleAction, UnknownCustomIdError, create_repository
 from .service import SophiaBotService
 
@@ -25,11 +26,19 @@ logger = logging.getLogger("mabgeek_discord.bot")
 
 
 def build_service(config: BotConfig) -> SophiaBotService:
-    """Monta o service com o repository de button roles da configuração."""
+    """Monta o service: button roles + configuração por servidor (JSON local)."""
     from .roles import RoleToggleService
 
     repository = create_repository(config.button_roles_file, config.button_role_bindings)
-    return SophiaBotService(prefix=config.prefix, role_service=RoleToggleService(repository))
+    guild_service = GuildConfigService(
+        JsonFileGuildConfigRepository(config.guild_configs_file),
+        default_prefix=config.prefix,
+    )
+    return SophiaBotService(
+        prefix=config.prefix,
+        role_service=RoleToggleService(repository),
+        guild_service=guild_service,
+    )
 
 
 def intents_for(config: BotConfig):  # -> discord.Intents (import preguiçoso)
@@ -57,7 +66,20 @@ def build_client(config: BotConfig, service: SophiaBotService | None = None):
                 status=discord.Status.online,
                 activity=discord.Game(name=config.presence),
             )
-            logger.info("Sophia online como %s (%s servidor(es))", self.user, len(self.guilds))
+            synced = svc.sync_known_guilds((guild.id, guild.name) for guild in self.guilds)
+            logger.info(
+                "Sophia online como %s (%s servidor(es), %s config(s) sincronizada(s))",
+                self.user, len(self.guilds), synced,
+            )
+
+        async def on_guild_join(self, guild: discord.Guild) -> None:
+            # Servidor novo: config com padrões seguros, sem mensagem automática.
+            svc.handle_guild_join(guild.id, guild.name)
+            logger.info("Sophia entrou no servidor %s (%s)", guild.name, guild.id)
+
+        async def on_guild_remove(self, guild: discord.Guild) -> None:
+            svc.handle_guild_remove(guild.id)
+            logger.info("Sophia saiu do servidor %s (%s)", guild.name, guild.id)
 
         async def on_message(self, message: discord.Message) -> None:
             reply = svc.handle_message(
@@ -66,6 +88,7 @@ def build_client(config: BotConfig, service: SophiaBotService | None = None):
                     author_is_bot=bool(message.author.bot),
                     mentions_bot=self.user is not None and self.user in message.mentions,
                     guild_name=message.guild.name if message.guild else None,
+                    guild_id=message.guild.id if message.guild else None,
                 ),
                 guild_count=len(self.guilds),
                 latency_ms=self.latency * 1000 if self.latency == self.latency else None,
@@ -81,7 +104,11 @@ def build_client(config: BotConfig, service: SophiaBotService | None = None):
             if not isinstance(member, discord.Member) or interaction.guild is None:
                 return  # fora de servidor, ou botão que não é nosso: silêncio
             try:
-                result = svc.handle_button(custom_id, [role.id for role in member.roles])
+                result = svc.handle_button(
+                    custom_id,
+                    [role.id for role in member.roles],
+                    guild_id=interaction.guild.id,
+                )
             except UnknownCustomIdError:
                 await interaction.response.send_message(
                     "Este botão ainda não tem um cargo associado. "

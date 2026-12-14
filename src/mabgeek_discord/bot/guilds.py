@@ -1,0 +1,205 @@
+"""Configuração por servidor (multi-guild): cada servidor, suas preferências.
+
+Quando a Sophia entra num servidor novo (evento ``guild_create`` do Gateway,
+``on_guild_join`` no discord.py), ela ganha uma :class:`GuildConfig` com
+**padrões seguros**: comandos e menções ligados, nenhuma mensagem automática
+de boas-vindas (nada de spam em servidor alheio) e button roles ligados só
+onde houver botão configurado. Ao sair (``guild_delete``/``on_guild_remove``)
+a configuração é marcada inativa — não apagada — para o servidor recuperar
+as preferências se convidar a Sophia de volta.
+
+Persistência via Repository (Ports & Adapters): JSON local por ora
+(``guild_configs.json``, fora do Git), substituível por banco de dados sem
+mexer no service. Nenhum segredo aqui: só IDs públicos e preferências.
+"""
+
+from __future__ import annotations
+
+import json
+import threading
+from collections.abc import Iterable
+from dataclasses import asdict, dataclass, replace
+from pathlib import Path
+from typing import Protocol
+
+
+def validate_prefix(prefix: str) -> str:
+    """Mesma regra do prefixo global: 1–3 caracteres, sem espaço."""
+    text = (prefix or "").strip()
+    if not text or len(text) > 3 or any(ch.isspace() for ch in text):
+        raise ValueError(f"prefixo inválido: {prefix!r} (1–3 caracteres, sem espaço)")
+    return text
+
+
+@dataclass(frozen=True)
+class GuildConfig:
+    """Preferências da Sophia num servidor específico (``guild_id``)."""
+
+    guild_id: int
+    guild_name: str = ""
+    prefix: str = "!"
+    commands_enabled: bool = True
+    mention_reply_enabled: bool = True
+    button_roles_enabled: bool = True
+    welcome_enabled: bool = False  # padrão seguro: sem mensagem automática
+    active: bool = True
+
+    def __post_init__(self) -> None:
+        if not isinstance(self.guild_id, int) or self.guild_id <= 0:
+            raise ValueError(f"guild_id deve ser inteiro positivo: {self.guild_id!r}")
+        validate_prefix(self.prefix)
+
+    @classmethod
+    def defaults(cls, guild_id: int, guild_name: str = "", prefix: str = "!") -> GuildConfig:
+        """Configuração de um servidor recém-chegado (padrões seguros)."""
+        return cls(guild_id=guild_id, guild_name=guild_name, prefix=validate_prefix(prefix))
+
+    def to_dict(self) -> dict[str, object]:
+        return asdict(self)
+
+    @classmethod
+    def from_dict(cls, data: dict[str, object]) -> GuildConfig:
+        return cls(
+            guild_id=int(data["guild_id"]),  # type: ignore[arg-type]
+            guild_name=str(data.get("guild_name", "")),
+            prefix=str(data.get("prefix", "!")),
+            commands_enabled=bool(data.get("commands_enabled", True)),
+            mention_reply_enabled=bool(data.get("mention_reply_enabled", True)),
+            button_roles_enabled=bool(data.get("button_roles_enabled", True)),
+            welcome_enabled=bool(data.get("welcome_enabled", False)),
+            active=bool(data.get("active", True)),
+        )
+
+
+class GuildConfigRepository(Protocol):
+    """Porta de persistência das configurações por servidor (Repository)."""
+
+    def get(self, guild_id: int) -> GuildConfig | None: ...
+    def save(self, config: GuildConfig) -> None: ...
+    def list_all(self) -> list[GuildConfig]: ...
+
+
+class InMemoryGuildConfigRepository:
+    """Repository em memória (testes/desenvolvimento)."""
+
+    def __init__(self, configs: Iterable[GuildConfig] = ()) -> None:
+        self._configs = {config.guild_id: config for config in configs}
+        self._lock = threading.Lock()
+
+    def get(self, guild_id: int) -> GuildConfig | None:
+        with self._lock:
+            return self._configs.get(guild_id)
+
+    def save(self, config: GuildConfig) -> None:
+        with self._lock:
+            self._configs[config.guild_id] = config
+
+    def list_all(self) -> list[GuildConfig]:
+        with self._lock:
+            return [self._configs[key] for key in sorted(self._configs)]
+
+
+class JsonFileGuildConfigRepository:
+    """Repository em JSON local (escrita atômica), um objeto por guild_id.
+
+    Formato: ``{"<guild_id>": { ...GuildConfig... }, ...}`` — fácil de
+    inspecionar/editar à mão e de migrar para banco depois.
+    """
+
+    def __init__(self, path: str | Path) -> None:
+        self._path = Path(path)
+        self._lock = threading.Lock()
+        self._configs: dict[int, GuildConfig] = {}
+        if self._path.exists():
+            raw = self._path.read_text(encoding="utf-8").strip()
+            if raw:
+                try:
+                    data = json.loads(raw)
+                except json.JSONDecodeError as exc:
+                    raise ValueError(
+                        f"arquivo de configurações por servidor inválido: {self._path} ({exc})"
+                    ) from exc
+                if not isinstance(data, dict):
+                    raise ValueError(
+                        f"arquivo de configurações por servidor inválido: {self._path} "
+                        "(esperado um objeto JSON por guild_id)"
+                    )
+                for item in data.values():
+                    config = GuildConfig.from_dict(item)
+                    self._configs[config.guild_id] = config
+
+    def _persist(self) -> None:
+        self._path.parent.mkdir(parents=True, exist_ok=True)
+        payload = {
+            str(key): self._configs[key].to_dict() for key in sorted(self._configs)
+        }
+        tmp = self._path.with_suffix(self._path.suffix + ".tmp")
+        tmp.write_text(json.dumps(payload, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+        tmp.replace(self._path)
+
+    def get(self, guild_id: int) -> GuildConfig | None:
+        with self._lock:
+            return self._configs.get(guild_id)
+
+    def save(self, config: GuildConfig) -> None:
+        with self._lock:
+            self._configs[config.guild_id] = config
+            self._persist()
+
+    def list_all(self) -> list[GuildConfig]:
+        with self._lock:
+            return [self._configs[key] for key in sorted(self._configs)]
+
+
+class GuildConfigService:
+    """Regras multi-servidor: entrada, saída e leitura das preferências."""
+
+    def __init__(
+        self,
+        repository: GuildConfigRepository,
+        default_prefix: str = "!",
+    ) -> None:
+        self._repository = repository
+        self._default_prefix = validate_prefix(default_prefix)
+
+    def get_or_create(self, guild_id: int, guild_name: str = "") -> GuildConfig:
+        """Config do servidor; cria com padrões seguros se ainda não existir.
+
+        Servidor conhecido mas inativo (saiu e voltou) é reativado mantendo
+        as preferências anteriores.
+        """
+        existing = self._repository.get(guild_id)
+        if existing is None:
+            config = GuildConfig.defaults(guild_id, guild_name, self._default_prefix)
+            self._repository.save(config)
+            return config
+        if not existing.active or (guild_name and guild_name != existing.guild_name):
+            updated = replace(
+                existing, active=True, guild_name=guild_name or existing.guild_name
+            )
+            self._repository.save(updated)
+            return updated
+        return existing
+
+    def on_guild_join(self, guild_id: int, guild_name: str = "") -> GuildConfig:
+        """Sophia entrou num servidor: garante a configuração (idempotente)."""
+        return self.get_or_create(guild_id, guild_name)
+
+    def on_guild_remove(self, guild_id: int) -> GuildConfig | None:
+        """Sophia saiu/foi removida: marca inativa, sem apagar preferências."""
+        existing = self._repository.get(guild_id)
+        if existing is None or not existing.active:
+            return existing
+        updated = replace(existing, active=False)
+        self._repository.save(updated)
+        return updated
+
+    def set_prefix(self, guild_id: int, prefix: str, guild_name: str = "") -> GuildConfig:
+        """Troca o prefixo só daquele servidor (validado)."""
+        config = self.get_or_create(guild_id, guild_name)
+        updated = replace(config, prefix=validate_prefix(prefix))
+        self._repository.save(updated)
+        return updated
+
+    def list_active(self) -> list[GuildConfig]:
+        return [config for config in self._repository.list_all() if config.active]

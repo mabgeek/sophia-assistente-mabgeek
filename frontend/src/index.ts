@@ -93,3 +93,31 @@ export interface ArchiveManifest {
 export function formatManifestSummary(manifest: ArchiveManifest): string {
   return `${manifest.total} arquivo(s) organizados até ${manifest.generated_at.slice(0, 16).replace("T", " ")}`;
 }
+
+/** Multi-servidor: preferências da Sophia num servidor (guild_configs.json). */
+export interface GuildConfig {
+  guild_id: number;
+  guild_name: string;
+  prefix: string;
+  commands_enabled: boolean;
+  mention_reply_enabled: boolean;
+  button_roles_enabled: boolean;
+  welcome_enabled: boolean;
+  active: boolean;
+}
+
+/** Resposta do comando CLI `invite-url` (link público, sem segredo). */
+export interface InviteUrlResponse {
+  invite_url: string;
+  client_id: string;
+  scopes: string[];
+  permissions: number;
+  permission_names: string[];
+}
+
+/** Resume a configuração de um servidor para exibição no painel. */
+export function formatGuildConfigSummary(config: GuildConfig): string {
+  const state = config.active ? "ativa" : "inativa";
+  const name = config.guild_name || String(config.guild_id);
+  return `${name}: Sophia ${state}, prefixo "${config.prefix}"`;
+}

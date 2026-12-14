@@ -1,12 +1,13 @@
 """CLI da Sophia — Assistente Mab Geek (saída JSON).
 
-Uso: python -m mabgeek_discord <guilds|channels|messages|download|sync|bot>
+Uso: python -m mabgeek_discord <guilds|channels|messages|download|sync|bot|invite-url>
 """
 
 from __future__ import annotations
 
 import argparse
 import json
+import os
 import sys
 from dataclasses import asdict
 
@@ -37,6 +38,12 @@ def build_parser() -> argparse.ArgumentParser:
     p = sub.add_parser("bot", help="Sobe o bot online (Gateway); fica online até ser parado")
     p.add_argument("--check", action="store_true",
                    help="Só valida a configuração (sem conectar) e sai")
+    p = sub.add_parser(
+        "invite-url",
+        help="Gera o link para adicionar a Sophia a qualquer servidor (sem token)",
+    )
+    p.add_argument("--client-id", default=None,
+                   help="Client ID da aplicação (padrão: variável DISCORD_CLIENT_ID)")
     return parser
 
 
@@ -45,6 +52,8 @@ def main(argv: list[str] | None = None, client: DiscordClient | None = None) -> 
     try:
         if args.command == "bot":
             return _run_bot_command(check=args.check)
+        if args.command == "invite-url":
+            return _run_invite_url_command(client_id=args.client_id)
         bot = client or DiscordClient()
         if args.command == "guilds":
             result = [asdict(g) for g in bot.list_guilds()]
@@ -62,9 +71,37 @@ def main(argv: list[str] | None = None, client: DiscordClient | None = None) -> 
         else:  # download
             paths = bot.download_recent_attachments(args.channel_id, args.dest, limit=args.limit)
             result = {"downloaded": [str(p) for p in paths]}
-    except (MissingTokenError, DiscordAPIError, RuntimeError) as exc:
+    except (MissingTokenError, DiscordAPIError, RuntimeError, ValueError) as exc:
         print(json.dumps({"error": str(exc)}, ensure_ascii=False), file=sys.stderr)
         return 1
+    print(json.dumps(result, ensure_ascii=False, indent=2))
+    return 0
+
+
+def _run_invite_url_command(client_id: str | None = None) -> int:
+    """Comando ``invite-url``: link OAuth2 público, sem precisar do token."""
+    from .bot.invite import create_invite_link, permission_details
+
+    resolved = (client_id or os.environ.get("DISCORD_CLIENT_ID", "")).strip()
+    if not resolved:
+        print(json.dumps(
+            {"error": "Informe o Client ID da aplicação Sophia: "
+                      "--client-id <id> ou variável DISCORD_CLIENT_ID "
+                      "(Discord Developer Portal → Sophia → OAuth2 → General). "
+                      "O Client ID é público; o token do bot não é usado aqui."},
+            ensure_ascii=False), file=sys.stderr)
+        return 1
+    invite = create_invite_link(resolved)  # ValueError se o ID for inválido
+    result = {
+        **invite.to_dict(),
+        "permissions_detail": [
+            {"name": detail.name, "reason": detail.reason_pt_br}
+            for detail in permission_details()
+        ],
+        "note": "Para funcionar em servidores de outras pessoas, ligue "
+                "Public Bot no Developer Portal (Bot → Public Bot). "
+                "Ver docs/multi-server.md.",
+    }
     print(json.dumps(result, ensure_ascii=False, indent=2))
     return 0
 

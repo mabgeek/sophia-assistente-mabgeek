@@ -7,3 +7,7 @@ downloads/
 .env
 *.token
 node_modules/
+
+# Estado local do bot (nunca versionar)
+guild_configs.json
+button_roles.json

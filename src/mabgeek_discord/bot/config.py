@@ -9,6 +9,10 @@
   Com ``0``, o bot ainda responde a menções e botões de cargo.
 - ``SOPHIA_BUTTON_ROLES_FILE`` / ``SOPHIA_BUTTON_ROLE_BINDINGS``: mesmas
   variáveis do gerador de embeds (atribuições botão → cargo).
+- ``SOPHIA_GUILD_CONFIGS_FILE``: JSON com a configuração por servidor
+  (multi-guild; padrão ``guild_configs.json``, fora do Git).
+- ``DISCORD_CLIENT_ID``: só para o comando ``invite-url`` (link de convite);
+  é público, diferente do token.
 """
 
 from __future__ import annotations
@@ -32,6 +36,7 @@ class BotConfig:
     message_content_intent: bool = True
     button_roles_file: str = "button_roles.json"
     button_role_bindings: str = ""
+    guild_configs_file: str = "guild_configs.json"
 
     @classmethod
     def from_env(cls, environ: Mapping[str, str] | None = None) -> BotConfig:
@@ -54,6 +59,7 @@ class BotConfig:
             message_content_intent=flag not in {"0", "false", "no", "off"},
             button_roles_file=env.get("SOPHIA_BUTTON_ROLES_FILE", "button_roles.json"),
             button_role_bindings=env.get("SOPHIA_BUTTON_ROLE_BINDINGS", "").strip(),
+            guild_configs_file=env.get("SOPHIA_GUILD_CONFIGS_FILE", "guild_configs.json"),
         )
 
     def safe_summary(self) -> dict[str, object]:
@@ -63,5 +69,6 @@ class BotConfig:
             "presence": self.presence,
             "message_content_intent": self.message_content_intent,
             "button_roles_file": self.button_roles_file,
+            "guild_configs_file": self.guild_configs_file,
             "token_defined": bool(self.token),
         }
