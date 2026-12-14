@@ -13,8 +13,8 @@ padrão aprovado. O documento normativo completo é o
   comentários em pt-BR.
 - **Segredo fora do git:** token, URL de webhook e `.env` nunca entram em
   commit, PR, card ou chat.
-- **Muse coordena; Sr. Cléo aprova.** O merge em `develop`/`main` depende da
-  aprovação dele (ou de quem ele delegar).
+- **Dohko (Tech Leader) revisa e aprova; Muse coordena.** O merge em `develop`/`main` depende da aprovação do Tech Leader
+  (ou de quem ele delegar). O Sr. Cléo mantém a palavra final em decisões de produto/negócio.
 
 ## Do card ao merge, passo a passo
 
@@ -65,7 +65,7 @@ Refs: Trello #17
 
 ### 5. Revisão e merge
 
-- **Quem aprova:** Sr. Cléo. Autor não aprova o próprio PR.
+- **Quem aprova:** Dohko, Tech Leader (code review, padrão do código-fonte e aprovação de PR). Autor não aprova o próprio PR; nos PRs do próprio Tech Leader, a revisão técnica é feita com a Muse e o Sr. Cléo pode dar a palavra final.
 - Comentário de revisão se resolve com código ou justificativa registrada —
   nunca ignorando em silêncio.
 - **Squash merge** para `feature/*`/`bugfix/*` → `develop`; **merge commit**
