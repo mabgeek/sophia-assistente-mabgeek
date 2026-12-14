@@ -1,0 +1,57 @@
+# Documentação da Sophia
+
+Índice da documentação do projeto **Sophia — Assistente MabGeek**. A ideia é
+simples: ninguém precisa perguntar “onde está isso?” — está aqui, versionado
+junto ao código.
+
+## Trilhas por perfil
+
+### 🆕 Novo desenvolvedor (chegando agora)
+
+1. [Primeiros passos](getting-started.md) — clone, setup Python/TypeScript,
+   variável de ambiente, primeiros comandos da CLI e testes.
+2. [Arquitetura](architecture.md) — o que a Sophia faz hoje, como as peças se
+   encaixam e o que ainda é planejado.
+3. [Como contribuir](contributing.md) — do card do Trello ao merge, sem tropeçar.
+4. [Git Flow](../GIT-FLOW.md) — modelo de branches aprovado (resumo oficial).
+5. [Padrão de desenvolvimento](development-standard.md) — o documento completo
+   aprovado: Git Flow, design patterns, qualidade e processo.
+
+### 👀 Revisor / aprovador
+
+1. [Como contribuir](contributing.md) — checklist de PR, quem aprova, squash × merge.
+2. [Padrão de desenvolvimento](development-standard.md) — critérios de revisão
+   (camadas, SOLID, testes, segredos).
+3. [Arquitetura](architecture.md) — decisões e limites atuais, para julgar o PR
+   no contexto certo.
+4. [CHANGELOG](../CHANGELOG.md) — o que entrou em cada versão.
+
+### 🛠️ Quem opera o bot
+
+1. [Operação](operations.md) — token e rotação, bot online, segurança,
+   troubleshooting básico.
+2. [Gerador de embeds](embed-generator.md) — publicar embeds, botões e cargos.
+3. [Primeiros passos](getting-started.md) — rodar a CLI para consultar
+   servidores, canais e mensagens.
+
+## Mapa completo
+
+| Documento | Para quê |
+|---|---|
+| [../README.md](../README.md) | Visão geral, estrutura e início rápido |
+| [getting-started.md](getting-started.md) | Setup do ambiente e primeiros comandos |
+| [architecture.md](architecture.md) | Organização do sistema, diagramas, decisões |
+| [contributing.md](contributing.md) | Fluxo de contribuição e checklist de PR |
+| [development-standard.md](development-standard.md) | Padrão oficial aprovado (Git Flow + design patterns) |
+| [../GIT-FLOW.md](../GIT-FLOW.md) | Modelo de branches em uma página |
+| [embed-generator.md](embed-generator.md) | Gerador de embeds, webhook × bot, button roles |
+| [operations.md](operations.md) | Operação, segurança e troubleshooting |
+| [../CHANGELOG.md](../CHANGELOG.md) | Histórico de versões |
+
+## Como manter esta documentação
+
+- Documentação muda **no mesmo PR** do código que ela descreve.
+- Texto em pt-BR, identificadores e nomes de arquivo em inglês.
+- Não inventar funcionalidade: o que é planejado entra marcado como
+  **planejado**, com a fase correspondente.
+- Segredo nenhum em documento: token e URL de webhook só no cofre seguro.
