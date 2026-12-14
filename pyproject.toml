@@ -13,6 +13,8 @@ dependencies = []
 
 [project.optional-dependencies]
 dev = ["pytest>=8", "ruff>=0.6"]
+# Bot online (Gateway): opcional — CLI/MVP/SSO seguem só com a stdlib.
+bot = ["discord.py>=2.4,<3"]
 
 [project.scripts]
 sophia-assistente-mabgeek = "mabgeek_discord.cli:main"

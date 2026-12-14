@@ -1,0 +1,19 @@
+# Sophia — Assistente MabGeek: bot online (Gateway) como serviço systemd.
+# Instalar: ver docs/bot-online.md. Token SOMENTE em /etc/sophia/sophia.env (chmod 600).
+[Unit]
+Description=Sophia Assistente MabGeek - bot online (Discord Gateway)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=vagrant
+WorkingDirectory=/home/vagrant/sophia-assistente-mabgeek
+EnvironmentFile=/etc/sophia/sophia.env
+Environment=PYTHONPATH=src
+ExecStart=/home/vagrant/sophia-assistente-mabgeek/.venv/bin/python -m mabgeek_discord bot
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target
