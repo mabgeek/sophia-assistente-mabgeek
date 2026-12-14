@@ -25,7 +25,7 @@ de Software. O padrão completo (design patterns, qualidade, revisão) está em
 ## Regras
 
 1. **Nada de commit direto** em `main` ou `develop`: tudo entra via pull
-   request, com revisão e aprovação do Sr. Cléo (ou de quem ele delegar).
+   request, com code review e aprovação do Tech Leader (Dohko) ou de quem ele delegar.
 2. **Um card, uma branch**: o nome da branch carrega o número do card do
    Trello sempre que houver card; o PR referencia o card e o card registra o
    link do PR.
