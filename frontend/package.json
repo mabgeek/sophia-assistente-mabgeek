@@ -1,0 +1,8 @@
+{
+  "name": "sophia-assistente-mabgeek-frontend",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Front-end TypeScript da Sophia — Assistente Mab Geek (tipos e formatação)",
+  "scripts": { "build": "tsc" },
+  "devDependencies": { "typescript": "^5.6.0" }
+}
