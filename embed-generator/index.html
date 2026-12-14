@@ -1,0 +1,1204 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Sophia — Gerador de Embeds via Webhooks | MabGeek</title>
+<style>
+  :root{
+    --bg:#0d0f1a; --panel:#161a2e; --panel2:#1c2138; --border:#2a3050;
+    --text:#e8eaf6; --muted:#9aa3c7; --accent:#7c5cff; --accent2:#2ea6ff;
+    --ok:#3ddc97; --err:#ff6b81; --warn:#ffc857;
+    --discord-bg:#313338; --discord-embed:#2b2d31; --discord-text:#dbdee1; --discord-muted:#b5bac1;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:radial-gradient(1000px 500px at 80% -10%,#2a1e5c 0,transparent 60%),radial-gradient(800px 400px at -10% 10%,#0d2b4d 0,transparent 55%),var(--bg);color:var(--text)}
+  header{padding:22px 28px 8px;display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+  .logo{width:44px;height:44px;border-radius:12px;background:linear-gradient(135deg,var(--accent),var(--accent2));display:grid;place-items:center;font-size:22px;font-weight:800;color:#fff}
+  header h1{margin:0;font-size:22px}
+  header p{margin:2px 0 0;color:var(--muted);font-size:13px}
+  .badge{margin-left:auto;font-size:12px;color:var(--muted);border:1px solid var(--border);border-radius:999px;padding:5px 12px;background:var(--panel)}
+  main{display:grid;grid-template-columns:minmax(360px,1fr) minmax(340px,560px);gap:20px;padding:18px 28px 32px;align-items:start}
+  @media(max-width:900px){main{grid-template-columns:1fr;padding:14px}}
+  .card{background:var(--panel);border:1px solid var(--border);border-radius:16px;padding:18px;margin-bottom:16px}
+  .card h2{margin:0 0 14px;font-size:15px;letter-spacing:.02em}
+  .card h2 span{color:var(--accent2)}
+  label{display:block;font-size:12px;color:var(--muted);margin:12px 0 5px;font-weight:600}
+  label:first-of-type{margin-top:0}
+  input[type=text],input[type=url],input[type=password],input[type=datetime-local],input[type=number],textarea,select{
+    width:100%;background:var(--panel2);border:1px solid var(--border);border-radius:10px;
+    color:var(--text);padding:9px 11px;font-size:14px;font-family:inherit}
+  textarea{resize:vertical;min-height:64px}
+  input:focus,textarea:focus{outline:2px solid var(--accent);outline-offset:1px;border-color:transparent}
+  .row{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+  @media(max-width:520px){.row{grid-template-columns:1fr}}
+  .counter{float:right;font-weight:400;font-variant-numeric:tabular-nums}
+  .counter.over{color:var(--err);font-weight:700}
+  .hint{font-size:12px;color:var(--muted);margin-top:5px}
+  .colorwrap{display:flex;gap:10px;align-items:center}
+  input[type=color]{width:52px;height:40px;border:1px solid var(--border);border-radius:10px;background:var(--panel2);padding:4px;cursor:pointer}
+  .switch{display:flex;align-items:center;gap:10px;margin-top:14px;font-size:13px;color:var(--text);cursor:pointer}
+  .switch input{width:18px;height:18px;accent-color:var(--accent)}
+  .field-item{border:1px solid var(--border);border-radius:12px;padding:12px;margin-bottom:10px;background:var(--panel2)}
+  .field-head{display:flex;justify-content:space-between;align-items:center;font-size:12px;color:var(--muted);font-weight:700}
+  button{border:0;border-radius:10px;padding:10px 16px;font-size:14px;font-weight:700;cursor:pointer;font-family:inherit;transition:filter .15s,transform .05s}
+  button:hover{filter:brightness(1.12)} button:active{transform:translateY(1px)}
+  button:disabled{opacity:.55;cursor:not-allowed}
+  .btn-primary{background:linear-gradient(135deg,var(--accent),var(--accent2));color:#fff;width:100%;padding:13px}
+  .btn-ghost{background:var(--panel2);color:var(--text);border:1px solid var(--border)}
+  .btn-small{padding:6px 11px;font-size:12px}
+  .btn-danger{background:transparent;color:var(--err);border:1px solid var(--err)}
+  .actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:14px}
+  .actions button{flex:1;min-width:130px}
+  #status{margin-top:12px;font-size:13px;border-radius:10px;padding:0;white-space:pre-wrap}
+  #status.ok{background:rgba(61,220,151,.12);color:var(--ok);padding:11px 13px;border:1px solid rgba(61,220,151,.4)}
+  #status.err{background:rgba(255,107,129,.12);color:var(--err);padding:11px 13px;border:1px solid rgba(255,107,129,.4)}
+  #status.info{background:rgba(46,166,255,.12);color:var(--accent2);padding:11px 13px;border:1px solid rgba(46,166,255,.4)}
+  .errors{color:var(--err);font-size:13px;margin:10px 0 0;padding-left:18px}
+  .errors:empty{display:none}
+  .sticky{position:sticky;top:18px}
+  /* Preview estilo Discord */
+  .discord{background:var(--discord-bg);border-radius:14px;padding:18px 16px;color:var(--discord-text);font-size:14px}
+  .msg{display:flex;gap:12px}
+  .avatar{width:40px;height:40px;border-radius:50%;background:linear-gradient(135deg,var(--accent),var(--accent2));flex:none;display:grid;place-items:center;color:#fff;font-weight:800;overflow:hidden}
+  .avatar img{width:100%;height:100%;object-fit:cover}
+  .msg-head{display:flex;gap:8px;align-items:baseline;flex-wrap:wrap}
+  .msg-author{font-weight:700;color:#fff}
+  .bot-tag{background:#5865f2;color:#fff;font-size:10px;font-weight:700;border-radius:4px;padding:1px 5px}
+  .msg-time{font-size:11px;color:var(--discord-muted)}
+  .msg-content{margin:3px 0 8px;white-space:pre-wrap;word-break:break-word}
+  .embed{display:flex;background:var(--discord-embed);border-radius:6px;overflow:hidden;max-width:520px}
+  .embed-bar{width:4px;flex:none;background:var(--accent)}
+  .embed-body{padding:12px 16px 14px;min-width:0;flex:1}
+  .embed-author{display:flex;align-items:center;gap:8px;font-size:13px;font-weight:700;color:#fff;margin-bottom:7px}
+  .embed-author img{width:24px;height:24px;border-radius:50%;object-fit:cover}
+  .embed-author a{color:#fff;text-decoration:none}
+  .embed-title{font-size:15px;font-weight:700;color:#fff;margin-bottom:6px;word-break:break-word}
+  .embed-title a{color:#00a8fc;text-decoration:none}
+  .embed-title a:hover{text-decoration:underline}
+  .embed-desc{font-size:13.5px;line-height:1.45;white-space:pre-wrap;word-break:break-word;color:var(--discord-text)}
+  .embed-fields{display:grid;grid-template-columns:repeat(3,1fr);gap:10px 14px;margin-top:12px}
+  .embed-field{min-width:0}
+  .embed-field.full{grid-column:1/-1}
+  .embed-field .fname{font-size:13px;font-weight:700;color:#fff;margin-bottom:2px;word-break:break-word}
+  .embed-field .fvalue{font-size:13px;white-space:pre-wrap;word-break:break-word}
+  .embed-thumb{float:right;width:80px;height:80px;object-fit:cover;border-radius:6px;margin:0 0 8px 14px}
+  .embed-image{margin-top:12px;max-width:100%;border-radius:6px;display:block}
+  .embed-footer{display:flex;align-items:center;gap:8px;margin-top:12px;font-size:12px;color:var(--discord-muted)}
+  .embed-footer img{width:20px;height:20px;border-radius:50%;object-fit:cover}
+  pre.json{background:#0a0c16;border:1px solid var(--border);border-radius:12px;padding:14px;font-size:12px;overflow:auto;max-height:340px;color:#c4cdf5;margin:0}
+  .total{font-size:12px;color:var(--muted);margin-top:10px;text-align:right;font-variant-numeric:tabular-nums}
+  .total.over{color:var(--err);font-weight:700}
+  footer{padding:0 28px 26px;color:var(--muted);font-size:12px}
+  .notice{border:1px solid rgba(255,200,87,.5);background:rgba(255,200,87,.1);color:#ffe1a1;border-radius:12px;padding:11px 13px;font-size:13px;line-height:1.5;margin-bottom:14px}
+  .notice strong{color:var(--warn)}
+  .component-row{border:1px solid var(--border);border-radius:12px;padding:12px;margin-bottom:12px;background:var(--panel2)}
+  .component-item{border:1px dashed var(--border);border-radius:10px;padding:10px;margin:10px 0;background:rgba(255,255,255,.02)}
+  .component-head{display:flex;justify-content:space-between;align-items:center;font-size:12px;color:var(--muted);font-weight:700;gap:10px}
+  /* Preview de componentes estilo Discord */
+  .pv-components{margin-top:10px;display:flex;flex-direction:column;gap:8px;max-width:520px}
+  .pv-row{display:flex;gap:8px;flex-wrap:wrap}
+  .pv-button{border:0;border-radius:3px;padding:7px 14px;font-size:13px;font-weight:600;color:#fff;display:inline-flex;gap:6px;align-items:center;cursor:default}
+  .pv-button.primary{background:#5865f2}.pv-button.secondary{background:#4e5058}
+  .pv-button.success{background:#248046}.pv-button.danger{background:#da373c}
+  .pv-button.link{background:#4e5058}
+  .pv-button.disabled{opacity:.5}
+  .pv-select{flex:1;background:#1e1f22;border:1px solid #1e1f22;border-radius:4px;padding:9px 12px;font-size:13px;color:var(--discord-muted);display:flex;justify-content:space-between;gap:10px}
+  .pv-select.disabled{opacity:.5}
+</style>
+</head>
+<body>
+<header>
+  <div class="logo">S</div>
+  <div>
+    <h1>Sophia — Gerador de Embeds</h1>
+    <p>Monte embeds e componentes do Discord: publique via webhook ou prepare botões/menus para o bot Sophia.</p>
+  </div>
+  <div class="badge">MabGeek · Fase 2</div>
+</header>
+
+<main>
+  <section aria-label="Editor do embed">
+    <div class="card">
+      <h2><span>1.</span> Mensagem</h2>
+      <div class="row">
+        <div>
+          <label for="username">Nome do webhook (opcional) <span class="counter" data-counter="username"></span></label>
+          <input type="text" id="username" maxlength="80" placeholder="Sophia | MabGeek">
+        </div>
+        <div>
+          <label for="avatar_url">Avatar do webhook (URL, opcional)</label>
+          <input type="url" id="avatar_url" placeholder="https://…/avatar.png">
+        </div>
+      </div>
+      <label for="content">Conteúdo da mensagem (opcional) <span class="counter" data-counter="content"></span></label>
+      <textarea id="content" maxlength="2000" placeholder="Texto acima do embed, ex.: @everyone novidade chegando!"></textarea>
+    </div>
+
+    <div class="card">
+      <h2><span>2.</span> Embed</h2>
+      <label for="title">Título <span class="counter" data-counter="title"></span></label>
+      <input type="text" id="title" placeholder="Título do embed">
+      <label for="url">URL do título (opcional)</label>
+      <input type="url" id="url" placeholder="https://mabgeek.com.br/…">
+      <label for="description">Descrição <span class="counter" data-counter="description"></span></label>
+      <textarea id="description" rows="4" placeholder="Descrição do embed. Aceita **markdown** do Discord."></textarea>
+      <label for="color_hex">Cor da barra lateral</label>
+      <div class="colorwrap">
+        <input type="color" id="color_picker" value="#7c5cff" aria-label="Seletor de cor">
+        <input type="text" id="color_hex" value="#7C5CFF" maxlength="7" spellcheck="false" aria-label="Cor em hexadecimal">
+      </div>
+      <div class="row">
+        <div>
+          <label for="author_name">Autor (opcional) <span class="counter" data-counter="author_name"></span></label>
+          <input type="text" id="author_name" placeholder="MabGeek">
+        </div>
+        <div>
+          <label for="author_url">URL do autor (opcional)</label>
+          <input type="url" id="author_url" placeholder="https://…">
+        </div>
+      </div>
+      <label for="author_icon">Ícone do autor (URL, opcional)</label>
+      <input type="url" id="author_icon" placeholder="https://…/icone.png">
+      <div class="row">
+        <div>
+          <label for="thumbnail">Thumbnail (URL, opcional)</label>
+          <input type="url" id="thumbnail" placeholder="https://…/thumb.png">
+        </div>
+        <div>
+          <label for="image">Imagem grande (URL, opcional)</label>
+          <input type="url" id="image" placeholder="https://…/imagem.png">
+        </div>
+      </div>
+      <div class="row">
+        <div>
+          <label for="footer_text">Rodapé (opcional) <span class="counter" data-counter="footer_text"></span></label>
+          <input type="text" id="footer_text" placeholder="MabGeek — Desenvolvimento">
+        </div>
+        <div>
+          <label for="footer_icon">Ícone do rodapé (URL, opcional)</label>
+          <input type="url" id="footer_icon" placeholder="https://…/icone.png">
+        </div>
+      </div>
+      <label class="switch"><input type="checkbox" id="timestamp_on"> Mostrar timestamp</label>
+      <label for="timestamp">Data/hora do timestamp</label>
+      <input type="datetime-local" id="timestamp">
+      <div class="hint">Se deixar vazio com o timestamp ligado, usa o momento do envio.</div>
+    </div>
+
+    <div class="card">
+      <h2><span>3.</span> Campos <span style="color:var(--muted);font-weight:400">(máx. 25)</span></h2>
+      <div id="fields"></div>
+      <button type="button" class="btn-ghost" id="add_field">+ Adicionar campo</button>
+      <div class="total" id="total_chars"></div>
+      <ul class="errors" id="errors"></ul>
+    </div>
+
+    <div class="card">
+      <h2><span>4.</span> Componentes <span style="color:var(--muted);font-weight:400">(botões e menus · máx. 5 linhas)</span></h2>
+      <div class="notice" id="interactive_notice">
+        <strong>⚠️ Webhook × bot:</strong> botões de <strong>link</strong> funcionam via webhook.
+        Botões de <strong>ação</strong> (primary/secondary/success/danger) e <strong>menus de seleção</strong>
+        são interativos e exigem o <strong>bot Sophia conectado ao Gateway</strong> para receber os cliques
+        (ex.: <em>button roles</em>). Ao enviar via webhook com componentes interativos, a ferramenta avisa
+        e oferece enviar só o restante (embed/texto e botões de link), sem quebrar o envio.
+      </div>
+      <div id="component_rows"></div>
+      <div class="actions">
+        <button type="button" class="btn-ghost" id="add_button_row">+ Linha de botões</button>
+        <button type="button" class="btn-ghost" id="add_select_row">+ Menu de seleção</button>
+      </div>
+      <div class="hint">Limites do Discord: até 5 linhas de ação; até 5 botões por linha; um menu ocupa a linha inteira;
+      label do botão até 80 caracteres; <code>custom_id</code> até 100 e único; menu com até 25 opções.
+      Convenção MabGeek para cargos: <code>sophia:role:&lt;slug&gt;</code> (ex.: <code>sophia:role:eventos</code>).</div>
+      <div class="notice" id="interactive_warning" hidden></div>
+    </div>
+
+    <div class="card">
+      <h2><span>5.</span> Publicar via webhook</h2>
+      <label for="webhook_url">URL do webhook do Discord</label>
+      <input type="password" id="webhook_url" placeholder="https://discord.com/api/webhooks/…" autocomplete="off" spellcheck="false">
+      <div class="hint">🔒 A URL do webhook é um segredo: ela <strong>não</strong> é salva no navegador (sem localStorage) e só é usada no envio. Nunca compartilhe essa URL.</div>
+      <div style="height:14px"></div>
+      <button type="button" class="btn-primary" id="send">Enviar para o Discord</button>
+      <div id="status" role="status" aria-live="polite"></div>
+      <div class="actions">
+        <button type="button" class="btn-ghost" id="copy_json">Copiar JSON</button>
+        <button type="button" class="btn-ghost" id="download_json">Baixar JSON</button>
+      </div>
+      <div class="actions">
+        <button type="button" class="btn-ghost" id="import_btn">Importar JSON</button>
+        <button type="button" class="btn-ghost" id="reset_example">Restaurar exemplo</button>
+        <button type="button" class="btn-ghost" id="clear_all">Limpar tudo</button>
+      </div>
+      <input type="file" id="import_file" accept="application/json,.json" hidden>
+      <label for="import_text">…ou cole o JSON aqui para importar</label>
+      <textarea id="import_text" rows="3" placeholder='{"embeds":[{"title":"…"}]}'></textarea>
+      <div class="actions">
+        <button type="button" class="btn-ghost" id="import_text_btn">Importar do texto colado</button>
+      </div>
+    </div>
+  </section>
+
+  <section class="sticky" aria-label="Pré-visualização">
+    <div class="card">
+      <h2>Preview ao vivo</h2>
+      <div class="discord">
+        <div class="msg">
+          <div class="avatar" id="pv_avatar">S</div>
+          <div style="min-width:0;flex:1">
+            <div class="msg-head">
+              <span class="msg-author" id="pv_username">Sophia | MabGeek</span>
+              <span class="bot-tag">APP</span>
+              <span class="msg-time" id="pv_time"></span>
+            </div>
+            <div class="msg-content" id="pv_content"></div>
+            <div class="embed" id="pv_embed">
+              <div class="embed-bar" id="pv_bar"></div>
+              <div class="embed-body">
+                <img class="embed-thumb" id="pv_thumbnail" alt="" hidden>
+                <div class="embed-author" id="pv_author" hidden></div>
+                <div class="embed-title" id="pv_title"></div>
+                <div class="embed-desc" id="pv_description"></div>
+                <div class="embed-fields" id="pv_fields"></div>
+                <img class="embed-image" id="pv_image" alt="" hidden>
+                <div class="embed-footer" id="pv_footer" hidden></div>
+              </div>
+            </div>
+            <div class="pv-components" id="pv_components"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="card">
+      <h2>Payload JSON</h2>
+      <pre class="json" id="json_out"></pre>
+    </div>
+  </section>
+</main>
+<footer>Sophia · MabGeek — ferramenta interna de desenvolvimento. Construída do zero; não copiar código do message.style (sem licença).</footer>
+
+<script>
+"use strict";
+/* ===== Lógica pura do payload (testável) ===== */
+// [buildPayload:start]
+const LIMITS = {
+  content: 2000, username: 80,
+  title: 256, description: 4096,
+  authorName: 256, footerText: 2048,
+  fieldName: 256, fieldValue: 1024,
+  maxFields: 25, totalEmbedChars: 6000,
+  // Componentes (fase 2) — limites oficiais do Discord
+  maxActionRows: 5, maxButtonsPerRow: 5,
+  buttonLabel: 80, customId: 100,
+  maxSelectOptions: 25, selectPlaceholder: 150,
+  selectOptionLabel: 100, selectOptionValue: 100, selectOptionDescription: 100
+};
+
+const BUTTON_STYLES = { primary: 1, secondary: 2, success: 3, danger: 4, link: 5 };
+const BUTTON_STYLE_NAMES = { 1: "primary", 2: "secondary", 3: "success", 4: "danger", 5: "link" };
+
+// Emoji: aceita unicode ("🎮"), customizado ("nome:id" ou "<:nome:id>"/"<a:nome:id>")
+// ou objeto já no formato do Discord ({name, id, animated}).
+function parseEmoji(value) {
+  if (!value) return undefined;
+  if (typeof value === "object") {
+    const name = clean(value.name);
+    if (!name && !value.id) return undefined;
+    const emoji = {};
+    if (name) emoji.name = name;
+    if (value.id) emoji.id = String(value.id);
+    if (value.animated) emoji.animated = true;
+    return emoji;
+  }
+  const text = clean(value);
+  if (!text) return undefined;
+  const custom = text.match(/^<(a)?:([A-Za-z0-9_]{2,32}):(\d{5,25})>$/) ||
+                 text.match(/^([A-Za-z0-9_]{2,32}):(\d{5,25})$/);
+  if (custom && custom.length === 4)
+    return { name: custom[2], id: custom[3], ...(custom[1] ? { animated: true } : {}) };
+  if (custom) return { name: custom[1], id: custom[2] };
+  return { name: text };
+}
+
+function emojiToText(emoji) {
+  if (!emoji) return "";
+  if (emoji.id) return (emoji.animated ? "<a:" : "<:") + (emoji.name || "emoji") + ":" + emoji.id + ">";
+  return emoji.name || "";
+}
+
+// Estado do editor -> componentes no formato oficial do Discord.
+// Linhas: {kind:"buttons", buttons:[...]} | {kind:"select", select:{...}}
+function buildComponents(rows) {
+  const built = [];
+  for (const row of rows || []) {
+    if (row.kind === "select" && row.select) {
+      const select = row.select;
+      const component = { type: 3, custom_id: clean(select.custom_id) || "" };
+      const placeholder = clean(select.placeholder);
+      if (placeholder) component.placeholder = placeholder;
+      const min = Number(select.min_values);
+      const max = Number(select.max_values);
+      if (Number.isFinite(min) && min !== 1) component.min_values = min;
+      if (Number.isFinite(max) && max !== 1) component.max_values = max;
+      if (select.disabled) component.disabled = true;
+      component.options = (select.options || [])
+        .map(option => {
+          const builtOption = { label: clean(option.label) || "", value: clean(option.value) || "" };
+          const description = clean(option.description);
+          if (description) builtOption.description = description;
+          const emoji = parseEmoji(option.emoji);
+          if (emoji) builtOption.emoji = emoji;
+          if (option.default) builtOption.default = true;
+          return builtOption;
+        })
+        .filter(option => option.label || option.value);
+      built.push({ type: 1, components: [component] });
+    } else {
+      const buttons = (row.buttons || []).map(button => {
+        const styleName = BUTTON_STYLES[button.style] ? button.style : "primary";
+        const component = { type: 2, style: BUTTON_STYLES[styleName] };
+        const label = clean(button.label);
+        if (label) component.label = label;
+        const emoji = parseEmoji(button.emoji);
+        if (emoji) component.emoji = emoji;
+        if (styleName === "link") {
+          component.url = clean(button.url) || "";
+        } else {
+          component.custom_id = clean(button.custom_id) || "";
+        }
+        if (button.disabled) component.disabled = true;
+        return component;
+      }).filter(button => button.label || button.emoji || button.custom_id || button.url);
+      if (buttons.length) built.push({ type: 1, components: buttons });
+    }
+  }
+  return built;
+}
+
+// Componentes do payload (formato Discord) -> estado do editor (importação).
+function stateFromComponents(components) {
+  const rows = [];
+  for (const row of components || []) {
+    const items = (row && row.components) || [];
+    const select = items.find(item => item.type === 3);
+    if (select) {
+      rows.push({ kind: "select", select: {
+        custom_id: select.custom_id || "", placeholder: select.placeholder || "",
+        min_values: select.min_values == null ? 1 : select.min_values,
+        max_values: select.max_values == null ? 1 : select.max_values,
+        disabled: !!select.disabled,
+        options: (select.options || []).map(option => ({
+          label: option.label || "", value: option.value || "",
+          description: option.description || "", emoji: emojiToText(option.emoji),
+          default: !!option.default
+        }))
+      }});
+    } else {
+      const buttons = items.filter(item => item.type === 2).map(button => ({
+        style: BUTTON_STYLE_NAMES[button.style] || "primary",
+        label: button.label || "", emoji: emojiToText(button.emoji),
+        custom_id: button.custom_id || "", url: button.url || "",
+        disabled: !!button.disabled
+      }));
+      if (buttons.length) rows.push({ kind: "buttons", buttons });
+    }
+  }
+  return rows;
+}
+
+function isInteractiveComponent(component) {
+  return component.type === 3 || (component.type === 2 && component.style !== BUTTON_STYLES.link);
+}
+
+function hasInteractiveComponents(payload) {
+  return (payload.components || []).some(row =>
+    (row.components || []).some(isInteractiveComponent));
+}
+
+// Remove componentes interativos (mantém botões de link) para envio via webhook.
+function stripInteractiveComponents(payload) {
+  const copy = JSON.parse(JSON.stringify(payload));
+  if (!copy.components) return copy;
+  copy.components = copy.components
+    .map(row => ({ ...row, components: (row.components || []).filter(c => !isInteractiveComponent(c)) }))
+    .filter(row => row.components.length);
+  if (!copy.components.length) delete copy.components;
+  return copy;
+}
+
+function validateComponents(components) {
+  const errors = [];
+  if (!components) return errors;
+  if (!Array.isArray(components)) return ["Componentes devem ser uma lista de linhas de ação."];
+  if (components.length > LIMITS.maxActionRows)
+    errors.push("Máximo de " + LIMITS.maxActionRows + " linhas de ação (componentes).");
+  const seenCustomIds = new Set();
+  const checkCustomId = (customId, where) => {
+    if (!customId) { errors.push(where + ": custom_id é obrigatório."); return; }
+    if (customId.length > LIMITS.customId)
+      errors.push(where + ": custom_id passa de " + LIMITS.customId + " caracteres.");
+    if (seenCustomIds.has(customId))
+      errors.push(where + ": custom_id duplicado (\"" + customId + "\"); cada custom_id deve ser único.");
+    seenCustomIds.add(customId);
+  };
+  components.forEach((row, rowIndex) => {
+    const where = "Linha " + (rowIndex + 1) + " de componentes";
+    const items = (row && row.components) || [];
+    if (!items.length) { errors.push(where + ": linha vazia."); return; }
+    const selects = items.filter(item => item.type === 3);
+    const buttons = items.filter(item => item.type === 2);
+    if (selects.length && items.length > 1)
+      errors.push(where + ": menu de seleção ocupa a linha inteira (não pode dividir com botões).");
+    if (buttons.length > LIMITS.maxButtonsPerRow)
+      errors.push(where + ": máximo de " + LIMITS.maxButtonsPerRow + " botões por linha.");
+    items.forEach((item, itemIndex) => {
+      const itemWhere = where + ", item " + (itemIndex + 1);
+      if (item.type === 2) {
+        if (!BUTTON_STYLE_NAMES[item.style])
+          errors.push(itemWhere + ": estilo de botão inválido.");
+        if (!item.label && !item.emoji)
+          errors.push(itemWhere + ": botão precisa de label ou emoji.");
+        if (item.label && item.label.length > LIMITS.buttonLabel)
+          errors.push(itemWhere + ": label passa de " + LIMITS.buttonLabel + " caracteres.");
+        if (item.style === BUTTON_STYLES.link) {
+          if (!item.url || !/^https?:\/\//.test(item.url))
+            errors.push(itemWhere + ": botão de link precisa de uma URL válida (http/https).");
+          if (item.custom_id)
+            errors.push(itemWhere + ": botão de link não pode ter custom_id.");
+        } else {
+          checkCustomId(item.custom_id, itemWhere);
+          if (item.url)
+            errors.push(itemWhere + ": botão de ação não pode ter URL (use o estilo link).");
+        }
+      } else if (item.type === 3) {
+        checkCustomId(item.custom_id, itemWhere);
+        if (item.placeholder && item.placeholder.length > LIMITS.selectPlaceholder)
+          errors.push(itemWhere + ": placeholder passa de " + LIMITS.selectPlaceholder + " caracteres.");
+        const options = item.options || [];
+        if (!options.length)
+          errors.push(itemWhere + ": menu precisa de ao menos 1 opção.");
+        if (options.length > LIMITS.maxSelectOptions)
+          errors.push(itemWhere + ": máximo de " + LIMITS.maxSelectOptions + " opções por menu.");
+        const seenValues = new Set();
+        options.forEach((option, optionIndex) => {
+          const optionWhere = itemWhere + ", opção " + (optionIndex + 1);
+          if (!option.label) errors.push(optionWhere + ": label é obrigatório.");
+          else if (option.label.length > LIMITS.selectOptionLabel)
+            errors.push(optionWhere + ": label passa de " + LIMITS.selectOptionLabel + " caracteres.");
+          if (!option.value) errors.push(optionWhere + ": value é obrigatório.");
+          else {
+            if (option.value.length > LIMITS.selectOptionValue)
+              errors.push(optionWhere + ": value passa de " + LIMITS.selectOptionValue + " caracteres.");
+            if (seenValues.has(option.value))
+              errors.push(optionWhere + ": value duplicado (\"" + option.value + "\").");
+            seenValues.add(option.value);
+          }
+          if (option.description && option.description.length > LIMITS.selectOptionDescription)
+            errors.push(optionWhere + ": descrição passa de " + LIMITS.selectOptionDescription + " caracteres.");
+        });
+        const min = item.min_values == null ? 1 : item.min_values;
+        const max = item.max_values == null ? 1 : item.max_values;
+        if (!Number.isInteger(min) || min < 0 || min > LIMITS.maxSelectOptions)
+          errors.push(itemWhere + ": min_values deve ser inteiro entre 0 e " + LIMITS.maxSelectOptions + ".");
+        if (!Number.isInteger(max) || max < 1 || max > LIMITS.maxSelectOptions)
+          errors.push(itemWhere + ": max_values deve ser inteiro entre 1 e " + LIMITS.maxSelectOptions + ".");
+        if (Number.isInteger(min) && Number.isInteger(max) && min > max)
+          errors.push(itemWhere + ": min_values não pode ser maior que max_values.");
+        if (Number.isInteger(max) && options.length && max > options.length)
+          errors.push(itemWhere + ": max_values não pode passar da quantidade de opções (" + options.length + ").");
+      } else {
+        errors.push(itemWhere + ": tipo de componente não suportado nesta ferramenta (use botão ou menu string).");
+      }
+    });
+  });
+  return errors;
+}
+
+function clean(value) {
+  const v = (value == null ? "" : String(value)).trim();
+  return v === "" ? undefined : v;
+}
+
+function hexToInt(hex) {
+  if (!hex) return undefined;
+  const m = String(hex).trim().match(/^#?([0-9a-fA-F]{6})$/);
+  return m ? parseInt(m[1], 16) : undefined;
+}
+
+function buildPayload(state) {
+  const embed = {};
+  const title = clean(state.title);
+  if (title) embed.title = title;
+  const url = clean(state.url);
+  if (url && title) embed.url = url;
+  const description = clean(state.description);
+  if (description) embed.description = description;
+  const color = hexToInt(state.color);
+  if (color !== undefined) embed.color = color;
+
+  const authorName = clean(state.author && state.author.name);
+  if (authorName) {
+    embed.author = { name: authorName };
+    const authorUrl = clean(state.author.url);
+    if (authorUrl) embed.author.url = authorUrl;
+    const authorIcon = clean(state.author.icon_url);
+    if (authorIcon) embed.author.icon_url = authorIcon;
+  }
+
+  const fields = (state.fields || [])
+    .map(f => ({ name: clean(f.name), value: clean(f.value), inline: !!f.inline }))
+    .filter(f => f.name && f.value)
+    .slice(0, LIMITS.maxFields)
+    .map(f => f.inline ? f : { name: f.name, value: f.value });
+  if (fields.length) embed.fields = fields;
+
+  const thumbnail = clean(state.thumbnail);
+  if (thumbnail) embed.thumbnail = { url: thumbnail };
+  const image = clean(state.image);
+  if (image) embed.image = { url: image };
+
+  const footerText = clean(state.footer && state.footer.text);
+  if (footerText) {
+    embed.footer = { text: footerText };
+    const footerIcon = clean(state.footer.icon_url);
+    if (footerIcon) embed.footer.icon_url = footerIcon;
+  }
+
+  if (state.timestamp) {
+    const d = new Date(state.timestamp);
+    if (!isNaN(d)) embed.timestamp = d.toISOString();
+  }
+
+  const payload = {};
+  const username = clean(state.username);
+  if (username) payload.username = username;
+  const avatar = clean(state.avatar_url);
+  if (avatar) payload.avatar_url = avatar;
+  const content = clean(state.content);
+  if (content) payload.content = content;
+  if (Object.keys(embed).length) payload.embeds = [embed];
+  const components = buildComponents(state.components);
+  if (components.length) payload.components = components;
+  return payload;
+}
+
+function embedCharCount(embed) {
+  if (!embed) return 0;
+  let total = 0;
+  total += (embed.title || "").length;
+  total += (embed.description || "").length;
+  total += (embed.author && embed.author.name || "").length;
+  total += (embed.footer && embed.footer.text || "").length;
+  for (const f of embed.fields || []) total += (f.name || "").length + (f.value || "").length;
+  return total;
+}
+
+function validatePayload(payload) {
+  const errors = [];
+  if (payload.content && payload.content.length > LIMITS.content)
+    errors.push("Conteúdo da mensagem passa de " + LIMITS.content + " caracteres.");
+  if (payload.username && payload.username.length > LIMITS.username)
+    errors.push("Nome do webhook passa de " + LIMITS.username + " caracteres.");
+  const embed = payload.embeds && payload.embeds[0];
+  if (!embed && !payload.content && !(payload.components && payload.components.length))
+    errors.push("Preencha ao menos o conteúdo da mensagem, algum item do embed ou um componente.");
+  errors.push(...validateComponents(payload.components));
+  if (embed) {
+    if (embed.title && embed.title.length > LIMITS.title)
+      errors.push("Título passa de " + LIMITS.title + " caracteres.");
+    if (embed.description && embed.description.length > LIMITS.description)
+      errors.push("Descrição passa de " + LIMITS.description + " caracteres.");
+    if (embed.author && embed.author.name.length > LIMITS.authorName)
+      errors.push("Nome do autor passa de " + LIMITS.authorName + " caracteres.");
+    if (embed.footer && embed.footer.text.length > LIMITS.footerText)
+      errors.push("Rodapé passa de " + LIMITS.footerText + " caracteres.");
+    const fields = embed.fields || [];
+    if (fields.length > LIMITS.maxFields)
+      errors.push("Máximo de " + LIMITS.maxFields + " campos por embed.");
+    fields.forEach((f, i) => {
+      if (f.name.length > LIMITS.fieldName)
+        errors.push("Campo " + (i + 1) + ": nome passa de " + LIMITS.fieldName + " caracteres.");
+      if (f.value.length > LIMITS.fieldValue)
+        errors.push("Campo " + (i + 1) + ": valor passa de " + LIMITS.fieldValue + " caracteres.");
+    });
+    const total = embedCharCount(embed);
+    if (total > LIMITS.totalEmbedChars)
+      errors.push("Total do embed (" + total + ") passa de " + LIMITS.totalEmbedChars + " caracteres.");
+  }
+  return errors;
+}
+// [buildPayload:end]
+
+/* ===== Interface ===== */
+const $ = id => document.getElementById(id);
+const TEXT_IDS = ["username","avatar_url","content","title","url","description",
+  "author_name","author_url","author_icon","thumbnail","image","footer_text","footer_icon"];
+const COUNTER_LIMITS = { username: LIMITS.username, content: LIMITS.content, title: LIMITS.title,
+  description: LIMITS.description, author_name: LIMITS.authorName, footer_text: LIMITS.footerText };
+
+const EXAMPLE = {
+  username: "Sophia | MabGeek", avatar_url: "", content: "",
+  title: "🎮 Novidades da MabGeek", url: "", color: "#7C5CFF",
+  description: "Confira as **novidades** da semana na MabGeek!\nNovos produtos, eventos e muito mais esperando por você.",
+  author: { name: "MabGeek", url: "", icon_url: "" },
+  thumbnail: "", image: "",
+  footer: { text: "MabGeek — Desenvolvimento", icon_url: "" },
+  timestamp: true,
+  fields: [
+    { name: "📅 Evento", value: "Live de sábado, às 19h", inline: true },
+    { name: "🛒 Loja", value: "Novos itens disponíveis", inline: true },
+    { name: "💬 Comunidade", value: "Participe do nosso Discord e fique por dentro de tudo!", inline: false }
+  ],
+  components: [
+    { kind: "buttons", buttons: [
+      { style: "link", label: "Visitar a loja", emoji: "🛒", url: "https://mabgeek.com.br", custom_id: "", disabled: false },
+      { style: "primary", label: "Quero participar", emoji: "🎮", custom_id: "sophia:role:eventos", url: "", disabled: false }
+    ]},
+    { kind: "select", select: {
+      custom_id: "sophia:interesses", placeholder: "Escolha seus interesses…",
+      min_values: 1, max_values: 2, disabled: false,
+      options: [
+        { label: "Games", value: "games", description: "Novidades e lançamentos", emoji: "🎮", default: false },
+        { label: "Eventos", value: "eventos", description: "Lives e encontros da comunidade", emoji: "📅", default: false },
+        { label: "Promoções", value: "promocoes", description: "Ofertas da loja MabGeek", emoji: "🏷️", default: false }
+      ]
+    }}
+  ]
+};
+
+/* ===== Editor de componentes (fase 2) ===== */
+const BUTTON_STYLE_LABELS = {
+  primary: "Primary (azul)", secondary: "Secondary (cinza)", success: "Success (verde)",
+  danger: "Danger (vermelho)", link: "Link (abre URL)"
+};
+
+function emptyButton() {
+  return { style: "primary", label: "", emoji: "", custom_id: "", url: "", disabled: false };
+}
+function emptySelect() {
+  return { custom_id: "", placeholder: "", min_values: 1, max_values: 1, disabled: false,
+           options: [{ label: "", value: "", description: "", emoji: "", default: false }] };
+}
+
+function renderComponentRows(rows) {
+  const container = $("component_rows");
+  container.innerHTML = "";
+  (rows || []).forEach((row, rowIndex) => {
+    const wrap = document.createElement("div");
+    wrap.className = "component-row";
+    wrap.dataset.kind = row.kind;
+    const isSelect = row.kind === "select";
+    wrap.innerHTML =
+      '<div class="component-head"><span>Linha ' + (rowIndex + 1) + " — " +
+      (isSelect ? "menu de seleção" : "botões") + "</span>" +
+      '<button type="button" class="btn-danger btn-small" data-action="remove-row">Remover linha</button></div>';
+    if (isSelect) {
+      const select = row.select || emptySelect();
+      const body = document.createElement("div");
+      body.innerHTML =
+        '<div class="row"><div><label>custom_id do menu (máx. 100, único)</label>' +
+        '<input type="text" class="s-custom-id" placeholder="sophia:interesses"></div>' +
+        '<div><label>Placeholder (máx. 150)</label>' +
+        '<input type="text" class="s-placeholder" placeholder="Escolha uma opção…"></div></div>' +
+        '<div class="row"><div><label>Mín. de escolhas (0–25)</label>' +
+        '<input type="number" class="s-min" min="0" max="25" step="1"></div>' +
+        '<div><label>Máx. de escolhas (1–25)</label>' +
+        '<input type="number" class="s-max" min="1" max="25" step="1"></div></div>' +
+        '<label class="switch"><input type="checkbox" class="s-disabled"> Menu desativado</label>' +
+        '<div class="s-options"></div>' +
+        '<button type="button" class="btn-ghost btn-small" data-action="add-option">+ Adicionar opção (máx. 25)</button>';
+      body.querySelector(".s-custom-id").value = select.custom_id || "";
+      body.querySelector(".s-placeholder").value = select.placeholder || "";
+      body.querySelector(".s-min").value = select.min_values == null ? 1 : select.min_values;
+      body.querySelector(".s-max").value = select.max_values == null ? 1 : select.max_values;
+      body.querySelector(".s-disabled").checked = !!select.disabled;
+      const optionsWrap = body.querySelector(".s-options");
+      (select.options || []).forEach((option, optionIndex) => {
+        const item = document.createElement("div");
+        item.className = "component-item option-item";
+        item.innerHTML =
+          '<div class="component-head"><span>Opção ' + (optionIndex + 1) + "</span>" +
+          '<button type="button" class="btn-danger btn-small" data-action="remove-option">Remover</button></div>' +
+          '<div class="row"><div><label>Label (máx. 100)</label><input type="text" class="o-label" placeholder="Games"></div>' +
+          '<div><label>Value (máx. 100, único)</label><input type="text" class="o-value" placeholder="games"></div></div>' +
+          '<div class="row"><div><label>Descrição (opcional, máx. 100)</label><input type="text" class="o-description"></div>' +
+          '<div><label>Emoji (opcional)</label><input type="text" class="o-emoji" placeholder="🎮"></div></div>' +
+          '<label class="switch"><input type="checkbox" class="o-default"> Pré-selecionada</label>';
+        item.querySelector(".o-label").value = option.label || "";
+        item.querySelector(".o-value").value = option.value || "";
+        item.querySelector(".o-description").value = option.description || "";
+        item.querySelector(".o-emoji").value = option.emoji || "";
+        item.querySelector(".o-default").checked = !!option.default;
+        optionsWrap.appendChild(item);
+      });
+      wrap.appendChild(body);
+    } else {
+      const list = document.createElement("div");
+      (row.buttons || []).forEach((button, buttonIndex) => {
+        const item = document.createElement("div");
+        item.className = "component-item button-item";
+        const styleOptions = Object.keys(BUTTON_STYLE_LABELS).map(style =>
+          '<option value="' + style + '">' + BUTTON_STYLE_LABELS[style] + "</option>").join("");
+        item.innerHTML =
+          '<div class="component-head"><span>Botão ' + (buttonIndex + 1) + "</span>" +
+          '<button type="button" class="btn-danger btn-small" data-action="remove-button">Remover</button></div>' +
+          '<div class="row"><div><label>Estilo</label><select class="b-style">' + styleOptions + "</select></div>" +
+          '<div><label>Label (máx. 80)</label><input type="text" class="b-label" placeholder="Quero participar"></div></div>' +
+          '<div class="row"><div><label>Emoji (opcional)</label><input type="text" class="b-emoji" placeholder="🎮 ou nome:id"></div>' +
+          '<div><label class="b-target-label">custom_id (máx. 100, único)</label>' +
+          '<input type="text" class="b-custom-id" placeholder="sophia:role:eventos">' +
+          '<input type="url" class="b-url" placeholder="https://mabgeek.com.br" hidden></div></div>' +
+          '<label class="switch"><input type="checkbox" class="b-disabled"> Botão desativado</label>';
+        item.querySelector(".b-style").value = button.style || "primary";
+        item.querySelector(".b-label").value = button.label || "";
+        item.querySelector(".b-emoji").value = button.emoji || "";
+        item.querySelector(".b-custom-id").value = button.custom_id || "";
+        item.querySelector(".b-url").value = button.url || "";
+        item.querySelector(".b-disabled").checked = !!button.disabled;
+        list.appendChild(item);
+      });
+      wrap.appendChild(list);
+      const add = document.createElement("button");
+      add.type = "button";
+      add.className = "btn-ghost btn-small";
+      add.dataset.action = "add-button";
+      add.textContent = "+ Adicionar botão (máx. 5 por linha)";
+      wrap.appendChild(add);
+    }
+    container.appendChild(wrap);
+  });
+  syncComponentEditorState();
+}
+
+// Ajusta campos condicionais (custom_id × URL) e limites de adição, sem
+// re-renderizar (para não perder o foco enquanto a pessoa digita).
+function syncComponentEditorState() {
+  document.querySelectorAll(".button-item").forEach(item => {
+    const isLink = item.querySelector(".b-style").value === "link";
+    item.querySelector(".b-custom-id").hidden = isLink;
+    item.querySelector(".b-url").hidden = !isLink;
+    item.querySelector(".b-target-label").textContent =
+      isLink ? "URL do link (obrigatória)" : "custom_id (máx. 100, único)";
+  });
+  const rowCount = document.querySelectorAll(".component-row").length;
+  $("add_button_row").disabled = rowCount >= LIMITS.maxActionRows;
+  $("add_select_row").disabled = rowCount >= LIMITS.maxActionRows;
+  document.querySelectorAll(".component-row").forEach(row => {
+    const addButton = row.querySelector('[data-action="add-button"]');
+    if (addButton) addButton.disabled =
+      row.querySelectorAll(".button-item").length >= LIMITS.maxButtonsPerRow;
+    const addOption = row.querySelector('[data-action="add-option"]');
+    if (addOption) addOption.disabled =
+      row.querySelectorAll(".option-item").length >= LIMITS.maxSelectOptions;
+  });
+}
+
+function readComponentRows() {
+  return Array.from(document.querySelectorAll(".component-row")).map(row => {
+    if (row.dataset.kind === "select") {
+      return { kind: "select", select: {
+        custom_id: row.querySelector(".s-custom-id").value,
+        placeholder: row.querySelector(".s-placeholder").value,
+        min_values: Number(row.querySelector(".s-min").value),
+        max_values: Number(row.querySelector(".s-max").value),
+        disabled: row.querySelector(".s-disabled").checked,
+        options: Array.from(row.querySelectorAll(".option-item")).map(item => ({
+          label: item.querySelector(".o-label").value,
+          value: item.querySelector(".o-value").value,
+          description: item.querySelector(".o-description").value,
+          emoji: item.querySelector(".o-emoji").value,
+          default: item.querySelector(".o-default").checked
+        }))
+      }};
+    }
+    return { kind: "buttons", buttons: Array.from(row.querySelectorAll(".button-item")).map(item => ({
+      style: item.querySelector(".b-style").value,
+      label: item.querySelector(".b-label").value,
+      emoji: item.querySelector(".b-emoji").value,
+      custom_id: item.querySelector(".b-custom-id").value,
+      url: item.querySelector(".b-url").value,
+      disabled: item.querySelector(".b-disabled").checked
+    }))};
+  });
+}
+
+function addField(data) {
+  data = data || { name: "", value: "", inline: false };
+  const wrap = document.createElement("div");
+  wrap.className = "field-item";
+  wrap.innerHTML =
+    '<div class="field-head"><span class="field-num"></span>' +
+    '<button type="button" class="btn-danger btn-small remove-field">Remover</button></div>' +
+    '<label>Nome do campo <span class="counter fcount-name"></span></label>' +
+    '<input type="text" class="f-name" placeholder="Ex.: 📅 Data">' +
+    '<label>Valor do campo <span class="counter fcount-value"></span></label>' +
+    '<textarea class="f-value" rows="2" placeholder="Ex.: Sábado, às 19h"></textarea>' +
+    '<label class="switch"><input type="checkbox" class="f-inline"> Inline (lado a lado)</label>';
+  wrap.querySelector(".f-name").value = data.name || "";
+  wrap.querySelector(".f-value").value = data.value || "";
+  wrap.querySelector(".f-inline").checked = !!data.inline;
+  wrap.querySelector(".remove-field").addEventListener("click", () => { wrap.remove(); refresh(); });
+  wrap.addEventListener("input", refresh);
+  $("fields").appendChild(wrap);
+}
+
+function readState() {
+  return {
+    username: $("username").value, avatar_url: $("avatar_url").value,
+    content: $("content").value,
+    title: $("title").value, url: $("url").value,
+    description: $("description").value, color: $("color_hex").value,
+    author: { name: $("author_name").value, url: $("author_url").value, icon_url: $("author_icon").value },
+    thumbnail: $("thumbnail").value, image: $("image").value,
+    footer: { text: $("footer_text").value, icon_url: $("footer_icon").value },
+    timestamp: $("timestamp_on").checked
+      ? ($("timestamp").value ? new Date($("timestamp").value).toISOString() : new Date().toISOString())
+      : "",
+    fields: Array.from(document.querySelectorAll(".field-item")).map(el => ({
+      name: el.querySelector(".f-name").value,
+      value: el.querySelector(".f-value").value,
+      inline: el.querySelector(".f-inline").checked
+    })),
+    components: readComponentRows()
+  };
+}
+
+function applyState(s) {
+  $("username").value = s.username || ""; $("avatar_url").value = s.avatar_url || "";
+  $("content").value = s.content || "";
+  $("title").value = s.title || ""; $("url").value = s.url || "";
+  $("description").value = s.description || "";
+  const color = s.color || "#7C5CFF";
+  $("color_hex").value = color; $("color_picker").value = color;
+  $("author_name").value = (s.author && s.author.name) || "";
+  $("author_url").value = (s.author && s.author.url) || "";
+  $("author_icon").value = (s.author && s.author.icon_url) || "";
+  $("thumbnail").value = s.thumbnail || ""; $("image").value = s.image || "";
+  $("footer_text").value = (s.footer && s.footer.text) || "";
+  $("footer_icon").value = (s.footer && s.footer.icon_url) || "";
+  $("timestamp_on").checked = !!s.timestamp;
+  $("timestamp").value = "";
+  $("fields").innerHTML = "";
+  (s.fields || []).forEach(addField);
+  renderComponentRows(s.components || []);
+  refresh();
+}
+
+function esc(t) {
+  return String(t == null ? "" : t)
+    .replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");
+}
+// Markdown simples e seguro para o preview (não é o parser completo do Discord)
+function md(t) {
+  return esc(t)
+    .replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>")
+    .replace(/(^|[^*])\*([^*\n]+)\*/g, "$1<em>$2</em>")
+    .replace(/__([^_]+)__/g, "<u>$1</u>")
+    .replace(/~~([^~]+)~~/g, "<s>$1</s>")
+    .replace(/`([^`\n]+)`/g, "<code>$1</code>");
+}
+
+function setStatus(kind, msg) {
+  const el = $("status");
+  el.className = kind || "";
+  el.textContent = msg || "";
+}
+
+function refresh() {
+  // contadores
+  document.querySelectorAll("[data-counter]").forEach(el => {
+    const id = el.getAttribute("data-counter");
+    const len = $(id).value.length, max = COUNTER_LIMITS[id];
+    el.textContent = len + "/" + max;
+    el.classList.toggle("over", len > max);
+  });
+  document.querySelectorAll(".field-item").forEach((el, i) => {
+    el.querySelector(".field-num").textContent = "Campo " + (i + 1);
+    const n = el.querySelector(".f-name").value.length;
+    const v = el.querySelector(".f-value").value.length;
+    const cn = el.querySelector(".fcount-name"), cv = el.querySelector(".fcount-value");
+    cn.textContent = n + "/" + LIMITS.fieldName; cn.classList.toggle("over", n > LIMITS.fieldName);
+    cv.textContent = v + "/" + LIMITS.fieldValue; cv.classList.toggle("over", v > LIMITS.fieldValue);
+  });
+  $("add_field").disabled = document.querySelectorAll(".field-item").length >= LIMITS.maxFields;
+
+  const state = readState();
+  const payload = buildPayload(state);
+  const embed = (payload.embeds && payload.embeds[0]) || {};
+
+  const total = embedCharCount(embed);
+  const totalEl = $("total_chars");
+  totalEl.textContent = "Total do embed: " + total + "/" + LIMITS.totalEmbedChars + " caracteres";
+  totalEl.classList.toggle("over", total > LIMITS.totalEmbedChars);
+
+  const errors = validatePayload(payload);
+  $("errors").innerHTML = errors.map(e => "<li>" + esc(e) + "</li>").join("");
+
+  // preview
+  $("pv_username").textContent = payload.username || "Sophia | MabGeek";
+  $("pv_avatar").innerHTML = payload.avatar_url
+    ? '<img src="' + esc(payload.avatar_url) + '" alt="" onerror="this.remove()">'
+    : esc((payload.username || "S").trim().charAt(0).toUpperCase() || "S");
+  $("pv_time").textContent = "hoje às " + new Date().toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" });
+  $("pv_content").innerHTML = payload.content ? md(payload.content) : "";
+  $("pv_embed").style.display = payload.embeds ? "" : "none";
+  $("pv_bar").style.background = state.color || "#7C5CFF";
+
+  const authorEl = $("pv_author");
+  if (embed.author) {
+    authorEl.hidden = false;
+    authorEl.innerHTML =
+      (embed.author.icon_url ? '<img src="' + esc(embed.author.icon_url) + '" alt="" onerror="this.remove()">' : "") +
+      (embed.author.url
+        ? '<a href="' + esc(embed.author.url) + '" target="_blank" rel="noopener">' + esc(embed.author.name) + "</a>"
+        : "<span>" + esc(embed.author.name) + "</span>");
+  } else authorEl.hidden = true;
+
+  $("pv_title").innerHTML = embed.title
+    ? (embed.url
+        ? '<a href="' + esc(embed.url) + '" target="_blank" rel="noopener">' + md(embed.title) + "</a>"
+        : md(embed.title))
+    : "";
+  $("pv_description").innerHTML = embed.description ? md(embed.description) : "";
+
+  const thumb = $("pv_thumbnail");
+  if (embed.thumbnail) { thumb.src = embed.thumbnail.url; thumb.hidden = false; }
+  else { thumb.hidden = true; thumb.removeAttribute("src"); }
+
+  $("pv_fields").innerHTML = (embed.fields || []).map(f =>
+    '<div class="embed-field' + (f.inline ? "" : " full") + '">' +
+    '<div class="fname">' + md(f.name) + '</div>' +
+    '<div class="fvalue">' + md(f.value) + "</div></div>"
+  ).join("");
+
+  const img = $("pv_image");
+  if (embed.image) { img.src = embed.image.url; img.hidden = false; }
+  else { img.hidden = true; img.removeAttribute("src"); }
+
+  const footerEl = $("pv_footer");
+  const footerParts = [];
+  if (embed.footer) footerParts.push(esc(embed.footer.text));
+  if (embed.timestamp) footerParts.push(new Date(embed.timestamp).toLocaleString("pt-BR"));
+  if (footerParts.length) {
+    footerEl.hidden = false;
+    footerEl.innerHTML =
+      (embed.footer && embed.footer.icon_url
+        ? '<img src="' + esc(embed.footer.icon_url) + '" alt="" onerror="this.remove()">' : "") +
+      "<span>" + footerParts.join(" • ") + "</span>";
+  } else footerEl.hidden = true;
+
+  // preview dos componentes
+  $("pv_components").innerHTML = (payload.components || []).map(row =>
+    '<div class="pv-row">' + (row.components || []).map(component => {
+      if (component.type === 3) {
+        return '<div class="pv-select' + (component.disabled ? " disabled" : "") + '"><span>' +
+          esc(component.placeholder || "Selecione uma opção") + "</span><span>⌄</span></div>";
+      }
+      const styleName = BUTTON_STYLE_NAMES[component.style] || "primary";
+      const emoji = component.emoji && component.emoji.name && !component.emoji.id
+        ? esc(component.emoji.name) + " " : "";
+      return '<span class="pv-button ' + styleName + (component.disabled ? " disabled" : "") + '">' +
+        emoji + esc(component.label || "") + (styleName === "link" ? " ↗" : "") + "</span>";
+    }).join("") + "</div>"
+  ).join("");
+
+  const warning = $("interactive_warning");
+  if (hasInteractiveComponents(payload)) {
+    warning.hidden = false;
+    warning.innerHTML = "<strong>⚠️ Componentes interativos detectados.</strong> Botões de ação e menus " +
+      "só respondem com o <strong>bot Sophia (Gateway)</strong> — via webhook eles não recebem cliques. " +
+      "Use <em>Copiar/Baixar JSON</em> para entregar o payload ao bot, ou envie via webhook apenas o " +
+      "restante (a ferramenta pergunta antes e mantém os botões de link).";
+  } else {
+    warning.hidden = true;
+    warning.textContent = "";
+  }
+  syncComponentEditorState();
+
+  $("json_out").textContent = JSON.stringify(payload, null, 2);
+  return { payload, errors };
+}
+
+async function send() {
+  const { payload, errors } = refresh();
+  const webhook = $("webhook_url").value.trim();
+  if (!webhook) { setStatus("err", "Informe a URL do webhook do Discord para enviar."); $("webhook_url").focus(); return; }
+  if (!/^https:\/\/(discord\.com|discordapp\.com|canary\.discord\.com|ptb\.discord\.com)\/api\/webhooks\//.test(webhook)) {
+    setStatus("err", "Essa URL não parece um webhook do Discord (esperado: https://discord.com/api/webhooks/…). Confira e tente de novo.");
+    return;
+  }
+  if (errors.length) { setStatus("err", "Corrija os problemas de validação antes de enviar:\n• " + errors.join("\n• ")); return; }
+
+  let payloadToSend = payload;
+  let strippedNote = "";
+  if (hasInteractiveComponents(payload)) {
+    const proceed = confirm(
+      "⚠️ Esta mensagem tem botões de ação e/ou menus de seleção.\n\n" +
+      "Componentes interativos exigem o bot Sophia conectado ao Gateway para receber cliques; " +
+      "via webhook eles não funcionam (só botões de link funcionam).\n\n" +
+      "OK = enviar agora via webhook SEM os componentes interativos (mantém embed, texto e botões de link).\n" +
+      "Cancelar = não enviar; copie/baixe o JSON completo para o bot publicar."
+    );
+    if (!proceed) {
+      setStatus("info", "Envio cancelado. Copie ou baixe o JSON completo para o bot Sophia publicar com os componentes interativos.");
+      return;
+    }
+    payloadToSend = stripInteractiveComponents(payload);
+    strippedNote = " (componentes interativos removidos: eles exigem o bot/Gateway)";
+    if (!payloadToSend.content && !payloadToSend.embeds && !payloadToSend.components) {
+      setStatus("err", "Nada restou para enviar via webhook: a mensagem só tinha componentes interativos. Adicione texto, embed ou um botão de link — ou publique pelo bot.");
+      return;
+    }
+  }
+
+  const btn = $("send");
+  btn.disabled = true;
+  const original = btn.textContent;
+  btn.textContent = "Enviando…";
+  setStatus("info", "Enviando para o Discord…");
+  try {
+    const res = await fetch(webhook + (webhook.includes("?") ? "&" : "?") + "wait=true", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payloadToSend)
+    });
+    if (res.ok) {
+      setStatus("ok", "✅ Mensagem enviada com sucesso para o Discord!" + strippedNote);
+    } else {
+      let detail = "";
+      try {
+        const data = await res.json();
+        detail = data.message || JSON.stringify(data);
+        if (data.errors) detail += " — " + JSON.stringify(data.errors);
+      } catch (_) { detail = await res.text().catch(() => ""); }
+      const hints = {
+        400: "Requisição inválida: algum campo do embed está fora do formato aceito pelo Discord.",
+        401: "Webhook inválido ou revogado. Gere uma nova URL no Discord.",
+        403: "Sem permissão: o webhook pode ter sido removido ou o canal não aceita mais esse webhook.",
+        404: "Webhook não encontrado. Confira se a URL está completa e correta.",
+        429: "Muitas requisições (rate limit). Aguarde alguns segundos e tente novamente."
+      };
+      setStatus("err", "❌ O Discord recusou o envio (HTTP " + res.status + "). " +
+        (hints[res.status] || "") + (detail ? "\nDetalhe: " + detail : ""));
+    }
+  } catch (e) {
+    setStatus("err", "❌ Falha de rede ao enviar. Verifique sua conexão e a URL do webhook.\nDetalhe: " + e.message);
+  } finally {
+    btn.disabled = false;
+    btn.textContent = original;
+  }
+}
+
+function importPayload(obj) {
+  const embed = (obj.embeds && obj.embeds[0]) || {};
+  const toHex = n => typeof n === "number" ? "#" + n.toString(16).padStart(6, "0").toUpperCase() : "#7C5CFF";
+  applyState({
+    username: obj.username || "", avatar_url: obj.avatar_url || "", content: obj.content || "",
+    title: embed.title || "", url: embed.url || "", description: embed.description || "",
+    color: toHex(embed.color),
+    author: embed.author || {}, thumbnail: (embed.thumbnail && embed.thumbnail.url) || "",
+    image: (embed.image && embed.image.url) || "",
+    footer: embed.footer || {}, timestamp: !!embed.timestamp,
+    fields: embed.fields || [],
+    components: stateFromComponents(obj.components)
+  });
+  if (embed.timestamp) {
+    const d = new Date(embed.timestamp);
+    if (!isNaN(d)) {
+      const local = new Date(d.getTime() - d.getTimezoneOffset() * 60000);
+      $("timestamp").value = local.toISOString().slice(0, 16);
+      refresh();
+    }
+  }
+  setStatus("ok", "JSON importado com sucesso.");
+}
+
+TEXT_IDS.forEach(id => $(id).addEventListener("input", refresh));
+$("timestamp_on").addEventListener("change", refresh);
+$("timestamp").addEventListener("input", refresh);
+$("color_picker").addEventListener("input", e => { $("color_hex").value = e.target.value.toUpperCase(); refresh(); });
+$("color_hex").addEventListener("input", e => {
+  if (/^#[0-9a-fA-F]{6}$/.test(e.target.value)) $("color_picker").value = e.target.value;
+  refresh();
+});
+$("add_field").addEventListener("click", () => { addField(); refresh(); });
+$("send").addEventListener("click", send);
+$("copy_json").addEventListener("click", async () => {
+  const { payload } = refresh();
+  try {
+    await navigator.clipboard.writeText(JSON.stringify(payload, null, 2));
+    setStatus("ok", "JSON copiado para a área de transferência.");
+  } catch (_) {
+    setStatus("err", "Não foi possível copiar automaticamente. Selecione o JSON no painel ao lado e copie manualmente.");
+  }
+});
+$("download_json").addEventListener("click", () => {
+  const { payload } = refresh();
+  const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = "embed-sophia.json";
+  a.click();
+  URL.revokeObjectURL(a.href);
+});
+$("import_btn").addEventListener("click", () => $("import_file").click());
+$("import_file").addEventListener("change", async e => {
+  const file = e.target.files[0];
+  if (!file) return;
+  try { importPayload(JSON.parse(await file.text())); }
+  catch (err) { setStatus("err", "Arquivo JSON inválido: " + err.message); }
+  e.target.value = "";
+});
+$("import_text_btn").addEventListener("click", () => {
+  try { importPayload(JSON.parse($("import_text").value)); }
+  catch (err) { setStatus("err", "JSON colado inválido: " + err.message); }
+});
+$("reset_example").addEventListener("click", () => { applyState(EXAMPLE); setStatus("info", "Exemplo restaurado."); });
+$("clear_all").addEventListener("click", () => {
+  applyState({ color: "#7C5CFF", author: {}, footer: {}, fields: [], components: [], timestamp: false });
+  setStatus("info", "Editor limpo. A URL do webhook foi mantida no campo (apague manualmente se quiser).");
+});
+
+$("component_rows").addEventListener("input", refresh);
+$("component_rows").addEventListener("change", refresh);
+$("component_rows").addEventListener("click", event => {
+  const button = event.target.closest("[data-action]");
+  if (!button || button.disabled) return;
+  const rows = readComponentRows();
+  const rowEl = button.closest(".component-row");
+  const rowIndex = Array.from(document.querySelectorAll(".component-row")).indexOf(rowEl);
+  const action = button.dataset.action;
+  if (action === "remove-row") rows.splice(rowIndex, 1);
+  else if (action === "add-button") rows[rowIndex].buttons.push(emptyButton());
+  else if (action === "remove-button") {
+    const items = Array.from(rowEl.querySelectorAll(".button-item"));
+    rows[rowIndex].buttons.splice(items.indexOf(button.closest(".button-item")), 1);
+  } else if (action === "add-option") {
+    rows[rowIndex].select.options.push({ label: "", value: "", description: "", emoji: "", default: false });
+  } else if (action === "remove-option") {
+    const items = Array.from(rowEl.querySelectorAll(".option-item"));
+    rows[rowIndex].select.options.splice(items.indexOf(button.closest(".option-item")), 1);
+  } else return;
+  renderComponentRows(rows);
+  refresh();
+});
+$("add_button_row").addEventListener("click", () => {
+  const rows = readComponentRows();
+  if (rows.length >= LIMITS.maxActionRows) return;
+  rows.push({ kind: "buttons", buttons: [emptyButton()] });
+  renderComponentRows(rows);
+  refresh();
+});
+$("add_select_row").addEventListener("click", () => {
+  const rows = readComponentRows();
+  if (rows.length >= LIMITS.maxActionRows) return;
+  rows.push({ kind: "select", select: emptySelect() });
+  renderComponentRows(rows);
+  refresh();
+});
+
+applyState(EXAMPLE);
+</script>
+</body>
+</html>
