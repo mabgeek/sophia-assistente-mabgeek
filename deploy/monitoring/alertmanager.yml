@@ -1,0 +1,21 @@
+# Alertmanager da Sophia — destino padrão: só a interface web local.
+# Para avisar de verdade (Slack/e-mail/webhook), configure um receiver com
+# segredo por arquivo/ambiente, nunca colado aqui. Guia: docs/monitoring.md.
+global:
+  resolve_timeout: 5m
+
+route:
+  receiver: padrao
+  group_by: ["alertname", "service"]
+  group_wait: 30s
+  group_interval: 5m
+  repeat_interval: 4h
+
+receivers:
+  - name: padrao
+    # Sem destino externo por padrão: alertas ficam visíveis em
+    # http://127.0.0.1:9093 e no Grafana. Exemplo de webhook (descomente e
+    # ajuste a URL por ambiente/arquivo, sem commitar segredo):
+    # webhook_configs:
+    #   - url_file: /etc/alertmanager/webhook-url
+    #     send_resolved: true

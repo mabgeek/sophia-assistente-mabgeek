@@ -44,7 +44,11 @@ def build_app(config: PanelConfig, *, transport: Transport | None = None) -> Pan
         role_repository=repositories.button_roles,
         reaction_repository=repositories.reaction_roles,
     )
-    return PanelApp(sso_service=sso_service, panel_service=panel_service)
+    return PanelApp(
+        sso_service=sso_service,
+        panel_service=panel_service,
+        metrics_token=config.metrics_token,
+    )
 
 
 def make_handler(app: PanelApp) -> type[BaseHTTPRequestHandler]:

@@ -7,6 +7,15 @@ Todas as mudanças relevantes deste projeto são registradas aqui, seguindo
 ## [Não lançado]
 
 ### Adicionado
+- Monitoramento (Prometheus + Grafana): endpoint `GET /metrics` no painel
+  em formato Prometheus só com a stdlib (requisições por método/rota/status
+  com rota normalizada, duração, uptime; token opcional
+  `SOPHIA_METRICS_TOKEN`), `docker-compose.monitoring.yml` separado
+  (Prometheus, Grafana com dashboard provisionado, Alertmanager e
+  blackbox-exporter com healthchecks do painel e dos bancos; exportadores
+  MongoDB/PostgreSQL opcionais via profile `db`), alertas básicos
+  (painel fora, probe falhando, erros 5xx, exportador fora) e guia em
+  `docs/monitoring.md`. Portas só em `127.0.0.1`; senhas só por ambiente.
 - Docker: `Dockerfile` (Python 3.12, `.[bot,mongo,postgres]`, usuário
   não-root, healthcheck em `/healthz`), `docker-compose.yml` com bot,
   painel (porta 8000), MongoDB e PostgreSQL (volumes, healthchecks,

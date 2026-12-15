@@ -129,6 +129,7 @@ Resumo:
 | `GET /static/app.js` | não | — | `200` JavaScript |
 | `GET /static/styles.css` | não | — | `200` CSS |
 | `GET /healthz` | não | — | `200 {"ok": true}` |
+| `GET /metrics` | token opcional* | — | `200` texto Prometheus |
 | `GET /auth/discord/login` | não | — | `302` → Discord + cookie de state |
 | `GET /auth/discord/callback?code&state` | cookie de state | state | `302` → `/` + cookie de sessão |
 | `GET /auth/me` | cookie assinado | — | `200 {"user": …}` |
@@ -199,6 +200,17 @@ o front-end chama `/api/me` e mostra o login quando recebe `401`.
 
 `200 {"ok": true}`. Não verifica Discord, disco nem sessão — só que o
 processo responde.
+
+### 3.3.1 `GET /metrics`
+
+Métricas em formato de exposição Prometheus (`text/plain; version=0.0.4`),
+só com a stdlib: `sophia_panel_up`, `sophia_panel_uptime_seconds`,
+`sophia_http_requests_total{method,route,status}` (rota normalizada, IDs
+viram `{id}`) e `sophia_http_request_duration_seconds` (sum/count).
+`/metrics` e `/healthz` não se contam. Sem `SOPHIA_METRICS_TOKEN` no
+ambiente, responde sem autenticação (só rede interna); com o token definido,
+exige `Authorization: Bearer <token>` e responde `401` sem ele. Stack de
+coleta/alertas: [monitoring.md](monitoring.md).
 
 ### 3.4 `GET /auth/discord/login`
 

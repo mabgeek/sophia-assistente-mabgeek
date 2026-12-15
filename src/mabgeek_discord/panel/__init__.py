@@ -3,6 +3,7 @@
 from .app import PanelApp
 from .config import PanelConfig
 from .domain import PanelGuild, PanelValidationError
+from .metrics import MetricsRegistry
 from .server import build_app, run_panel
 from .service import PanelForbiddenError, PanelNotFoundError, PanelService
 from .sessions import PanelSession, PanelSessionStore
@@ -12,6 +13,7 @@ __all__ = [
     "PanelConfig",
     "PanelForbiddenError",
     "PanelNotFoundError",
+    "MetricsRegistry",
     "PanelGuild",
     "PanelService",
     "PanelSession",
