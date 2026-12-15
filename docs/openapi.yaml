@@ -1,0 +1,445 @@
+openapi: 3.0.3
+info:
+  title: Sophia — Assistente MabGeek (painel e SSO)
+  version: 0.8.0
+  description: |
+    Rotas HTTP reais do painel de administração e do SSO da Sophia
+    (branch develop). Autenticação por cookie de sessão após OAuth2 do
+    Discord; mutações exigem o cabeçalho X-CSRF-Token obtido em GET /api/me.
+    Referência completa (CLI, bot, formatos JSON, ambiente, limites):
+    docs/api.md. Nenhum segredo é devolvido por estas rotas.
+servers:
+  - url: http://127.0.0.1:8000
+    description: Painel local padrão (SOPHIA_PANEL_HOST/SOPHIA_PANEL_PORT); produção atrás de proxy reverso HTTPS
+tags:
+  - name: painel
+    description: Telas estáticas e saúde do processo
+  - name: autenticação
+    description: SSO com Discord (OAuth2) e sessão
+  - name: servidores
+    description: Servidores administráveis e configuração por servidor
+paths:
+  /:
+    get:
+      tags: [painel]
+      summary: Tela do painel (login/servidores/configuração)
+      operationId: getPanelPage
+      responses:
+        '200':
+          description: HTML do painel
+          content:
+            text/html:
+              schema: { type: string }
+  /static/app.js:
+    get:
+      tags: [painel]
+      summary: JavaScript do painel (sem build)
+      operationId: getPanelScript
+      responses:
+        '200':
+          description: Script do front-end
+          content:
+            text/javascript:
+              schema: { type: string }
+  /static/styles.css:
+    get:
+      tags: [painel]
+      summary: CSS do painel
+      operationId: getPanelStyles
+      responses:
+        '200':
+          description: Folha de estilos
+          content:
+            text/css:
+              schema: { type: string }
+  /healthz:
+    get:
+      tags: [painel]
+      summary: Saúde do processo do painel (não verifica Discord nem sessão)
+      operationId: getHealthz
+      responses:
+        '200':
+          description: Processo respondendo
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [ok]
+                properties:
+                  ok: { type: boolean, example: true }
+  /auth/discord/login:
+    get:
+      tags: [autenticação]
+      summary: Inicia o SSO (identify + guilds)
+      operationId: beginDiscordLogin
+      responses:
+        '302':
+          description: Redireciona ao Discord e grava o cookie sophia_oauth_state (600 s)
+          headers:
+            Location:
+              description: URL de autorização do Discord (sem segredo)
+              schema: { type: string, format: uri }
+            Set-Cookie:
+              description: sophia_oauth_state (HttpOnly, SameSite=Lax, Secure se habilitado)
+              schema: { type: string }
+  /auth/discord/callback:
+    get:
+      tags: [autenticação]
+      summary: Conclui o SSO e abre a sessão do painel
+      operationId: discordCallback
+      parameters:
+        - name: code
+          in: query
+          required: true
+          schema: { type: string }
+          description: Authorization code devolvido pelo Discord
+        - name: state
+          in: query
+          required: true
+          schema: { type: string }
+          description: State anti-CSRF, deve conferir com o cookie sophia_oauth_state
+        - name: Cookie
+          in: header
+          required: true
+          schema: { type: string }
+          description: sophia_oauth_state=<state assinado>
+      responses:
+        '302':
+          description: Login concluído; redireciona para / com cookie sophia_session e limpa o state
+          headers:
+            Location:
+              schema: { type: string, example: / }
+            Set-Cookie:
+              description: sophia_session e limpeza de sophia_oauth_state
+              schema: { type: string }
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '502':
+          $ref: '#/components/responses/DiscordUnavailable'
+  /auth/me:
+    get:
+      tags: [autenticação]
+      summary: Usuário do cookie de sessão assinado (sem exigir sessão server-side)
+      operationId: getAuthMe
+      security:
+        - sessionCookie: []
+      responses:
+        '200':
+          description: Usuário autenticado
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [user]
+                properties:
+                  user: { $ref: '#/components/schemas/User' }
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+  /api/me:
+    get:
+      tags: [autenticação]
+      summary: Usuário logado, token CSRF da sessão e link de convite
+      operationId: getApiMe
+      security:
+        - sessionCookie: []
+      responses:
+        '200':
+          description: Sessão do painel válida
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PanelMe' }
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+  /auth/logout:
+    post:
+      tags: [autenticação]
+      summary: Encerra a sessão (CSRF exigido com sessão válida; sem sessão, só limpa o cookie)
+      operationId: logout
+      security:
+        - sessionCookie: []
+      parameters:
+        - $ref: '#/components/parameters/CsrfToken'
+      responses:
+        '200':
+          description: Sessão encerrada ou cookie limpo
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Ok' }
+        '403':
+          $ref: '#/components/responses/Forbidden'
+  /api/guilds:
+    get:
+      tags: [servidores]
+      summary: Servidores administráveis do usuário, marcando onde a Sophia está
+      operationId: listGuilds
+      security:
+        - sessionCookie: []
+      responses:
+        '200':
+          description: Lista (Sophia presente primeiro, depois por nome) e link de convite
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [guilds, invite_url]
+                properties:
+                  guilds:
+                    type: array
+                    items: { $ref: '#/components/schemas/PanelGuild' }
+                  invite_url: { type: string, format: uri }
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '502':
+          $ref: '#/components/responses/DiscordUnavailable'
+  /api/guilds/{guild_id}:
+    get:
+      tags: [servidores]
+      summary: Configuração e botões de cargo de um servidor
+      operationId: getGuild
+      security:
+        - sessionCookie: []
+      parameters:
+        - $ref: '#/components/parameters/GuildId'
+      responses:
+        '200':
+          description: Detalhe do servidor (presença é global, somente leitura)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PanelGuildDetail' }
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '502':
+          $ref: '#/components/responses/DiscordUnavailable'
+  /api/guilds/{guild_id}/config:
+    put:
+      tags: [servidores]
+      summary: Edita a configuração do servidor (ao menos um campo)
+      operationId: updateGuildConfig
+      security:
+        - sessionCookie: []
+      parameters:
+        - $ref: '#/components/parameters/GuildId'
+        - $ref: '#/components/parameters/CsrfToken'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/GuildConfigUpdate' }
+      responses:
+        '200':
+          description: Configuração completa atualizada
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [config]
+                properties:
+                  config: { $ref: '#/components/schemas/GuildConfig' }
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '413':
+          $ref: '#/components/responses/PayloadTooLarge'
+        '502':
+          $ref: '#/components/responses/DiscordUnavailable'
+  /api/guilds/{guild_id}/button-roles:
+    put:
+      tags: [servidores]
+      summary: Substitui a lista completa de botões de cargo do servidor
+      operationId: replaceButtonRoles
+      security:
+        - sessionCookie: []
+      parameters:
+        - $ref: '#/components/parameters/GuildId'
+        - $ref: '#/components/parameters/CsrfToken'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [bindings]
+              properties:
+                bindings:
+                  type: array
+                  maxItems: 100
+                  items: { $ref: '#/components/schemas/ButtonRoleBindingInput' }
+      responses:
+        '200':
+          description: Botões resultantes do servidor (inclui legados sem servidor, se houver)
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [button_role_bindings]
+                properties:
+                  button_role_bindings:
+                    type: array
+                    items: { $ref: '#/components/schemas/ButtonRoleBinding' }
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '413':
+          $ref: '#/components/responses/PayloadTooLarge'
+        '502':
+          $ref: '#/components/responses/DiscordUnavailable'
+components:
+  securitySchemes:
+    sessionCookie:
+      type: apiKey
+      in: cookie
+      name: sophia_session
+      description: |
+        Cookie assinado HMAC-SHA256 emitido no callback OAuth2
+        (HttpOnly, SameSite=Lax, Secure por padrão). As rotas /api/*
+        também exigem a sessão server-side ligada ao cookie; /auth/me
+        valida só o cookie.
+  parameters:
+    GuildId:
+      name: guild_id
+      in: path
+      required: true
+      description: ID numérico positivo do servidor (snowflake); inválido retorna 400 antes da checagem de sessão
+      schema: { type: string, pattern: '^[0-9]+$' }
+    CsrfToken:
+      name: X-CSRF-Token
+      in: header
+      required: true
+      description: Token CSRF da sessão, obtido em GET /api/me (obrigatório nas mutações com sessão válida)
+      schema: { type: string }
+  responses:
+    BadRequest:
+      description: Entrada inválida (ID, JSON, validação de campos/botões ou callback OAuth)
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+    Unauthorized:
+      description: Sem sessão, cookie inválido/expirado ou sessão server-side encerrada
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+    Forbidden:
+      description: CSRF ausente/inválido, sem permissão no servidor ou Sophia ausente no servidor
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+    PayloadTooLarge:
+      description: Corpo maior que 64 KiB (65536 bytes)
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+    DiscordUnavailable:
+      description: Erro ou resposta inesperada da API do Discord (corpo original não é vazado)
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+  schemas:
+    Error:
+      type: object
+      required: [error]
+      properties:
+        error: { type: string, description: Mensagem em pt-BR }
+    Ok:
+      type: object
+      required: [ok]
+      properties:
+        ok: { type: boolean, example: true }
+    User:
+      type: object
+      required: [id, username, global_name, display_name, avatar_url]
+      properties:
+        id: { type: string, description: Snowflake como texto }
+        username: { type: string }
+        global_name: { type: string, nullable: true }
+        display_name: { type: string, description: global_name ou username }
+        avatar_url: { type: string, format: uri, nullable: true }
+    PanelMe:
+      type: object
+      required: [user, csrf_token, invite_url]
+      properties:
+        user: { $ref: '#/components/schemas/User' }
+        csrf_token: { type: string, description: Enviar como X-CSRF-Token nas mutações }
+        invite_url: { type: string, format: uri }
+    GuildConfig:
+      type: object
+      required: [guild_id, guild_name, prefix, commands_enabled, mention_reply_enabled, button_roles_enabled, welcome_enabled, mention_message, active]
+      properties:
+        guild_id: { type: integer, format: int64, description: Número (exceção à regra de snowflake como texto) }
+        guild_name: { type: string }
+        prefix: { type: string, minLength: 1, maxLength: 3, description: Sem espaço }
+        commands_enabled: { type: boolean }
+        mention_reply_enabled: { type: boolean }
+        button_roles_enabled: { type: boolean }
+        welcome_enabled: { type: boolean, description: Só preferência salva; boas-vindas automática não implementada }
+        mention_message: { type: string, maxLength: 500, description: Vazio usa a ajuda padrão }
+        active: { type: boolean, description: false quando a Sophia saiu do servidor (config preservada) }
+    GuildConfigUpdate:
+      type: object
+      minProperties: 1
+      additionalProperties: false
+      description: Ao menos um campo; campos desconhecidos retornam 400
+      properties:
+        prefix: { type: string, minLength: 1, maxLength: 3 }
+        mention_message: { type: string, maxLength: 500 }
+        commands_enabled: { type: boolean }
+        mention_reply_enabled: { type: boolean }
+        button_roles_enabled: { type: boolean }
+        welcome_enabled: { type: boolean }
+    PanelGuild:
+      type: object
+      required: [id, name, icon_url, owner, permissions, can_manage, sophia_present, config]
+      properties:
+        id: { type: string }
+        name: { type: string }
+        icon_url: { type: string, format: uri, nullable: true }
+        owner: { type: boolean }
+        permissions: { type: string, description: Bitfield de permissões do usuário, como texto }
+        can_manage: { type: boolean, description: Dono, Administrador ou Gerenciar servidor }
+        sophia_present: { type: boolean }
+        config:
+          nullable: true
+          allOf:
+            - $ref: '#/components/schemas/GuildConfig'
+          description: null quando a Sophia não está no servidor
+    ButtonRoleBinding:
+      type: object
+      required: [custom_id, slug, role_id, label, guild_id]
+      properties:
+        custom_id: { type: string, pattern: '^sophia:role:[a-z0-9][a-z0-9_-]{0,63}$' }
+        slug: { type: string, pattern: '^[a-z0-9][a-z0-9_-]{0,63}$' }
+        role_id: { type: string, pattern: '^[0-9]+$', description: Snowflake como texto na API }
+        label: { type: string, maxLength: 80 }
+        guild_id: { type: string, pattern: '^[0-9]+$', nullable: true, description: null em botão legado/global }
+    ButtonRoleBindingInput:
+      type: object
+      required: [role_id]
+      description: Informe slug ou custom_id completo; slug já usado em outro servidor retorna 400
+      properties:
+        slug: { type: string, pattern: '^[a-z0-9][a-z0-9_-]{0,63}$' }
+        custom_id: { type: string, pattern: '^sophia:role:[a-z0-9][a-z0-9_-]{0,63}$' }
+        role_id:
+          description: ID numérico positivo do cargo, como texto ou número
+          oneOf:
+            - { type: string, pattern: '^[0-9]+$' }
+            - { type: integer, format: int64, minimum: 1 }
+        label: { type: string, maxLength: 80 }
+    PanelGuildDetail:
+      type: object
+      required: [guild, config, button_role_bindings, presence]
+      properties:
+        guild: { $ref: '#/components/schemas/PanelGuild' }
+        config: { $ref: '#/components/schemas/GuildConfig' }
+        button_role_bindings:
+          type: array
+          items: { $ref: '#/components/schemas/ButtonRoleBinding' }
+        presence: { type: string, description: Presença global do bot (SOPHIA_BOT_PRESENCE), somente leitura }
