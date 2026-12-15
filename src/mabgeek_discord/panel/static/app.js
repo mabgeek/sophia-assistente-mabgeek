@@ -561,9 +561,13 @@ async function abrirAdmin() {
   $("admin-quem").hidden = false;
   $("admin-quem").textContent =
     `Logado como ${quem.username} · perfil ${quem.profile} · permissões: ${adminPermissoes.join(", ")}`;
-  $("admin-usuarios-secao").hidden = !adminPermissoes.includes("users.manage");
+  const podeGerenciar = adminPermissoes.includes("users.manage");
+  for (const secao of ["admin-usuarios-secao", "admin-perfis-secao",
+                       "admin-permissoes-secao", "admin-funcionalidades-secao"]) {
+    $(secao).hidden = !podeGerenciar;
+  }
   $("admin-eventos-secao").hidden = !adminPermissoes.includes("events.view");
-  if (adminPermissoes.includes("users.manage")) await listarUsuariosAdmin();
+  if (podeGerenciar) await carregarCrudAdmin();
   if (!adminPermissoes.includes("dashboard.view")) {
     $("admin-status").textContent = "";
     $("admin-servidores").textContent = "";
@@ -633,17 +637,237 @@ $("admin-filtrar").addEventListener("click", async () => {
 });
 
 
-async function listarUsuariosAdmin() {
-  const { users } = await api("/api/admin/users");
+/* --- CRUD da administração: usuários, perfis, permissões, funcionalidades - */
+
+let crudAdmin = { users: [], profiles: [], permissions: [], features: [] };
+const editandoAdmin = { users: null, profiles: null, permissions: null, features: null };
+
+function cabecalhosAdmin() {
+  return { "X-CSRF-Token": adminCsrf || csrfToken };
+}
+
+async function carregarCrudAdmin() {
+  const [usuarios, perfis, permissoes, funcionalidades] = await Promise.all([
+    api("/api/admin/users"), api("/api/admin/profiles"),
+    api("/api/admin/permissions"), api("/api/admin/features"),
+  ]);
+  crudAdmin = { users: usuarios.users, profiles: perfis.profiles,
+                permissions: permissoes.permissions,
+                features: funcionalidades.features };
+  desenharUsuariosAdmin();
+  desenharRbacAdmin("profiles");
+  desenharRbacAdmin("permissions");
+  desenharRbacAdmin("features");
+  preencherSelectPerfis();
+  preencherChecksAdmin();
+}
+
+function linhaCrudAdmin(texto, editar, excluir) {
+  const linha = document.createElement("div");
+  linha.className = "painel-reacao";
+  const p = document.createElement("p");
+  p.textContent = texto;
+  linha.appendChild(p);
+  for (const [rotulo, acao] of [["Editar", editar], ["Excluir", excluir]]) {
+    const botao = document.createElement("button");
+    botao.type = "button";
+    botao.className = "botao secundario";
+    botao.textContent = rotulo;
+    botao.addEventListener("click", () =>
+      Promise.resolve(acao()).catch((erro) => mostrarErro(erro.message)));
+    linha.appendChild(botao);
+  }
+  return linha;
+}
+
+function desenharUsuariosAdmin() {
   const lista = $("admin-usuarios");
   lista.textContent = "";
-  for (const user of users) {
-    const p = document.createElement("p");
-    p.textContent = `${user.username} · perfil ${user.profile}` +
-      `${user.disabled ? " · desativado" : ""} · permissões: ${(user.permissions || []).join(", ")}`;
-    lista.appendChild(p);
+  if (!crudAdmin.users.length) lista.textContent = "Nenhum usuário ainda.";
+  for (const user of crudAdmin.users) {
+    lista.appendChild(linhaCrudAdmin(
+      `${user.username} · perfil ${user.profile}` +
+      `${user.disabled ? " · desativado" : ""} · permissões: ${(user.permissions || []).join(", ")}`,
+      () => editarUsuarioAdmin(user),
+      async () => {
+        if (!confirm(`Excluir o usuário "${user.username}"?`)) return;
+        await api(`/api/admin/users/${encodeURIComponent(user.username)}`,
+          { method: "DELETE", headers: cabecalhosAdmin() });
+        if (editandoAdmin.users === user.username) limparFormUsuarioAdmin();
+        await carregarCrudAdmin();
+      }));
   }
 }
+
+function preencherSelectPerfis() {
+  const select = $("novo-admin-perfil");
+  const atual = select.value;
+  select.textContent = "";
+  for (const perfil of crudAdmin.profiles) {
+    const opcao = document.createElement("option");
+    opcao.value = perfil.id;
+    opcao.textContent = `${perfil.id} — ${perfil.name}${perfil.active ? "" : " (inativo)"}`;
+    select.appendChild(opcao);
+  }
+  if (atual) select.value = atual;
+}
+
+function editarUsuarioAdmin(user) {
+  editandoAdmin.users = user.username;
+  $("admin-usuario-titulo-form").textContent = `Editar usuário — ${user.username}`;
+  $("novo-admin-usuario").value = user.username;
+  $("novo-admin-usuario").disabled = true;
+  $("novo-admin-senha").value = "";
+  $("novo-admin-senha").required = false;
+  $("novo-admin-perfil").value = user.profile;
+  $("novo-admin-desativado").checked = Boolean(user.disabled);
+  $("admin-usuario-salvar").textContent = "Salvar usuário";
+  $("admin-usuario-cancelar").hidden = false;
+  $("form-admin-usuario").scrollIntoView({ behavior: "smooth" });
+}
+
+function limparFormUsuarioAdmin() {
+  editandoAdmin.users = null;
+  $("admin-usuario-titulo-form").textContent = "Novo usuário";
+  $("novo-admin-usuario").value = "";
+  $("novo-admin-usuario").disabled = false;
+  $("novo-admin-senha").value = "";
+  $("novo-admin-senha").required = true;
+  $("novo-admin-desativado").checked = false;
+  $("admin-usuario-salvar").textContent = "Criar usuário";
+  $("admin-usuario-cancelar").hidden = true;
+}
+
+$("admin-usuario-cancelar").addEventListener("click", limparFormUsuarioAdmin);
+
+const RBAC_ADMIN = {
+  profiles: { lista: "admin-perfis", prefixo: "perfil", rotulo: "perfil",
+              vinculos: "permission_ids", vinculoRotulo: "permissões" },
+  permissions: { lista: "admin-permissoes", prefixo: "permissao",
+                 rotulo: "permissão", vinculos: "feature_ids",
+                 vinculoRotulo: "funcionalidades" },
+  features: { lista: "admin-funcionalidades", prefixo: "funcionalidade",
+              rotulo: "funcionalidade", vinculos: null, vinculoRotulo: "" },
+};
+
+function desenharRbacAdmin(kind) {
+  const cfg = RBAC_ADMIN[kind];
+  const lista = $(cfg.lista);
+  lista.textContent = "";
+  if (!crudAdmin[kind].length) lista.textContent = "Nenhum cadastro ainda.";
+  for (const item of crudAdmin[kind]) {
+    const vinculos = cfg.vinculos
+      ? ` · ${cfg.vinculoRotulo}: ${(item[cfg.vinculos] || []).join(", ") || "nenhuma"}` : "";
+    lista.appendChild(linhaCrudAdmin(
+      `${item.id} — ${item.name}${item.active ? "" : " · inativo"}${vinculos}` +
+      (item.description ? ` · ${item.description}` : ""),
+      () => editarRbacAdmin(kind, item),
+      async () => {
+        if (!confirm(`Excluir ${cfg.rotulo} "${item.id}"?`)) return;
+        await api(`/api/admin/${kind}/${encodeURIComponent(item.id)}`,
+          { method: "DELETE", headers: cabecalhosAdmin() });
+        if (editandoAdmin[kind] === item.id) limparFormRbacAdmin(kind);
+        await carregarCrudAdmin();
+      }));
+  }
+}
+
+function checksAdmin(containerId, itens, selecionados) {
+  const caixa = $(containerId);
+  caixa.textContent = "";
+  for (const item of itens) {
+    const rotulo = document.createElement("label");
+    rotulo.className = "check";
+    const check = document.createElement("input");
+    check.type = "checkbox";
+    check.value = item.id;
+    check.checked = selecionados.includes(item.id);
+    rotulo.append(check, ` ${item.id} — ${item.name}`);
+    caixa.appendChild(rotulo);
+  }
+}
+
+function preencherChecksAdmin() {
+  const perfil = crudAdmin.profiles.find((x) => x.id === editandoAdmin.profiles);
+  const permissao = crudAdmin.permissions.find(
+    (x) => x.id === editandoAdmin.permissions);
+  checksAdmin("perfil-permissoes", crudAdmin.permissions,
+              perfil ? perfil.permission_ids : []);
+  checksAdmin("permissao-funcionalidades", crudAdmin.features,
+              permissao ? permissao.feature_ids : []);
+}
+
+function marcadosAdmin(containerId) {
+  return [...$(containerId).querySelectorAll("input:checked")]
+    .map((check) => check.value);
+}
+
+function editarRbacAdmin(kind, item) {
+  const cfg = RBAC_ADMIN[kind];
+  editandoAdmin[kind] = item.id;
+  $(`admin-${cfg.prefixo}-titulo-form`).textContent =
+    `Editar ${cfg.rotulo} — ${item.id}`;
+  $(`${cfg.prefixo}-id`).value = item.id;
+  $(`${cfg.prefixo}-id`).disabled = true;
+  $(`${cfg.prefixo}-nome`).value = item.name;
+  $(`${cfg.prefixo}-descricao`).value = item.description || "";
+  $(`${cfg.prefixo}-ativo`).checked = Boolean(item.active);
+  $(`admin-${cfg.prefixo}-cancelar`).hidden = false;
+  preencherChecksAdmin();
+  $(`form-admin-${cfg.prefixo}`).scrollIntoView({ behavior: "smooth" });
+}
+
+function limparFormRbacAdmin(kind) {
+  const cfg = RBAC_ADMIN[kind];
+  editandoAdmin[kind] = null;
+  $(`admin-${cfg.prefixo}-titulo-form`).textContent =
+    kind === "features" ? "Nova funcionalidade"
+      : kind === "permissions" ? "Nova permissão" : "Novo perfil";
+  for (const campo of ["id", "nome", "descricao"]) {
+    $(`${cfg.prefixo}-${campo}`).value = "";
+  }
+  $(`${cfg.prefixo}-id`).disabled = false;
+  $(`${cfg.prefixo}-ativo`).checked = true;
+  $(`admin-${cfg.prefixo}-cancelar`).hidden = true;
+  preencherChecksAdmin();
+}
+
+for (const kind of Object.keys(RBAC_ADMIN)) {
+  const cfg = RBAC_ADMIN[kind];
+  $(`admin-${cfg.prefixo}-cancelar`).addEventListener(
+    "click", () => limparFormRbacAdmin(kind));
+  $(`form-admin-${cfg.prefixo}`).addEventListener("submit", async (evento) => {
+    evento.preventDefault();
+    const status = $(`admin-${cfg.prefixo}-status`);
+    const corpo = {
+      id: $(`${cfg.prefixo}-id`).value.trim().toLowerCase(),
+      name: $(`${cfg.prefixo}-nome`).value.trim(),
+      description: $(`${cfg.prefixo}-descricao`).value.trim(),
+      active: $(`${cfg.prefixo}-ativo`).checked,
+    };
+    if (kind === "profiles") corpo.permission_ids = marcadosAdmin("perfil-permissoes");
+    if (kind === "permissions") {
+      corpo.feature_ids = marcadosAdmin("permissao-funcionalidades");
+    }
+    try {
+      const editando = editandoAdmin[kind];
+      await api(editando ? `/api/admin/${kind}/${encodeURIComponent(editando)}`
+                         : `/api/admin/${kind}`, {
+        method: editando ? "PUT" : "POST",
+        headers: cabecalhosAdmin(),
+        body: JSON.stringify(corpo),
+      });
+      limparFormRbacAdmin(kind);
+      status.textContent = "✅ Salvo.";
+      status.className = "ok";
+      await carregarCrudAdmin();
+    } catch (erro) {
+      status.textContent = erro.message;
+      status.className = "erro";
+    }
+  });
+}
+
 
 $("form-admin-login").addEventListener("submit", async (evento) => {
   evento.preventDefault();
@@ -667,20 +891,29 @@ $("form-admin-login").addEventListener("submit", async (evento) => {
 $("form-admin-usuario").addEventListener("submit", async (evento) => {
   evento.preventDefault();
   const status = $("admin-usuario-status");
+  const editando = editandoAdmin.users;
   try {
-    await api("/api/admin/users", {
-      method: "POST",
-      headers: { "X-CSRF-Token": adminCsrf || csrfToken },
-      body: JSON.stringify({
-        username: $("novo-admin-usuario").value.trim(),
-        password: $("novo-admin-senha").value,
-        profile: $("novo-admin-perfil").value,
-      }),
-    });
-    $("novo-admin-senha").value = "";
-    status.textContent = "✅ Usuário criado.";
+    if (editando) {
+      const corpo = { profile: $("novo-admin-perfil").value,
+                      disabled: $("novo-admin-desativado").checked };
+      if ($("novo-admin-senha").value) corpo.password = $("novo-admin-senha").value;
+      await api(`/api/admin/users/${encodeURIComponent(editando)}`, {
+        method: "PUT", headers: cabecalhosAdmin(), body: JSON.stringify(corpo),
+      });
+    } else {
+      await api("/api/admin/users", {
+        method: "POST", headers: cabecalhosAdmin(),
+        body: JSON.stringify({
+          username: $("novo-admin-usuario").value.trim(),
+          password: $("novo-admin-senha").value,
+          profile: $("novo-admin-perfil").value,
+        }),
+      });
+    }
+    limparFormUsuarioAdmin();
+    status.textContent = "✅ Usuário salvo.";
     status.className = "ok";
-    await listarUsuariosAdmin();
+    await carregarCrudAdmin();
   } catch (erro) {
     status.textContent = erro.message;
     status.className = "erro";

@@ -485,6 +485,7 @@ FEATURE_CATALOG: tuple[Feature, ...] = (
     Feature("button_roles.edit", "Editar botões de cargo"),
     Feature("embeds.post", "Postar embed em canal"),
     Feature("embeds.schedule", "Agendar embed"),
+    Feature("users.manage", "Gerenciar usuários, perfis, permissões e funcionalidades"),
 )
 
 PERMISSION_CATALOG: tuple[Permission, ...] = (

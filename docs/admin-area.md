@@ -39,23 +39,46 @@ PYTHONPATH=src python3 -m mabgeek_discord panel-admin reset-password dohko
 PYTHONPATH=src python3 -m mabgeek_discord panel-admin disable|enable|delete dohko
 ```
 
-Depois, quem tem a permissão `users.manage` cria/edita/desativa usuários
-pela própria tela (seção *Usuários do time*) ou pela API
-(`GET|POST /api/admin/users`, `PUT|DELETE /api/admin/users/<usuario>`).
+Depois, quem tem a funcionalidade `users.manage` gerencia **tudo** pela
+própria tela — as quatro telas de CRUD da administração do time:
+
+- **Usuários** — listar, criar, editar (perfil, desativar, trocar senha;
+  em branco mantém) e excluir. Guardas: ninguém exclui a si mesmo nem o
+  último usuário ativo com `users.manage`.
+- **Perfis** — listar, criar, editar (nome, descrição, permissões,
+  ativo/inativo) e excluir. O código é imutável e perfil em uso por
+  algum usuário não pode ser excluído.
+- **Permissões** — idem, agrupando funcionalidades; permissão em uso
+  por algum perfil não pode ser excluída.
+- **Funcionalidades** — idem; funcionalidade liberada por alguma
+  permissão não pode ser excluída.
+
+API equivalente: `GET|POST /api/admin/users|profiles|permissions|features`
+e `PUT|DELETE /api/admin/<coleção>/<usuário-ou-código>` (mutações com
+CSRF; toda mudança entra na auditoria). Os cadastros persistem no mesmo
+backend do restante da Sophia (coleções/tabelas `profiles`,
+`permissions`, `features` de [data-model.md](data-model.md)); com os
+três vazios, o catálogo padrão é semeado na subida do painel.
 
 ### RBAC: usuário → perfil → permissões por funcionalidade
 
-| Perfil | Permissões |
-|---|---|
-| `admin` | `dashboard.view`, `events.view`, `users.manage` |
-| `operator` | `dashboard.view`, `events.view` |
-| `auditor` | `events.view` |
-| `viewer` | `dashboard.view` |
+Perfis, permissões e funcionalidades são **cadastros editáveis** (telas
+de CRUD acima), não código: a funcionalidade efetiva do usuário é a
+união das funcionalidades ativas das permissões ativas do perfil dele, e
+vale já no próximo login/requisição. Catálogo padrão semeado:
 
-Cada rota exige a permissão da funcionalidade (`overview` →
-`dashboard.view`, `events` → `events.view`, `users` → `users.manage`);
-sem ela, `403` e evento `admin.permission_denied`. A tela esconde as
-seções sem permissão, mas a conferência de verdade é no back-end.
+| Perfil | Funcionalidades efetivas (resumo) |
+|---|---|
+| `admin` | painel completo, time, eventos e `users.manage` |
+| `operator` | `dashboard.view`, `events.view` (+ leitura do painel) |
+| `auditor` | `events.view` |
+| `viewer` | `dashboard.view` (+ leitura do painel) |
+| `developer` / `project_manager` | ver catálogo em `bot/registry.py` |
+
+Cada rota exige a funcionalidade (`overview` → `dashboard.view`,
+`events` → `events.view`, CRUDs → `users.manage`); sem ela, `403` e
+evento `admin.permission_denied`. A tela esconde as seções sem
+permissão, mas a conferência de verdade é no back-end.
 
 Só IDs de usuário do Discord listados em `SOPHIA_ADMIN_USER_IDS`
 (separados por vírgula), definidos **no ambiente** do processo do painel —
@@ -108,7 +131,8 @@ quando, em qual servidor**:
 | `reaction_panel.created` / `.updated` / `.deleted` / `.published` | painéis de cargos por reação |
 | `admin.access_denied` | tentou abrir a área do time sem estar na lista |
 | `admin.login` / `admin.login_failed` / `admin.logout` | login usuário/senha do time |
-| `admin.user_created` / `.user_updated` / `.user_deleted` | gestão de usuários/perfis |
+| `admin.user_created` / `.user_updated` / `.user_deleted` | gestão de usuários |
+| `admin.profile_*` / `.permission_*` / `.feature_*` | CRUD de perfis/permissões/funcionalidades |
 | `admin.permission_denied` | perfil sem a permissão da funcionalidade |
 | `panel.error` | erro 5xx do painel (método, rota, status) |
 

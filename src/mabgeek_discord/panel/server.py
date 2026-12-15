@@ -47,6 +47,9 @@ def build_app(config: PanelConfig, *, transport: Transport | None = None) -> Pan
         reaction_repository=repositories.reaction_roles,
         audit_repository=repositories.audit_events,
         admin_user_repository=repositories.admin_users,
+        profile_repository=repositories.profiles,
+        permission_repository=repositories.permissions,
+        feature_repository=repositories.features,
     )
     return PanelApp(
         sso_service=sso_service,

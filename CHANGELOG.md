@@ -26,6 +26,16 @@ Todas as mudanças relevantes deste projeto são registradas aqui, seguindo
   definitiva). Índice de docs atualizado. Somente documentação.
 
 ### Adicionado
+- Telas de CRUD completas da administração do time: **Usuários, Perfis,
+  Permissões e Funcionalidades** (listar, criar, editar e excluir) no
+  painel, com API `GET|POST|PUT|DELETE /api/admin/users|profiles|
+  permissions|features` (funcionalidade `users.manage` + CSRF + auditoria).
+  RBAC agora é dinâmico: perfil cadastrado na tela define as
+  funcionalidades efetivas do usuário; guardas de integridade (código
+  imutável, exclusão bloqueada quando em uso, ninguém exclui a si mesmo
+  nem o último administrador ativo). Catálogo padrão semeado na subida
+  do painel quando os três cadastros estão vazios, incluindo a
+  funcionalidade `users.manage` que faltava no catálogo.
 - Plano de escala para 1 milhão de usuários em `docs/scalability.md`
   (e resumo na wiki, `docs/wiki/Escalabilidade.md`; seção no DAS):
   avaliação honesta de que hoje a Sophia não está apta para esse
