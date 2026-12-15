@@ -15,6 +15,17 @@ código, nenhuma URI em log.
 | Configuração por servidor (prefixo, toggles, canais/textos de boas-vindas e despedida, …) | documento aninhado por servidor | coleção `guild_configs` (`_id` = guild_id) | tabela `guild_configs` | `guild_configs.json` |
 | Painéis de cargos por reação (pares emoji → cargo, modo, mensagem) | documento aninhado por painel | coleção `reaction_role_panels` (`_id` = id do painel) | tabela `reaction_role_panels` | `reaction_roles.json` |
 | Atribuições de botões de cargo (`sophia:role:<slug>` → cargo) | tabular, consultável | coleção `button_role_bindings` (`_id` = custom_id) | tabela `button_role_bindings` | `button_roles.json` |
+| Cadastros/RBAC: time de desenvolvimento, usuários de administração (usuário/senha em hash), perfis, permissões, funcionalidades, usuários Discord, sessões, auditoria, templates e agendamentos de embed | documentos por agregado (`bot/registry.py`) | coleções `team_members`, `admin_users`, `profiles`, `permissions`, `features`, `users`, `panel_sessions`, `audit_events`, `embed_templates`, `scheduled_messages` | tabelas homônimas | seções de `registry.json` (`SOPHIA_REGISTRY_FILE`) |
+
+O modelo completo (MER, coleções, índices, validadores, RBAC usuário →
+perfis → permissões → funcionalidades e decisões em aberto para Cléo Gomes
+e Michel Piroutek) está em [data-model.md](data-model.md); os scripts de
+criação idempotentes do MongoDB ficam em
+[`deploy/mongodb/`](../deploy/mongodb/) (`init.js` cria coleções,
+validadores e índices e semeia o catálogo RBAC, sem criar usuário/senha).
+Primeiro usuário de administração:
+`python -m mabgeek_discord panel-admin create <username>` (senha pedida sem
+aparecer, guardada só como hash PBKDF2).
 
 No modo **`hybrid`** (recomendado em produção, e o escolhido
 automaticamente quando as duas URIs estão definidas): documentos
@@ -35,7 +46,7 @@ subida do bot/painel — não há migração manual nesta etapa.
 | `SOPHIA_MONGODB_URI` | URI do MongoDB (pode conter senha: só no ambiente, nunca no código/log) |
 | `SOPHIA_MONGODB_DATABASE` | Nome do banco Mongo (padrão `sophia`) |
 | `SOPHIA_DATABASE_URL` | `sqlite:///caminho.db` ou `postgresql://usuario:senha@host:5432/banco` |
-| `SOPHIA_GUILD_CONFIGS_FILE` / `SOPHIA_REACTION_ROLES_FILE` / `SOPHIA_BUTTON_ROLES_FILE` | Arquivos do fallback JSON (mesmos caminhos no bot e no painel) |
+| `SOPHIA_GUILD_CONFIGS_FILE` / `SOPHIA_REACTION_ROLES_FILE` / `SOPHIA_BUTTON_ROLES_FILE` / `SOPHIA_REGISTRY_FILE` | Arquivos do fallback JSON (mesmos caminhos no bot e no painel) |
 
 Bot e painel precisam apontar para o **mesmo backend** (mesmas variáveis
 nos dois processos), senão o painel salva num lugar e o bot lê de outro.

@@ -1,6 +1,6 @@
 """CLI da Sophia — Assistente Mab Geek (saída JSON).
 
-Uso: python -m mabgeek_discord <guilds|channels|messages|download|sync|bot|invite-url|panel|panel-admin>
+Uso: python -m mabgeek_discord <guilds|channels|messages|download|sync|bot|invite-url|panel|panel-admin|rbac-seed>
 """
 
 from __future__ import annotations
@@ -61,6 +61,10 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--profile", default="admin",
                    choices=["admin", "operator", "auditor", "viewer"],
                    help="Perfil RBAC ao criar (padrão: admin)")
+    sub.add_parser(
+        "rbac-seed",
+        help="Semeia perfis/permissões/funcionalidades padrão (sem criar usuário)",
+    )
     return parser
 
 
@@ -73,6 +77,8 @@ def main(argv: list[str] | None = None, client: DiscordClient | None = None) -> 
             return _run_invite_url_command(client_id=args.client_id)
         if args.command == "panel-admin":
             return _run_panel_admin_command(args.action, args.username, profile=args.profile)
+        if args.command == "rbac-seed":
+            return _run_rbac_seed_command()
         if args.command == "panel":
             return _run_panel_command(host=args.host, port=args.port, check=args.check)
         bot = client or DiscordClient()
@@ -243,4 +249,24 @@ def _run_panel_admin_command(action: str, username: str | None, profile: str = "
         users.delete(name)
     print(json.dumps({"ok": True, "action": action, "username": name},
                      ensure_ascii=False))
+    return 0
+
+
+def _run_rbac_seed_command() -> int:
+    """Comando ``rbac-seed``: catálogo RBAC padrão, idempotente, sem usuário.
+
+    Usuário de administração continua sendo criado pelo ``panel-admin``
+    (senha via prompt oculto, só hash gravado).
+    """
+    from .bot.registry import seed_rbac
+    from .bot.storage import StorageConfig, create_repositories
+
+    repositories = create_repositories(StorageConfig.from_env())
+    result = {
+        "rbac_seed": seed_rbac(
+            repositories.features, repositories.permissions, repositories.profiles
+        ),
+        "storage_backend": repositories.backend,
+    }
+    print(json.dumps(result, ensure_ascii=False, indent=2))
     return 0

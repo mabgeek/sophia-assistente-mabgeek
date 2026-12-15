@@ -56,6 +56,32 @@ from .audit import (
     JsonFileAuditEventRepository,
     _filter_recent,
 )
+from .registry import (
+    JsonDiscordUserRepository,
+    JsonEmbedTemplateRepository,
+    JsonFeatureRepository,
+    JsonPanelSessionRepository,
+    JsonPermissionRepository,
+    JsonProfileRepository,
+    JsonScheduledMessageRepository,
+    JsonTeamMemberRepository,
+    MongoDiscordUserRepository,
+    MongoEmbedTemplateRepository,
+    MongoFeatureRepository,
+    MongoPanelSessionRepository,
+    MongoPermissionRepository,
+    MongoProfileRepository,
+    MongoScheduledMessageRepository,
+    MongoTeamMemberRepository,
+    SqlDiscordUserRepository,
+    SqlEmbedTemplateRepository,
+    SqlFeatureRepository,
+    SqlPanelSessionRepository,
+    SqlPermissionRepository,
+    SqlProfileRepository,
+    SqlScheduledMessageRepository,
+    SqlTeamMemberRepository,
+)
 from .roles import (
     JsonFileRoleBindingRepository,
     RoleBinding,
@@ -83,6 +109,7 @@ class StorageConfig:
     button_roles_file: str = "button_roles.json"
     audit_events_file: str = "audit_events.json"
     admin_users_file: str = "admin_users.json"
+    registry_file: str = "registry.json"
     button_role_bindings: str = ""
 
     @classmethod
@@ -138,6 +165,8 @@ class StorageConfig:
             admin_users_file=file_defaults.get(
                 "admin_users_file", "admin_users.json"
             ),
+            registry_file=env.get("SOPHIA_REGISTRY_FILE", "").strip()
+            or file_defaults.get("registry_file", "registry.json"),
             button_role_bindings=file_defaults.get("button_role_bindings", ""),
         )
 
@@ -160,6 +189,15 @@ class Repositories:
     backend: str
     audit_events: AuditEventRepository | None = None
     admin_users: AdminUserRepository | None = None
+    # Cadastros/RBAC de bot/registry.py (docs/data-model.md).
+    team_members: Any = None
+    profiles: Any = None
+    permissions: Any = None
+    features: Any = None
+    users: Any = None
+    panel_sessions: Any = None
+    embed_templates: Any = None
+    scheduled_messages: Any = None
 
 
 # --- MongoDB -----------------------------------------------------------------
@@ -320,6 +358,14 @@ class _SqlStore:
                 ("button_role_bindings", "TEXT"),
                 ("audit_events", "TEXT"),
                 ("admin_users", "TEXT"),
+                ("team_members", "TEXT"),
+                ("profiles", "TEXT"),
+                ("permissions", "TEXT"),
+                ("features", "TEXT"),
+                ("users", "TEXT"),
+                ("panel_sessions", "TEXT"),
+                ("embed_templates", "TEXT"),
+                ("scheduled_messages", "TEXT"),
             ):
                 self._execute(
                     f"CREATE TABLE IF NOT EXISTS {table} ("
@@ -536,6 +582,7 @@ def create_repositories(
             backend=backend,
             audit_events=JsonFileAuditEventRepository(config.audit_events_file),
             admin_users=JsonFileAdminUserRepository(config.admin_users_file),
+            **_json_registry(config.registry_file),
         )
     database = None
     if backend in ("mongodb", "hybrid"):
@@ -555,6 +602,7 @@ def create_repositories(
             backend=backend,
             audit_events=MongoAuditEventRepository(database["audit_events"]),
             admin_users=MongoAdminUserRepository(database["admin_users"]),
+            **_mongo_registry(database),
         )
     if backend == "sql":
         assert store is not None
@@ -565,6 +613,7 @@ def create_repositories(
             backend=backend,
             audit_events=SqlAuditEventRepository(store),
             admin_users=SqlAdminUserRepository(store),
+            **_sql_registry(store),
         )
     # hybrid: documentos no MongoDB, botões tabulares no relacional.
     assert store is not None
@@ -576,4 +625,49 @@ def create_repositories(
         # Auditoria é tabular/consultável: vai para o relacional no hybrid.
         audit_events=SqlAuditEventRepository(store),
         admin_users=SqlAdminUserRepository(store),
+        # Cadastros/RBAC são documentos: ficam no MongoDB.
+        **_mongo_registry(database),
     )
+
+
+def _json_registry(path: str) -> dict[str, Any]:
+    return {
+        "team_members": JsonTeamMemberRepository(path),
+        "profiles": JsonProfileRepository(path),
+        "permissions": JsonPermissionRepository(path),
+        "features": JsonFeatureRepository(path),
+        "users": JsonDiscordUserRepository(path),
+        "panel_sessions": JsonPanelSessionRepository(path),
+        "embed_templates": JsonEmbedTemplateRepository(path),
+        "scheduled_messages": JsonScheduledMessageRepository(path),
+    }
+
+
+def _mongo_registry(database: Any) -> dict[str, Any]:
+    return {
+        "team_members": MongoTeamMemberRepository(database["team_members"]),
+        "profiles": MongoProfileRepository(database["profiles"]),
+        "permissions": MongoPermissionRepository(database["permissions"]),
+        "features": MongoFeatureRepository(database["features"]),
+        "users": MongoDiscordUserRepository(database["users"]),
+        "panel_sessions": MongoPanelSessionRepository(database["panel_sessions"]),
+        "embed_templates": MongoEmbedTemplateRepository(
+            database["embed_templates"]
+        ),
+        "scheduled_messages": MongoScheduledMessageRepository(
+            database["scheduled_messages"]
+        ),
+    }
+
+
+def _sql_registry(store: _SqlStore) -> dict[str, Any]:
+    return {
+        "team_members": SqlTeamMemberRepository(store),
+        "profiles": SqlProfileRepository(store),
+        "permissions": SqlPermissionRepository(store),
+        "features": SqlFeatureRepository(store),
+        "users": SqlDiscordUserRepository(store),
+        "panel_sessions": SqlPanelSessionRepository(store),
+        "embed_templates": SqlEmbedTemplateRepository(store),
+        "scheduled_messages": SqlScheduledMessageRepository(store),
+    }
