@@ -10,8 +10,8 @@ junto ao código.
 
 1. [Primeiros passos](getting-started.md) — clone, setup Python/TypeScript,
    variável de ambiente, primeiros comandos da CLI e testes.
-2. [Arquitetura](architecture.md) — o que a Sophia faz hoje, como as peças se
-   encaixam e o que ainda é planejado.
+2. [DAS — Documento de Arquitetura de Software](architecture.md) — visão,
+   módulos, diagramas UML, decisões (ADRs) e escalabilidade X/Y/Z.
 3. [Como contribuir](contributing.md) — do card do Trello ao merge, sem tropeçar.
 4. [Git Flow](../GIT-FLOW.md) — modelo de branches aprovado (resumo oficial).
 5. [Padrão de desenvolvimento](development-standard.md) — o documento completo
@@ -24,7 +24,7 @@ junto ao código.
 1. [Como contribuir](contributing.md) — checklist de PR, quem aprova, squash × merge.
 2. [Padrão de desenvolvimento](development-standard.md) — critérios de revisão
    (camadas, SOLID, testes, segredos).
-3. [Arquitetura](architecture.md) — decisões e limites atuais, para julgar o PR
+3. [DAS](architecture.md) — decisões, limites e escalabilidade, para julgar o PR
    no contexto certo.
 4. [CHANGELOG](../CHANGELOG.md) — o que entrou em cada versão.
 
@@ -62,7 +62,7 @@ junto ao código.
 |---|---|
 | [../README.md](../README.md) | Visão geral, estrutura e início rápido |
 | [getting-started.md](getting-started.md) | Setup do ambiente e primeiros comandos |
-| [architecture.md](architecture.md) | Organização do sistema, diagramas, decisões |
+| [architecture.md](architecture.md) | DAS: visão, contexto, módulos, UML (Mermaid), ADRs, implantação, qualidade e escalabilidade X/Y/Z |
 | [contributing.md](contributing.md) | Fluxo de contribuição e checklist de PR |
 | [development-standard.md](development-standard.md) | Padrão oficial aprovado (Git Flow + design patterns) |
 | [../GIT-FLOW.md](../GIT-FLOW.md) | Modelo de branches em uma página |
