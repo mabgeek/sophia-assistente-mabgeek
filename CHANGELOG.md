@@ -20,6 +20,13 @@ Todas as mudanças relevantes deste projeto são registradas aqui, seguindo
   definitiva). Índice de docs atualizado. Somente documentação.
 
 ### Adicionado
+- Wiki do projeto versionada em `docs/wiki/` (Home, Arquitetura/DAS,
+  Instalação e VM, Painel e administração, Banco de dados/MER, CI/CD e
+  Docker, Monitoramento, Contribuindo/Git Flow e barra lateral), em
+  pt-BR e linkando para a documentação existente, com guia curto
+  (`docs/wiki/Publicar-na-wiki-do-GitHub.md`) para publicar na aba Wiki
+  do GitHub, que não é acessível pela integração atual. Somente
+  documentação.
 - Modelo de dados e RBAC: proposta de MER + MongoDB em
   `docs/data-model.md` (para Cléo Gomes e Michel Piroutek definirem
   MER/SGBD) e entidades/repositories em `bot/registry.py` — time de
