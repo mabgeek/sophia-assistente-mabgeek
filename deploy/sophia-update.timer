@@ -1,0 +1,14 @@
+# Sophia — Assistente MabGeek: verifica atualização a cada 5 minutos.
+# Instalar: ver docs/ci-cd.md. Sem commit novo na develop, o
+# deploy/update.sh sai sem fazer nada.
+[Unit]
+Description=Sophia Assistente MabGeek - verificar atualizacao a cada 5 minutos
+
+[Timer]
+OnBootSec=2min
+OnUnitActiveSec=5min
+Persistent=true
+Unit=sophia-update.service
+
+[Install]
+WantedBy=timers.target

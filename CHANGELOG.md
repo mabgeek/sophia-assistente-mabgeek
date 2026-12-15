@@ -7,6 +7,18 @@ Todas as mudanças relevantes deste projeto são registradas aqui, seguindo
 ## [Não lançado]
 
 ### Adicionado
+- CI/CD: GitHub Actions (`.github/workflows/ci.yml`) em PR e push para
+  `develop`/`main` — testes Python, gerador de embeds (JS + Python),
+  `tsc --noEmit` e varredura de segredos; em push para `develop` gera
+  o artefato zip da baseline. CD na VM por modelo *pull*:
+  `deploy/update.sh` (git pull fast-forward, `pip install ".[bot]"`,
+  restart dos serviços, checagem `/healthz`, rollback em falha)
+  disparado a cada 5 minutos por `deploy/sophia-update.timer`/`.service`;
+  segredos só em `/etc/sophia/sophia.env` (600). Guia em
+  `docs/ci-cd.md`; serviço do painel passa a ler host/porta do arquivo
+  de ambiente. Análise de qualidade SonarQube/SonarCloud opcional no
+  CI (`sonar-project.properties`, cobertura Python; token só pelo
+  secret `SONAR_TOKEN` — sem ele o job é pulado e o CI não quebra).
 - Entrada/saída de membros: bot escuta `on_member_join`/`on_member_remove`
   (intent privilegiada de membros, `SOPHIA_BOT_MEMBERS`; se "Server Members
   Intent" estiver desligada no Developer Portal, sobe mesmo assim sem os

@@ -1,0 +1,14 @@
+# Sophia — Assistente MabGeek: atualização automática (CD) na VM.
+# Disparado pelo sophia-update.timer. Instalar: ver docs/ci-cd.md.
+# Roda como o usuário dono do clone; o restart dos serviços usa a
+# regra sudoers documentada em docs/ci-cd.md (só restart bot/painel).
+[Unit]
+Description=Sophia Assistente MabGeek - atualizacao automatica (git pull + restart)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User=vagrant
+WorkingDirectory=/home/vagrant/sophia-assistente-mabgeek
+ExecStart=/home/vagrant/sophia-assistente-mabgeek/deploy/update.sh
