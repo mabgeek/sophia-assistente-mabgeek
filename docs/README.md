@@ -43,6 +43,7 @@ junto ao código.
    e despedida, canal de cada embed, Server Members Intent.
 7. [Banco de dados](database.md) — MongoDB + relacional (hybrid), JSON
    como fallback, variáveis de ambiente e como subir cada banco.
+   Modelo de dados (MER/RBAC): [data-model.md](data-model.md).
 8. [Guia completo da VM](vm-guide.md) — do VirtualBox vazio até a Sophia
    online e o painel aberto, passo a passo para iniciante.
 9. [CI/CD](ci-cd.md) — testes automáticos no GitHub e atualização
@@ -75,6 +76,7 @@ junto ao código.
 | [reaction-roles.md](reaction-roles.md) | Cargos por reação estilo Carl-bot: painéis emoji → cargo, modos (normal/unique/binding/verify/drop/reversed), publicação e hierarquia |
 | [member-events.md](member-events.md) | Entrada/saída de membros: embeds de boas-vindas/despedida, canal de cada embed, variáveis, Server Members Intent e fallback |
 | [database.md](database.md) | Persistência: MongoDB + relacional (hybrid), JSON como fallback, qual dado vai para qual banco, como subir/configurar |
+| [data-model.md](data-model.md) | Modelo de dados (proposta p/ Cléo Gomes e Michel Piroutek): MER com UML/Mermaid, MongoDB (coleções, índices, validadores), RBAC usuário → perfis → permissões → funcionalidades, time de desenvolvimento e migração do JSON |
 | [vm-guide.md](vm-guide.md) | Guia completo de instalação na VM (VirtualBox + Ubuntu): rede, SSH, portal, bot + painel, troubleshooting |
 | [monitoring.md](monitoring.md) | Monitoramento: `/metrics` Prometheus no painel, Grafana com dashboard provisionado, healthchecks e alertas |
 | [docker.md](docker.md) | Docker: Dockerfile + Compose (bot, painel, MongoDB, PostgreSQL), subir/atualizar com um comando, logs e troubleshooting |

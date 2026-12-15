@@ -20,6 +20,19 @@ Todas as mudanças relevantes deste projeto são registradas aqui, seguindo
   definitiva). Índice de docs atualizado. Somente documentação.
 
 ### Adicionado
+- Modelo de dados e RBAC: proposta de MER + MongoDB em
+  `docs/data-model.md` (para Cléo Gomes e Michel Piroutek definirem
+  MER/SGBD) e entidades/repositories implementados em
+  `bot/registry.py` — time de desenvolvimento, usuários de administração
+  (usuário/senha só como hash PBKDF2), perfis, permissões e
+  funcionalidades (usuário tem perfis, perfil tem permissões, permissão
+  libera funcionalidade), usuários Discord, sessões, auditoria,
+  templates e agendamentos de embed — ligados ao MongoDB pela fábrica de
+  `bot/storage.py` (fallback JSON/SQL). Scripts idempotentes em
+  `deploy/mongodb/` (coleções, validadores JSON Schema, índices e seed do
+  catálogo RBAC, sem criar usuário/senha) e comandos de CLI `rbac-seed` e
+  `admin-create` (senha pedida sem aparecer). Testes com fakes, sem banco
+  real.
 - Monitoramento (Prometheus + Grafana): endpoint `GET /metrics` no painel
   em formato Prometheus só com a stdlib (requisições por método/rota/status
   com rota normalizada, duração, uptime; token opcional
