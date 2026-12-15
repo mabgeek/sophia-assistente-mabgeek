@@ -20,10 +20,12 @@ Rotas:
 - ``PUT|DELETE /api/guilds/<id>/reaction-roles/<panel>``  edita/exclui painel
 - ``POST /api/guilds/<id>/reaction-roles/<panel>/publish`` publica no Discord
 - ``GET  /healthz``                     saúde do processo
+- ``GET  /metrics``                     métricas Prometheus (token opcional)
 """
 
 from __future__ import annotations
 
+import hmac
 import json
 import time
 import urllib.parse
@@ -44,6 +46,7 @@ from .domain import (
     validate_config_update,
     validate_reaction_panel_payload,
 )
+from .metrics import MetricsRegistry
 from .service import PanelForbiddenError, PanelNotFoundError, PanelService
 from .sessions import PanelSession, PanelSessionStore
 
@@ -91,11 +94,17 @@ class PanelApp:
         panel_service: PanelService,
         session_store: PanelSessionStore | None = None,
         clock: Callable[[], float] = time.time,
+        metrics: MetricsRegistry | None = None,
+        metrics_token: str | None = None,
     ) -> None:
         self._sso = sso_service
         self._panel = panel_service
         self._sessions = session_store or PanelSessionStore()
         self._clock = clock
+        self._metrics = metrics or MetricsRegistry(clock=clock)
+        # Token opcional de coleta (SOPHIA_METRICS_TOKEN); vazio = sem token,
+        # só para rede interna (docs/monitoring.md).
+        self._metrics_token = (metrics_token or "").strip() or None
 
     # --- entrada -----------------------------------------------------------
     def handle(
@@ -109,8 +118,17 @@ class PanelApp:
         parsed = urllib.parse.urlparse(raw_path)
         path = parsed.path.rstrip("/") or "/"
         query = urllib.parse.parse_qs(parsed.query)
+        started = time.monotonic()
+        response = self._handle(method.upper(), path, query, headers, body)
+        if path not in ("/metrics", "/healthz"):
+            self._metrics.record(
+                method, path, response.status, time.monotonic() - started
+            )
+        return response
+
+    def _handle(self, method, path, query, headers, body) -> HttpResponse:
         try:
-            return self._dispatch(method.upper(), path, query, headers, body)
+            return self._dispatch(method, path, query, headers, body)
         except PanelValidationError as exc:
             return _error(400, str(exc))
         except PanelForbiddenError as exc:
@@ -128,6 +146,8 @@ class PanelApp:
             return self._static(path)
         if method == "GET" and path == "/healthz":
             return _json(200, {"ok": True})
+        if method == "GET" and path == "/metrics":
+            return self._metrics_response(headers)
         if method == "GET" and path == "/auth/discord/login":
             return self._with_security(begin_login_handler(self._sso))
         if method == "GET" and path == "/auth/discord/callback":
@@ -223,6 +243,26 @@ class PanelApp:
             )
             return _json(200, {"reaction_role_panel": panel.to_dict()})
         return _error(404, "Página não encontrada.")
+
+    def _metrics_response(self, headers) -> HttpResponse:
+        if self._metrics_token:
+            provided = headers.get("authorization", "")
+            expected = f"Bearer {self._metrics_token}"
+            if not hmac.compare_digest(provided, expected):
+                return HttpResponse(
+                    status=401,
+                    headers={"Content-Type": "text/plain; charset=utf-8",
+                             **_SECURITY_HEADERS},
+                    body="token de métricas ausente ou inválido\n",
+                )
+        return HttpResponse(
+            status=200,
+            headers={
+                "Content-Type": "text/plain; version=0.0.4; charset=utf-8",
+                **_SECURITY_HEADERS,
+            },
+            body=self._metrics.render(),
+        )
 
     # --- autenticação ------------------------------------------------------
     def _callback(self, query, headers) -> HttpResponse:

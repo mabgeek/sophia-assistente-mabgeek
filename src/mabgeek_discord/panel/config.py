@@ -12,6 +12,9 @@ Demais variáveis:
 - ``SOPHIA_GUILD_CONFIGS_FILE`` / ``SOPHIA_BUTTON_ROLES_FILE`` /
   ``SOPHIA_REACTION_ROLES_FILE``: mesmos JSON compartilhados com o bot.
 - ``SOPHIA_BOT_PRESENCE``: presença global exibida (somente leitura) no painel.
+- ``SOPHIA_METRICS_TOKEN``: token opcional do ``GET /metrics`` (Prometheus);
+  sem ele, o endpoint responde sem autenticação — só em rede interna
+  (``docs/monitoring.md``).
 - ``SOPHIA_STORAGE_BACKEND`` / ``SOPHIA_MONGODB_URI`` /
   ``SOPHIA_DATABASE_URL``: mesma persistência do bot (``docs/database.md``);
   bot e painel precisam apontar para o mesmo backend.
@@ -34,6 +37,7 @@ GUILD_CONFIGS_FILE_ENV = "SOPHIA_GUILD_CONFIGS_FILE"
 BUTTON_ROLES_FILE_ENV = "SOPHIA_BUTTON_ROLES_FILE"
 REACTION_ROLES_FILE_ENV = "SOPHIA_REACTION_ROLES_FILE"
 PRESENCE_ENV = "SOPHIA_BOT_PRESENCE"
+METRICS_TOKEN_ENV = "SOPHIA_METRICS_TOKEN"
 
 #: Escopos mínimos do painel: quem é o usuário + servidores dele.
 REQUIRED_SCOPES = ("identify", "guilds")
@@ -51,6 +55,7 @@ class PanelConfig:
     button_roles_file: str = "button_roles.json"
     reaction_roles_file: str = "reaction_roles.json"
     presence: str = DEFAULT_PRESENCE
+    metrics_token: str | None = None
     # Persistência compartilhada com o bot (JSON/MongoDB/relacional/hybrid).
     storage: StorageConfig = field(default_factory=StorageConfig)
 
@@ -84,6 +89,7 @@ class PanelConfig:
             button_roles_file=env.get(BUTTON_ROLES_FILE_ENV) or "button_roles.json",
             reaction_roles_file=env.get(REACTION_ROLES_FILE_ENV) or "reaction_roles.json",
             presence=(env.get(PRESENCE_ENV) or DEFAULT_PRESENCE).strip() or DEFAULT_PRESENCE,
+            metrics_token=(env.get(METRICS_TOKEN_ENV) or "").strip() or None,
             storage=StorageConfig.from_env(
                 env,
                 guild_configs_file=env.get(GUILD_CONFIGS_FILE_ENV) or "guild_configs.json",
@@ -105,6 +111,7 @@ class PanelConfig:
             "reaction_roles_file": self.reaction_roles_file,
             "presence": self.presence,
             **self.storage.safe_summary(),
+            "metrics_token_defined": bool(self.metrics_token),
             "bot_token_defined": bool(self.bot_token),
             "client_secret_defined": bool(self.sso.client_secret),
         }

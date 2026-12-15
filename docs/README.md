@@ -49,9 +49,11 @@ junto ao código.
    automática da VM (timer + systemd), sem baixar zip.
 10. [Docker](docker.md) — bot + painel + MongoDB + PostgreSQL com um
     comando (`docker compose up -d`), sem terminais abertos.
-11. [Primeiros passos](getting-started.md) — rodar a CLI para consultar
+11. [Monitoramento](monitoring.md) — Prometheus + Grafana + alertas:
+    painel, healthchecks e bancos, dashboard provisionado.
+12. [Primeiros passos](getting-started.md) — rodar a CLI para consultar
    servidores, canais e mensagens.
-12. [API](api.md) — rotas HTTP, CLI, formatos JSON, ambiente, limites e
+13. [API](api.md) — rotas HTTP, CLI, formatos JSON, ambiente, limites e
    teste de saúde/online do bot.
 
 ## Mapa completo
@@ -74,6 +76,7 @@ junto ao código.
 | [member-events.md](member-events.md) | Entrada/saída de membros: embeds de boas-vindas/despedida, canal de cada embed, variáveis, Server Members Intent e fallback |
 | [database.md](database.md) | Persistência: MongoDB + relacional (hybrid), JSON como fallback, qual dado vai para qual banco, como subir/configurar |
 | [vm-guide.md](vm-guide.md) | Guia completo de instalação na VM (VirtualBox + Ubuntu): rede, SSH, portal, bot + painel, troubleshooting |
+| [monitoring.md](monitoring.md) | Monitoramento: `/metrics` Prometheus no painel, Grafana com dashboard provisionado, healthchecks e alertas |
 | [docker.md](docker.md) | Docker: Dockerfile + Compose (bot, painel, MongoDB, PostgreSQL), subir/atualizar com um comando, logs e troubleshooting |
 | [ci-cd.md](ci-cd.md) | CI/CD: GitHub Actions (testes, varredura de segredos, artefato baseline) e atualização automática da VM via timer/systemd |
 | [api.md](api.md) | Referência completa da API: rotas HTTP do painel/SSO, CLI, bot, formatos JSON, variáveis de ambiente, limites e teste de saúde/online |
