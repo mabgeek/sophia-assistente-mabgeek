@@ -31,6 +31,8 @@ preguiçoso).
 - **Menção** à Sophia → responde com a ajuda.
 - **Button roles**: clique em botão com `custom_id` `sophia:role:<slug>`
   alterna o cargo associado (mesma convenção/arquivo do gerador de embeds).
+- **Cargos por reação**: painéis criados no painel web; reagir dá/remove
+  cargos conforme o modo. Guia: `docs/reaction-roles.md`.
 - Ignora mensagens de outros bots (sem loops).
 
 ## Intents (mínimas)
@@ -39,13 +41,15 @@ preguiçoso).
 |---|---|---|
 | `guilds` | presença e lista de servidores | não |
 | `guild_messages` | receber mensagens em canais | não |
+| `guild_reactions` | eventos de reação (cargos por reação) | não |
 | `message_content` | ler o texto de `!ping` etc. em servidores | **sim** |
 
 Ative a privilegiada em: **Discord Developer Portal → aplicação Sophia →
 Bot → Privileged Gateway Intents → Message Content Intent → Save**.
 
 Sem ela, defina `SOPHIA_BOT_MESSAGE_CONTENT=0`: o bot continua online,
-responde a **menções** e a **botões de cargo**, mas não lê comandos
+responde a **menções**, **botões de cargo** e **cargos por reação**, mas
+não lê comandos
 `!ping` digitados no canal. Button roles não exigem intent privilegiada,
 mas exigem permissão **Manage Roles** e o cargo da Sophia **acima** dos
 cargos que ela alterna na hierarquia do servidor.

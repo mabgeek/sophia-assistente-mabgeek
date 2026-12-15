@@ -7,9 +7,12 @@ Ele entra como dependência **opcional** (``pip install ".[bot]"``): CLI, MVP
 e SSO continuam só com a stdlib. Ver ``docs/bot-online.md``.
 
 Intents mínimas: ``guilds`` (presença/servidores), ``guild_messages``
-(receber mensagens) e, opcionalmente, a privilegiada ``message_content``
-(ler ``!ping`` em servidores; ativar no Developer Portal). Button roles
-chegam por interações e não exigem intent privilegiada.
+(receber mensagens), ``guild_reactions`` (cargos por reação; eventos raw,
+funcionam mesmo com a mensagem fora do cache) e, opcionalmente, a
+privilegiada ``message_content`` (ler ``!ping`` em servidores; ativar no
+Developer Portal). Button roles chegam por interações e não exigem intent
+privilegiada. A intent privilegiada de membros NÃO é pedida: no evento de
+remoção de reação o membro é buscado via REST (``fetch_member``).
 """
 
 from __future__ import annotations
@@ -19,6 +22,11 @@ import logging
 from .config import BotConfig
 from .domain import IncomingMessage
 from .guilds import GuildConfigService, JsonFileGuildConfigRepository
+from .reaction_roles import (
+    JsonFileReactionRoleRepository,
+    ReactionRoleService,
+    emoji_from_event,
+)
 from .roles import ToggleAction, UnknownCustomIdError, create_repository
 from .service import SophiaBotService
 
@@ -38,6 +46,9 @@ def build_service(config: BotConfig) -> SophiaBotService:
         prefix=config.prefix,
         role_service=RoleToggleService(repository),
         guild_service=guild_service,
+        reaction_service=ReactionRoleService(
+            JsonFileReactionRoleRepository(config.reaction_roles_file)
+        ),
     )
 
 
@@ -48,6 +59,7 @@ def intents_for(config: BotConfig):  # -> discord.Intents (import preguiçoso)
     intents = discord.Intents.none()
     intents.guilds = True
     intents.guild_messages = True
+    intents.guild_reactions = True  # cargos por reação (raw add/remove)
     intents.message_content = config.message_content_intent
     return intents
 
@@ -137,6 +149,101 @@ def build_client(config: BotConfig, service: SophiaBotService | None = None):
                 )
                 return
             await interaction.response.send_message(result.message_pt_br, ephemeral=True)
+
+        async def on_raw_reaction_add(self, payload) -> None:
+            await self._handle_raw_reaction(payload, added=True)
+
+        async def on_raw_reaction_remove(self, payload) -> None:
+            await self._handle_raw_reaction(payload, added=False)
+
+        async def _handle_raw_reaction(self, payload, *, added: bool) -> None:
+            """Cargo por reação: traduz o evento raw e aplica o resultado."""
+            if payload.guild_id is None or self.user is None:
+                return  # DM não tem cargos
+            if payload.user_id == self.user.id:
+                return  # reações da própria Sophia (publicação do painel)
+            guild = self.get_guild(payload.guild_id)
+            if guild is None:
+                return
+            member = getattr(payload, "member", None)
+            if member is None:
+                member = guild.get_member(payload.user_id)
+            if member is None:
+                try:
+                    member = await guild.fetch_member(payload.user_id)
+                except discord.HTTPException:
+                    return  # membro saiu do servidor, etc.
+            if member.bot:
+                return
+            result = svc.handle_reaction(
+                guild_id=payload.guild_id,
+                channel_id=payload.channel_id,
+                message_id=payload.message_id,
+                emoji=emoji_from_event(
+                    payload.emoji.name, payload.emoji.id,
+                    bool(getattr(payload.emoji, "animated", False)),
+                ),
+                added=added,
+                author_is_bot=False,
+                current_role_ids=[role.id for role in member.roles],
+            )
+            if result is None:
+                return
+            me = guild.me
+            can_manage = bool(
+                me is not None and me.guild_permissions.manage_roles
+            )
+            for role_id, action in (
+                [(r, "add") for r in result.add_role_ids]
+                + [(r, "remove") for r in result.remove_role_ids]
+            ):
+                role = guild.get_role(role_id)
+                if role is None:
+                    logger.warning(
+                        "Cargo %s do painel %s não existe mais no servidor %s",
+                        role_id, result.panel_id, guild.id,
+                    )
+                    continue
+                if not can_manage or (
+                    me is not None and role.position >= me.top_role.position
+                ):
+                    logger.warning(
+                        "Sem hierarquia/permissão para alterar o cargo %s no "
+                        "servidor %s: confira Gerenciar cargos e deixe o cargo "
+                        "da Sophia acima dos cargos do painel.",
+                        role_id, guild.id,
+                    )
+                    continue
+                try:
+                    if action == "add":
+                        await member.add_roles(role, reason="Cargo por reação Sophia")
+                    else:
+                        await member.remove_roles(
+                            role, reason="Cargo por reação Sophia"
+                        )
+                except discord.Forbidden:
+                    logger.warning(
+                        "Discord recusou alterar o cargo %s no servidor %s "
+                        "(hierarquia/permissão).", role_id, guild.id,
+                    )
+            if result.remove_user_reaction:
+                channel = guild.get_channel(payload.channel_id)
+                if channel is None:
+                    try:
+                        channel = await self.fetch_channel(payload.channel_id)
+                    except discord.HTTPException:
+                        channel = None
+                if channel is not None:
+                    try:
+                        message = await channel.fetch_message(payload.message_id)
+                        await message.remove_reaction(payload.emoji, member)
+                    except discord.HTTPException:
+                        logger.warning(
+                            "Não consegui remover a reação do membro %s na "
+                            "mensagem %s (permissão Gerenciar mensagens?).",
+                            member.id, payload.message_id,
+                        )
+
 
     return SophiaClient(intents=intents_for(config))
 

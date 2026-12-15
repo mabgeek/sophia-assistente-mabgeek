@@ -41,6 +41,7 @@ class GuildConfig:
     commands_enabled: bool = True
     mention_reply_enabled: bool = True
     button_roles_enabled: bool = True
+    reaction_roles_enabled: bool = True
     welcome_enabled: bool = False  # padrão seguro: sem mensagem automática
     # Mensagem personalizada ao mencionar a Sophia (vazio = ajuda padrão).
     # Editável no painel de administração; presença é global (ambiente).
@@ -71,6 +72,7 @@ class GuildConfig:
             commands_enabled=bool(data.get("commands_enabled", True)),
             mention_reply_enabled=bool(data.get("mention_reply_enabled", True)),
             button_roles_enabled=bool(data.get("button_roles_enabled", True)),
+            reaction_roles_enabled=bool(data.get("reaction_roles_enabled", True)),
             welcome_enabled=bool(data.get("welcome_enabled", False)),
             mention_message=str(data.get("mention_message", "")),
             active=bool(data.get("active", True)),
@@ -220,7 +222,8 @@ class GuildConfigService:
         """Atualiza preferências do servidor (painel), validando no domínio."""
         allowed = {
             "prefix", "commands_enabled", "mention_reply_enabled",
-            "button_roles_enabled", "welcome_enabled", "mention_message",
+            "button_roles_enabled", "reaction_roles_enabled",
+            "welcome_enabled", "mention_message",
         }
         unknown = set(changes) - allowed
         if unknown:

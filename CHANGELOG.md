@@ -7,6 +7,18 @@ Todas as mudanças relevantes deste projeto são registradas aqui, seguindo
 ## [Não lançado]
 
 ### Adicionado
+- Cargos por reação (reaction roles) estilo Carl-bot: painéis emoji →
+  cargo criados na GUI do painel web (canal, título/descrição, modo,
+  pares com emoji Unicode/customizado, mensagem existente por ID ou embed
+  novo publicado pela Sophia com as reações), modos `normal`, `unique`,
+  `binding`, `verify`, `drop` e `reversed`, eventos raw de reação no
+  Gateway (`guild_reactions`, sem intent privilegiada de membros),
+  Repository JSON compartilhado painel ↔ bot
+  (`SOPHIA_REACTION_ROLES_FILE`), toggle por servidor
+  (`reaction_roles_enabled`), rotas HTTP + OpenAPI, tipos TypeScript e
+  guia em `docs/reaction-roles.md`. Convite passa a pedir também
+  `add_reactions` e `manage_messages` (permissões mínimas, sem
+  `Administrator`). Testes sem rede real.
 - Documentação de API completa (`docs/api.md` + `docs/openapi.yaml`):
   referência fiel ao código das rotas HTTP do painel/SSO (autenticação,
   sessão, CSRF, respostas e erros 400/401/403/404/413/500/501/502),

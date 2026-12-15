@@ -118,7 +118,7 @@ Todas as respostas do aplicativo levam `Content-Security-Policy`
 
 Base padrão: `http://127.0.0.1:8000` (`SOPHIA_PANEL_HOST`/`SOPHIA_PANEL_PORT`;
 em produção, atrás de proxy reverso HTTPS). O servidor stdlib implementa
-`GET`, `POST` e `PUT`; outros métodos HTTP recebem `501` do
+`GET`, `POST`, `PUT` e `DELETE`; outros métodos HTTP recebem `501` do
 `http.server`. Método/caminho não reconhecidos pelo aplicativo → `404`.
 
 Resumo:
@@ -138,6 +138,13 @@ Resumo:
 | `GET /api/guilds/<guild_id>` | sessão do painel | — | `200 {guild, config, button_role_bindings, presence}` |
 | `PUT /api/guilds/<guild_id>/config` | sessão do painel | sim | `200 {"config": …}` |
 | `PUT /api/guilds/<guild_id>/button-roles` | sessão do painel | sim | `200 {"button_role_bindings": […]}` |
+| `GET /api/guilds/<guild_id>/channels` | sessão do painel | — | `200 {"channels": […]}` |
+| `GET /api/guilds/<guild_id>/roles` | sessão do painel | — | `200 {"roles": […]}` |
+| `GET /api/guilds/<guild_id>/reaction-roles` | sessão do painel | — | `200 {"reaction_role_panels": […]}` |
+| `POST /api/guilds/<guild_id>/reaction-roles` | sessão do painel | sim | `201 {"reaction_role_panel": …}` |
+| `PUT /api/guilds/<guild_id>/reaction-roles/<panel_id>` | sessão do painel | sim | `200 {"reaction_role_panel": …}` |
+| `DELETE /api/guilds/<guild_id>/reaction-roles/<panel_id>` | sessão do painel | sim | `200 {"ok": true}` |
+| `POST /api/guilds/<guild_id>/reaction-roles/<panel_id>/publish` | sessão do painel | sim | `200 {"reaction_role_panel": …}` |
 
 \* Ver exceção do logout sem sessão em §2.3.
 
@@ -228,7 +235,7 @@ Exige sessão do painel (cookie + estado server-side).
   "user": { "id": "…", "username": "…", "global_name": null,
             "display_name": "…", "avatar_url": null },
   "csrf_token": "<token da sessão>",
-  "invite_url": "https://discord.com/oauth2/authorize?client_id=…&permissions=2416004096&scope=bot%20applications.commands"
+  "invite_url": "https://discord.com/oauth2/authorize?client_id=…&permissions=2416012352&scope=bot%20applications.commands"
 }
 ```
 
@@ -268,6 +275,7 @@ do usuário ou do bot).
   "config": { "…§6.1…" },
   "button_role_bindings": [ { "custom_id": "sophia:role:gamer", "slug": "gamer",
                               "role_id": "…", "label": "Gamer", "guild_id": "…" } ],
+  "reaction_role_panels": [ { "…painel de cargos por reação, §3.14…" } ],
   "presence": "MabGeek | !help"
 }
 ```
@@ -297,6 +305,7 @@ Corpo: objeto com **ao menos um** campo editável; campo desconhecido →
 | `commands_enabled` | booleano | liga/desliga `!ping`/`!status`/`!help` neste servidor |
 | `mention_reply_enabled` | booleano | responde ou não a menções |
 | `button_roles_enabled` | booleano | botões de cargo funcionam ou não |
+| `reaction_roles_enabled` | booleano | cargos por reação funcionam ou não |
 | `welcome_enabled` | booleano | preferência salva; **envio automático de boas-vindas não implementado** |
 
 Booleanos precisam ser `true`/`false` JSON (não `0`/`1`/texto). Sucesso:
@@ -335,17 +344,95 @@ Sucesso: `200 {"button_role_bindings": […]}` com a lista resultante do
 servidor (incluindo legados restantes, se houver), no formato da API
 (`role_id`/`guild_id` como texto).
 
-### 3.13 Erros HTTP — tabela geral
+### 3.13 `GET /api/guilds/<guild_id>/channels` e `.../roles`
+
+Somente leitura, para a GUI montar os seletores de cargos por reação.
+Exigem sessão e a mesma autorização do §3.10 (admin/gerenciar servidor +
+Sophia presente); dados vêm da API REST do Discord com o token do bot, só
+no back-end.
+
+- `channels`: canais de texto (`type 0`) e anúncios (`type 5`), ordenados
+  por nome: `{"channels": [{"id": "…", "name": "cargos", "type": 0}]}`.
+- `roles`: cargos do servidor sem o `@everyone`, do maior para o menor na
+  hierarquia: `{"roles": [{"id": "…", "name": "Gamer", "position": 3,
+  "color": 0, "managed": false}]}`. Cargos `managed` (de integrações/bots)
+  não devem ser usados em painéis: o Discord não deixa atribuí-los à mão.
+
+### 3.14 Cargos por reação — CRUD de painéis
+
+Guia de uso e modos: `docs/reaction-roles.md`. Objeto painel (IDs como
+texto; `id` é interno da Sophia, 12 hex):
+
+```json
+{
+  "id": "a1b2c3d4e5f6",
+  "guild_id": "123456789012345678",
+  "channel_id": "234567890123456789",
+  "message_id": null,
+  "title": "Escolha sua cor",
+  "description": "Reaja abaixo",
+  "mode": "unique",
+  "pairs": [
+    { "emoji": "🔴", "emoji_key": "🔴", "emoji_name": "🔴",
+      "emoji_id": null, "animated": false,
+      "role_id": "345678901234567890", "label": "Vermelho" },
+    { "emoji": "<:azul:123456789012345678>",
+      "emoji_key": "azul:123456789012345678", "emoji_name": "azul",
+      "emoji_id": "123456789012345678", "animated": false,
+      "role_id": "456789012345678901", "label": "Azul" }
+  ]
+}
+```
+
+- `GET .../reaction-roles` → `200 {"reaction_role_panels": […]}` (só os
+  deste servidor).
+- `POST .../reaction-roles` (CSRF) cria → `201 {"reaction_role_panel": …}`.
+- `PUT .../reaction-roles/<panel_id>` (CSRF) substitui → `200`.
+- `DELETE .../reaction-roles/<panel_id>` (CSRF) exclui o cadastro →
+  `200 {"ok": true}`; a mensagem no Discord **não** é apagada.
+- Painel inexistente ou de outro servidor → `404`.
+
+Corpo de criação/edição: `{channel_id, message_id?, title?, description?,
+mode, pairs}`. Regras (`400` quando violadas): campo desconhecido;
+`channel_id`/`message_id`/`role_id` numéricos positivos (texto ou número);
+`message_id` ausente/vazio/`null` = publicar embed novo depois; `title`
+≤ 256 (padrão `Cargos por reação`); `description` ≤ 2000; `mode` um de
+`normal|unique|binding|verify|drop|reversed` (padrão `normal`); `pairs`
+de 1 a **20** (limite de reações por mensagem), cada um
+`{emoji, role_id, label?}` com `label` ≤ 80; emoji Unicode ou customizado
+`<:nome:id>`/`<a:nome:id>`/`nome:id`; emoji duplicado no painel é erro.
+Ordem das checagens: ID do servidor (`400`) → sessão (`401`) → CSRF
+(`403`, nas mutações) → tamanho/JSON (`413`/`400`) → validação (`400`) →
+autorização no servidor (`403`) → existência do painel (`404`, PUT/DELETE).
+
+### 3.15 `POST /api/guilds/<guild_id>/reaction-roles/<panel_id>/publish`
+
+Publica o painel no Discord usando o token do bot no back-end (CSRF;
+corpo ignorado, envie `{}`):
+
+- sem `message_id`: posta um embed novo no `channel_id` (título, descrição
+  e linhas `emoji <@&cargo> — rótulo`), grava o `message_id` retornado;
+- com `message_id`: valida que a mensagem existe naquele canal;
+- nos dois casos adiciona as reações dos pares, na ordem, como a Sophia.
+
+Sucesso: `200 {"reaction_role_panel": …}` já com `message_id`. Falha do
+Discord (sem permissão no canal, canal/mensagem apagados, emoji sem
+acesso) → `502` genérico, sem vazar corpo da API. Republicar é seguro:
+recoloca as reações que faltarem. Pré-requisitos no servidor (cargos
+existentes, *Gerenciar cargos*, cargo da Sophia acima dos atribuídos):
+`docs/reaction-roles.md`.
+
+### 3.16 Erros HTTP — tabela geral
 
 | Status | Quando | Corpo |
 |---|---|---|
-| `400` | ID de servidor inválido; JSON inválido; validação de config/botões; callback OAuth inválido | `{"error": "<motivo pt-BR>"}` |
+| `400` | ID de servidor inválido; JSON inválido; validação de config/botões/painéis de reação; callback OAuth inválido | `{"error": "<motivo pt-BR>"}` |
 | `401` | sem sessão, cookie inválido/expirado, sessão server-side encerrada | `{"error": …}` |
 | `403` | CSRF ausente/inválido; sem permissão no servidor; Sophia ausente no servidor | `{"error": …}` |
-| `404` | rota/método não reconhecidos pelo aplicativo | `{"error": "Página não encontrada."}` |
-| `413` | corpo > 64 KiB (65536 bytes) nas rotas `PUT` | `{"error": "Corpo da requisição muito grande."}` |
+| `404` | rota/método não reconhecidos; painel de reação inexistente/de outro servidor | `{"error": …}` |
+| `413` | corpo > 64 KiB (65536 bytes) nas rotas com corpo JSON | `{"error": "Corpo da requisição muito grande."}` |
 | `500` | falha interna inesperada (sem detalhe) | `{"error": "Erro interno do painel."}` |
-| `501` | método HTTP não implementado pelo servidor stdlib (ex.: `DELETE`, `HEAD`, `OPTIONS`) | HTML do `http.server` |
+| `501` | método HTTP não implementado pelo servidor stdlib (ex.: `HEAD`, `OPTIONS`) | HTML do `http.server` |
 | `502` | erro HTTP/resposta inesperada da API do Discord | `{"error": "O Discord não respondeu como esperado. Tente de novo."}` |
 
 Não há rate limiting próprio, paginação nem versionamento de rota
@@ -488,11 +575,12 @@ ser numérico com 17–20 dígitos, senão erro em stderr, código `1`.
 
 ```json
 {
-  "invite_url": "https://discord.com/oauth2/authorize?client_id=…&permissions=2416004096&scope=bot%20applications.commands",
+  "invite_url": "https://discord.com/oauth2/authorize?client_id=…&permissions=2416012352&scope=bot%20applications.commands",
   "client_id": "…",
   "scopes": ["bot", "applications.commands"],
-  "permissions": 2416004096,
-  "permission_names": ["view_channel", "send_messages", "embed_links",
+  "permissions": 2416012352,
+  "permission_names": ["add_reactions", "view_channel", "send_messages",
+                       "manage_messages", "embed_links",
                        "read_message_history", "manage_roles",
                        "use_application_commands"],
   "permissions_detail": [
@@ -533,8 +621,9 @@ Segredos nunca aparecem — só os booleanos `*_defined`.
 
 ## 5. Bot no Discord (Gateway)
 
-Processo do comando `bot`. Intents: `guilds` + `guild_messages` e,
-opcionalmente, a privilegiada `message_content`
+Processo do comando `bot`. Intents: `guilds` + `guild_messages` +
+`guild_reactions` (cargos por reação) e, opcionalmente, a privilegiada
+`message_content`
 (`SOPHIA_BOT_MESSAGE_CONTENT`, padrão ligada; precisa estar ativada no
 Developer Portal). Presença: online, atividade `SOPHIA_BOT_PRESENCE`
 (padrão `MabGeek | !help`), igual em todos os servidores.
@@ -565,6 +654,15 @@ Regras:
   é de cargo, clique fora de servidor ou servidor com
   `button_roles_enabled=false`: silêncio. Menus de seleção ainda **não**
   têm handler no bot.
+- **Cargos por reação:** eventos raw de reação adicionada/removida
+  (`on_raw_reaction_add/remove`) em mensagem de painel (§6.7) dão/removem
+  cargos conforme o modo (`normal`, `unique`, `binding`, `verify`, `drop`,
+  `reversed` — tabela em `docs/reaction-roles.md`). Reações de bots são
+  ignoradas; servidor com `reaction_roles_enabled=false`: silêncio. Sem
+  *Gerenciar cargos* ou com o cargo da Sophia abaixo do cargo do painel, o
+  Discord recusa e o bot só registra aviso no log. Nos modos que removem a
+  reação do membro (`verify`/`drop`/`binding` recusado) é preciso também
+  *Gerenciar mensagens* no canal.
 - Ao entrar num servidor, cria a configuração com padrões seguros; ao
   sair, marca `active=false` sem apagar; ao voltar, reativa mantendo as
   preferências. Na inicialização, sincroniza a config dos servidores já
@@ -588,6 +686,7 @@ repositories relêem o disco a cada operação.
     "commands_enabled": true,
     "mention_reply_enabled": true,
     "button_roles_enabled": true,
+    "reaction_roles_enabled": true,
     "welcome_enabled": false,
     "mention_message": "",
     "active": true
@@ -603,6 +702,7 @@ repositories relêem o disco a cada operação.
 | `commands_enabled` | booleano | `true` | sim |
 | `mention_reply_enabled` | booleano | `true` | sim |
 | `button_roles_enabled` | booleano | `true` | sim |
+| `reaction_roles_enabled` | booleano | `true` | sim |
 | `welcome_enabled` | booleano | `false` | sim (só preferência) |
 | `mention_message` | texto ≤ 500 | `""` | sim |
 | `active` | booleano | `true` | não (entrada/saída do bot) |
@@ -809,6 +909,15 @@ URL do webhook preenchida; após disparar, `once` desativa
 `last_run_at`. Agendamento 24h no servidor ainda não existe. Importação
 aceita também uma lista pura de agendamentos.
 
+### 6.7 Cargos por reação — `reaction_roles.json`
+
+Arquivo compartilhado por bot e painel (caminho:
+`SOPHIA_REACTION_ROLES_FILE`, padrão `reaction_roles.json`, fora do Git).
+**Lista** JSON de painéis; escrita atômica; relido a cada operação — o
+painel salva/publica e o bot online já enxerga, sem reiniciar. O formato
+de cada painel é o objeto da API (§3.14), com IDs como texto. Arquivo
+ausente/vazio = nenhum painel.
+
 ## 7. Variáveis de ambiente
 
 Segredos só por ambiente/cofre — nunca em código, arquivo do repositório,
@@ -816,7 +925,7 @@ chat ou captura de tela.
 
 | Variável | Obrigatória para | Padrão | Descrição |
 |---|---|---|---|
-| `DISCORD_BOT_TOKEN` | CLI de leitura, `sync`, `bot`, `panel` | — | Token do bot. No painel, só no back-end (listar servidores do bot). |
+| `DISCORD_BOT_TOKEN` | CLI de leitura, `sync`, `bot`, `panel` | — | Token do bot. No painel, só no back-end (servidores/canais/cargos e publicar painéis de reação). |
 | `DISCORD_CLIENT_ID` | `panel`, `invite-url` (ou `--client-id`) | — | Client ID público da aplicação. |
 | `DISCORD_CLIENT_SECRET` | `panel` | — | Client Secret OAuth2; só no back-end. |
 | `DISCORD_REDIRECT_URI` | `panel` | — | Idêntica à cadastrada no portal; rota `/auth/discord/callback`. |
@@ -832,14 +941,16 @@ chat ou captura de tela.
 | `SOPHIA_GUILD_CONFIGS_FILE` | — | `guild_configs.json` | JSON de config por servidor (bot + painel, mesmo caminho). |
 | `SOPHIA_BUTTON_ROLES_FILE` | — | `button_roles.json` | JSON de button roles (bot + painel + gerador). |
 | `SOPHIA_BUTTON_ROLE_BINDINGS` | — | vazio | JSON (lista, §6.2) semeado no arquivo ao subir o bot. |
+| `SOPHIA_REACTION_ROLES_FILE` | — | `reaction_roles.json` | JSON de painéis de cargos por reação (bot + painel, mesmo caminho). |
 | `DROPBOX_ACCESS_TOKEN` | `sync --dropbox` | — | Token da API do Dropbox (escrita de arquivos). |
 
 ## 8. Limites e validações
 
 | Onde | Limite |
 |---|---|
-| Corpo das rotas `PUT` do painel | 64 KiB (65536 bytes); acima → `413` |
+| Corpo das rotas com JSON do painel | 64 KiB (65536 bytes); acima → `413` |
 | Botões por servidor (painel) | 100; `label` ≤ 80; slug `^[a-z0-9][a-z0-9_-]{0,63}$` |
+| Painel de cargos por reação | 1–20 pares (reações/mensagem); título ≤ 256; descrição ≤ 2000; `label` ≤ 80; emoji único no painel |
 | `custom_id` de button role | `sophia:role:<slug>` (máx. 100 no Discord; aqui ≤ 76 pelo slug) |
 | Prefixo (global e por servidor) | 1–3 caracteres, sem espaço |
 | `mention_message` | ≤ 500 caracteres |
@@ -942,8 +1053,8 @@ sempre placeholder (`<DISCORD_BOT_TOKEN>`).
 
 ## 10. O que ainda não existe
 
-Para não confundir com a referência acima: slash commands, cargos por
-reação, postar embed pelo painel/comando, boas-vindas automática, handler
+Para não confundir com a referência acima: slash commands, postar embed
+pelo painel/comando, boas-vindas automática, handler
 de menu de seleção, agendamento 24h no servidor, banco de dados (hoje JSON
 local compartilhado), refresh token/revogação de sessão, rate limiting
 próprio e API pública para terceiros. Itens planejados vivem nos cards do

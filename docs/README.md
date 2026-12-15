@@ -37,11 +37,13 @@ junto ao código.
    convite e configuração por servidor.
 4. [Painel de administração](admin-panel.md) — site com login Discord para
    configurar a Sophia por servidor.
-5. [Guia completo da VM](vm-guide.md) — do VirtualBox vazio até a Sophia
+5. [Cargos por reação](reaction-roles.md) — painéis estilo Carl-bot:
+   emoji → cargo, modos, publicação pelo painel.
+6. [Guia completo da VM](vm-guide.md) — do VirtualBox vazio até a Sophia
    online e o painel aberto, passo a passo para iniciante.
-6. [Primeiros passos](getting-started.md) — rodar a CLI para consultar
+7. [Primeiros passos](getting-started.md) — rodar a CLI para consultar
    servidores, canais e mensagens.
-7. [API](api.md) — rotas HTTP, CLI, formatos JSON, ambiente, limites e
+8. [API](api.md) — rotas HTTP, CLI, formatos JSON, ambiente, limites e
    teste de saúde/online do bot.
 
 ## Mapa completo
@@ -60,6 +62,7 @@ junto ao código.
 | [bot-online.md](bot-online.md) | Bot online (Gateway): presença, comandos, button roles, systemd |
 | [multi-server.md](multi-server.md) | Sophia em qualquer servidor: bot público, link de convite, config por servidor |
 | [admin-panel.md](admin-panel.md) | Painel web de administração: SSO Discord, servidores do usuário, config e botões de cargo |
+| [reaction-roles.md](reaction-roles.md) | Cargos por reação estilo Carl-bot: painéis emoji → cargo, modos (normal/unique/binding/verify/drop/reversed), publicação e hierarquia |
 | [vm-guide.md](vm-guide.md) | Guia completo de instalação na VM (VirtualBox + Ubuntu): rede, SSH, portal, bot + painel, troubleshooting |
 | [api.md](api.md) | Referência completa da API: rotas HTTP do painel/SSO, CLI, bot, formatos JSON, variáveis de ambiente, limites e teste de saúde/online |
 | [openapi.yaml](openapi.yaml) | Especificação OpenAPI 3.0.3 das rotas HTTP do painel/SSO |

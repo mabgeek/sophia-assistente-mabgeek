@@ -102,6 +102,7 @@ export interface GuildConfig {
   commands_enabled: boolean;
   mention_reply_enabled: boolean;
   button_roles_enabled: boolean;
+  reaction_roles_enabled: boolean;
   welcome_enabled: boolean;
   mention_message: string;
   active: boolean;
@@ -159,6 +160,7 @@ export interface PanelGuildDetail {
   guild: PanelGuild;
   config: GuildConfig;
   button_role_bindings: ButtonRoleBinding[];
+  reaction_role_panels: ReactionRolePanel[];
   /** Presença global do bot (ambiente), igual para todos os servidores. */
   presence: string;
 }
@@ -170,6 +172,7 @@ export interface GuildConfigUpdate {
   commands_enabled?: boolean;
   mention_reply_enabled?: boolean;
   button_roles_enabled?: boolean;
+  reaction_roles_enabled?: boolean;
   welcome_enabled?: boolean;
 }
 
@@ -182,4 +185,68 @@ export function formatPanelGuildSummary(guild: PanelGuild): string {
     return `${guild.name}: Sophia ainda não está neste servidor`;
   }
   return `${guild.name}: Sophia presente, prefixo "${guild.config.prefix}"`;
+}
+
+/** Cargos por reação (estilo Carl-bot): modos de painel. */
+export type ReactionRoleMode =
+  | "normal"
+  | "unique"
+  | "binding"
+  | "verify"
+  | "drop"
+  | "reversed";
+
+/** Par emoji → cargo (IDs como texto: snowflake não cabe em JS number). */
+export interface ReactionRolePair {
+  emoji: string;
+  emoji_key: string;
+  emoji_name: string;
+  emoji_id: string | null;
+  animated: boolean;
+  role_id: string;
+  label: string;
+}
+
+/** Painel de cargos por reação de um servidor. */
+export interface ReactionRolePanel {
+  id: string;
+  guild_id: string;
+  channel_id: string;
+  message_id: string | null;
+  title: string;
+  description: string;
+  mode: ReactionRoleMode;
+  pairs: ReactionRolePair[];
+}
+
+/** Corpo de criação/edição de painel (POST/PUT .../reaction-roles). */
+export interface ReactionRolePanelUpdate {
+  channel_id: string;
+  message_id?: string | null;
+  title?: string;
+  description?: string;
+  mode: ReactionRoleMode;
+  pairs: Array<{ emoji: string; role_id: string; label?: string }>;
+}
+
+/** Canal de texto/anúncios para publicar um painel (GET .../channels). */
+export interface PanelChannel {
+  id: string;
+  name: string;
+  type: number;
+}
+
+/** Cargo do servidor para escolher nos pares (GET .../roles). */
+export interface PanelRole {
+  id: string;
+  name: string;
+  position: number;
+  color: number;
+  managed: boolean;
+}
+
+/** Resume um painel de cargos por reação para exibição. */
+export function formatReactionRolePanelSummary(panel: ReactionRolePanel): string {
+  const state = panel.message_id ? "publicado" : "não publicado";
+  return `${panel.title}: ${panel.pairs.length} par(es), modo ${panel.mode}, ${state}`;
 }

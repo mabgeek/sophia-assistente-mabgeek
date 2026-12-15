@@ -12,6 +12,7 @@ from collections.abc import Iterable
 
 from .domain import BotCommand, IncomingMessage, Reply, help_text, parse_command, status_text
 from .guilds import GuildConfig, GuildConfigService
+from .reaction_roles import EmojiRef, ReactionRoleResult, ReactionRoleService
 from .roles import RoleToggleResult, RoleToggleService, is_button_role_custom_id
 
 
@@ -23,10 +24,12 @@ class SophiaBotService:
         prefix: str = "!",
         role_service: RoleToggleService | None = None,
         guild_service: GuildConfigService | None = None,
+        reaction_service: ReactionRoleService | None = None,
     ) -> None:
         self._prefix = prefix
         self._role_service = role_service
         self._guild_service = guild_service
+        self._reaction_service = reaction_service
 
     @property
     def prefix(self) -> str:
@@ -87,6 +90,33 @@ class SophiaBotService:
         if config is not None and not config.button_roles_enabled:
             return None
         return self._role_service.toggle(custom_id or "", current_role_ids, guild_id=guild_id)
+
+    def handle_reaction(
+        self,
+        *,
+        guild_id: int,
+        channel_id: int,
+        message_id: int,
+        emoji: EmojiRef,
+        added: bool,
+        author_is_bot: bool,
+        current_role_ids: Iterable[int],
+    ) -> ReactionRoleResult | None:
+        """Cargo por reação; None se não é painel nosso ou está desligado."""
+        if self._reaction_service is None or author_is_bot:
+            return None
+        config = self._guild_config(guild_id)
+        if config is not None and not config.reaction_roles_enabled:
+            return None
+        return self._reaction_service.handle_reaction(
+            guild_id=guild_id,
+            channel_id=channel_id,
+            message_id=message_id,
+            emoji=emoji,
+            added=added,
+            author_is_bot=author_is_bot,
+            current_role_ids=current_role_ids,
+        )
 
     def handle_guild_join(self, guild_id: int, guild_name: str = "") -> GuildConfig | None:
         """Sophia entrou num servidor: cria a config com padrões seguros."""

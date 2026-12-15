@@ -3,8 +3,8 @@
 Site para administrar a Sophia por servidor: o usuário entra com a conta do
 Discord (SSO), vê os servidores onde ele é dono ou tem permissão de
 **Administrador**/**Gerenciar servidor**, e configura a Sophia onde ela já
-está presente — prefixo, mensagem ao mencionar, ligar/desligar recursos e
-botões de cargo. Servidores sem a Sophia mostram o botão para adicioná-la
+está presente — prefixo, mensagem ao mencionar, ligar/desligar recursos,
+botões de cargo e painéis de cargos por reação. Servidores sem a Sophia mostram o botão para adicioná-la
 (link de convite, ver [multi-server.md](multi-server.md)).
 
 Servidor web em **Python somente com a biblioteca padrão**
@@ -12,7 +12,8 @@ Servidor web em **Python somente com a biblioteca padrão**
 (`src/mabgeek_discord/panel/static/`), tipos espelhados no TypeScript
 (`frontend/src/index.ts`). Roda leve na mesma VM do bot, como processo
 separado, compartilhando os mesmos arquivos JSON de configuração
-(`guild_configs.json` e `button_roles.json`) — os repositories recarregam o
+(`guild_configs.json`, `button_roles.json` e `reaction_roles.json`) — os
+repositories recarregam o
 arquivo a cada leitura, então o que o painel salva vale para o bot online
 sem reiniciar.
 
@@ -66,11 +67,12 @@ Quem configura: o dono da aplicação da Sophia (Sr. Cléo) ou quem ele autoriza
 | `DISCORD_CLIENT_SECRET` | sim | Client Secret; só no back-end |
 | `DISCORD_REDIRECT_URI` | sim | URI cadastrada em OAuth2 → Redirects |
 | `SOPHIA_SESSION_SECRET` | sim | Segredo longo e aleatório que assina a sessão |
-| `DISCORD_BOT_TOKEN` | sim | Token do bot; só no back-end, para listar onde a Sophia está |
+| `DISCORD_BOT_TOKEN` | sim | Token do bot; só no back-end (servidores/canais/cargos, publicar painéis de reação) |
 | `SOPHIA_PANEL_HOST` | não | Padrão `127.0.0.1` (atrás de proxy reverso) |
 | `SOPHIA_PANEL_PORT` | não | Padrão `8000` |
 | `SOPHIA_GUILD_CONFIGS_FILE` | não | Mesmo JSON do bot (padrão `guild_configs.json`) |
 | `SOPHIA_BUTTON_ROLES_FILE` | não | Mesmo JSON do bot (padrão `button_roles.json`) |
+| `SOPHIA_REACTION_ROLES_FILE` | não | Mesmo JSON do bot (padrão `reaction_roles.json`) |
 | `SOPHIA_BOT_PRESENCE` | não | Presença global exibida no painel (somente leitura) |
 | `SOPHIA_COOKIE_SECURE` | não | Padrão `true`; `false` só em `http://localhost` |
 | `SOPHIA_SESSION_TTL_SECONDS` | não | Padrão 604800 (7 dias) |
@@ -117,8 +119,10 @@ sudo systemctl status sophia-panel
 | Comandos ligados/desligados | `!ping`/`!status`/`!help` naquele servidor |
 | Responder menções | Liga/desliga a resposta ao mencionar a Sophia |
 | Botões de cargo ligados/desligados | Toggle de cargos pelos botões |
+| Cargos por reação ligados/desligados | Liga/desliga os painéis de reação do servidor |
 | Boas-vindas | Preferência salva; envio automático ainda em preparação |
 | Botões de cargo | Lista `slug → ID do cargo` (`sophia:role:<slug>` no gerador de embeds) |
+| Cargos por reação | Painéis emoji → cargo estilo Carl-bot (canal, modo, publicar); ver [reaction-roles.md](reaction-roles.md) |
 
 A **presença** ("Jogando MabGeek | !help") é global do bot no Discord — uma
 só para todos os servidores — definida por `SOPHIA_BOT_PRESENCE` no processo
@@ -141,7 +145,7 @@ usado em outro servidor não pode ser reutilizado (o `custom_id` é único).
   `Secure` fora de localhost, validade configurável. O cookie carrega só o
   ID da sessão server-side.
 - **CSRF**: `state` assinado no login e token CSRF por sessão exigido em
-  toda mutação (`PUT`/`POST`), além do `SameSite=Lax`.
+  toda mutação (`POST`/`PUT`/`DELETE`), além do `SameSite=Lax`.
 - **Cabeçalhos**: CSP restritiva, `X-Content-Type-Options: nosniff`,
   `Referrer-Policy: no-referrer`, anti-iframe. Corpo JSON limitado a 64 KB.
 - Erros da API do Discord viram `502` genérico, sem vazar corpo/credenciais.
@@ -152,9 +156,13 @@ usado em outro servidor não pode ser reutilizado (o `custom_id` é único).
 |---|---|
 | `GET /api/me` | Usuário logado, token CSRF e link de convite |
 | `GET /api/guilds` | Servidores administráveis × Sophia presente + convite |
-| `GET /api/guilds/<id>` | Config, botões de cargo e presença global |
+| `GET /api/guilds/<id>` | Config, botões de cargo, painéis de reação e presença global |
 | `PUT /api/guilds/<id>/config` | Edita config (admin do servidor + CSRF) |
 | `PUT /api/guilds/<id>/button-roles` | Substitui botões do servidor (admin + CSRF) |
+| `GET /api/guilds/<id>/channels` · `.../roles` | Canais/cargos para os seletores (admin) |
+| `GET|POST /api/guilds/<id>/reaction-roles` | Lista/cria painéis de cargos por reação |
+| `PUT|DELETE /api/guilds/<id>/reaction-roles/<panel>` | Edita/exclui painel (admin + CSRF) |
+| `POST /api/guilds/<id>/reaction-roles/<panel>/publish` | Publica no Discord e adiciona as reações |
 | `POST /auth/logout` | Encerra a sessão (CSRF) |
 | `GET /healthz` | Saúde do processo |
 

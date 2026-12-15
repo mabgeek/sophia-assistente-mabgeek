@@ -6,6 +6,14 @@ from dataclasses import dataclass
 from typing import Any
 
 from ..bot.guilds import GuildConfig, validate_prefix
+from ..bot.reaction_roles import (
+    MAX_PAIRS_PER_PANEL,
+    ReactionRoleMode,
+    ReactionRolePair,
+    ReactionRolePanel,
+    new_panel_id,
+    parse_emoji,
+)
 from ..bot.roles import CUSTOM_ID_PREFIX, RoleBinding, parse_custom_id
 from ..sso.domain import UserGuild
 
@@ -17,6 +25,7 @@ _BOOL_FIELDS = (
     "commands_enabled",
     "mention_reply_enabled",
     "button_roles_enabled",
+    "reaction_roles_enabled",
     "welcome_enabled",
 )
 
@@ -127,3 +136,80 @@ def binding_to_dict(binding: RoleBinding) -> dict[str, Any]:
         "label": binding.label,
         "guild_id": str(binding.guild_id) if binding.guild_id else None,
     }
+
+
+def _parse_snowflake(raw: object, field_name: str) -> int:
+    text = str(raw or "").strip()
+    if not text.isdigit() or int(text) <= 0:
+        raise PanelValidationError(f"{field_name} deve ser o ID numérico do Discord.")
+    return int(text)
+
+
+def validate_reaction_panel_payload(
+    payload: Any, guild_id: int, panel_id: str | None = None
+) -> ReactionRolePanel:
+    """Valida criação/edição de painel de cargos por reação.
+
+    Corpo: ``{channel_id, message_id?, title?, description?, mode,
+    pairs: [{emoji, role_id, label?}]}``. ``message_id`` vazio/ausente =
+    a Sophia publica um embed novo ao publicar; preenchido = usa a
+    mensagem existente (como no Carl-bot).
+    """
+    if not isinstance(payload, dict):
+        raise PanelValidationError("Envie um objeto JSON com o painel.")
+    allowed = {"channel_id", "message_id", "title", "description", "mode", "pairs"}
+    unknown = sorted(set(payload) - allowed)
+    if unknown:
+        raise PanelValidationError(f"Campos não editáveis: {', '.join(unknown)}.")
+    channel_id = _parse_snowflake(payload.get("channel_id"), "channel_id")
+    message_raw = payload.get("message_id")
+    message_id = (
+        None
+        if message_raw in (None, "")
+        else _parse_snowflake(message_raw, "message_id")
+    )
+    title = str(payload.get("title") or "Cargos por reação").strip()
+    description = str(payload.get("description") or "").strip()
+    mode_raw = str(payload.get("mode") or "normal").strip().lower()
+    try:
+        mode = ReactionRoleMode(mode_raw)
+    except ValueError:
+        modes = ", ".join(m.value for m in ReactionRoleMode)
+        raise PanelValidationError(f"mode inválido: use um de {modes}.") from None
+    raw_pairs = payload.get("pairs")
+    if not isinstance(raw_pairs, list) or not raw_pairs:
+        raise PanelValidationError(
+            'Envie "pairs" com ao menos um par {"emoji", "role_id"}.'
+        )
+    if len(raw_pairs) > MAX_PAIRS_PER_PANEL:
+        raise PanelValidationError(
+            f"No máximo {MAX_PAIRS_PER_PANEL} pares por painel "
+            "(limite de reações por mensagem do Discord)."
+        )
+    pairs: list[ReactionRolePair] = []
+    for item in raw_pairs:
+        if not isinstance(item, dict):
+            raise PanelValidationError('Cada par deve ser {"emoji", "role_id", "label"}.')
+        try:
+            emoji = parse_emoji(str(item.get("emoji") or ""))
+        except ValueError as exc:
+            raise PanelValidationError(str(exc)) from exc
+        role_id = _parse_snowflake(item.get("role_id"), "role_id")
+        label = str(item.get("label") or "").strip()
+        try:
+            pairs.append(ReactionRolePair(emoji=emoji, role_id=role_id, label=label))
+        except ValueError as exc:
+            raise PanelValidationError(str(exc)) from exc
+    try:
+        return ReactionRolePanel(
+            id=panel_id or new_panel_id(),
+            guild_id=guild_id,
+            channel_id=channel_id,
+            message_id=message_id,
+            title=title,
+            description=description,
+            mode=mode,
+            pairs=tuple(pairs),
+        )
+    except ValueError as exc:
+        raise PanelValidationError(str(exc)) from exc
