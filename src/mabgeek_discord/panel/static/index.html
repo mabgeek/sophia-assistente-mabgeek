@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Sophia — Painel de administração | MabGeek</title>
+  <link rel="stylesheet" href="/static/styles.css">
+</head>
+<body>
+  <header class="topo">
+    <div class="marca">🤖 Sophia <span>Assistente MabGeek</span></div>
+    <div id="usuario" class="usuario" hidden>
+      <img id="usuario-avatar" alt="" width="32" height="32" hidden>
+      <span id="usuario-nome"></span>
+      <button id="sair" type="button" class="botao secundario">Sair</button>
+    </div>
+  </header>
+
+  <main>
+    <section id="tela-login" class="cartao" hidden>
+      <h1>Painel de administração</h1>
+      <p>Entre com a sua conta do Discord para configurar a Sophia nos
+         servidores onde você é administrador.</p>
+      <p class="aviso">O login acontece na tela oficial do Discord — a Sophia
+         nunca pede seu usuário e senha.</p>
+      <a class="botao primario grande" href="/auth/discord/login">Entrar com o Discord</a>
+    </section>
+
+    <section id="tela-servidores" hidden>
+      <div class="linha-titulo">
+        <h1>Seus servidores</h1>
+        <a id="convite" class="botao primario" target="_blank" rel="noopener">
+          Adicionar a Sophia a outro servidor</a>
+      </div>
+      <p class="aviso">Só aparecem servidores onde você é dono ou tem permissão
+         de administrador/gerenciar servidor.</p>
+      <div id="lista-servidores" class="grade"></div>
+      <p id="sem-servidores" class="aviso" hidden>
+        Nenhum servidor administrável encontrado na sua conta. Crie um servidor
+        no Discord ou peça permissão de administrador e entre de novo.</p>
+    </section>
+
+    <section id="tela-config" hidden>
+      <button id="voltar" type="button" class="botao secundario">← Voltar aos servidores</button>
+      <h1 id="config-titulo">Configuração</h1>
+      <p class="aviso">Presença global da Sophia no Discord:
+         <strong id="presenca"></strong> (definida no ambiente do bot,
+         igual para todos os servidores).</p>
+
+      <form id="form-config" class="cartao">
+        <h2>Preferências deste servidor</h2>
+        <label>Prefixo dos comandos
+          <input id="cfg-prefix" maxlength="3" required>
+          <small>Ex.: <code>!</code> para <code>!ping</code>. De 1 a 3 caracteres, sem espaço.</small>
+        </label>
+        <label>Mensagem ao mencionar a Sophia
+          <textarea id="cfg-mention-message" maxlength="500" rows="3"
+            placeholder="Vazio = mensagem de ajuda padrão"></textarea>
+        </label>
+        <label class="check"><input type="checkbox" id="cfg-commands">
+          Comandos ligados (!ping, !status, !help)</label>
+        <label class="check"><input type="checkbox" id="cfg-mention">
+          Responder quando mencionarem a Sophia</label>
+        <label class="check"><input type="checkbox" id="cfg-button-roles">
+          Botões de cargo ligados</label>
+        <label class="check"><input type="checkbox" id="cfg-welcome">
+          Mensagem de boas-vindas (recurso em preparação)</label>
+        <button class="botao primario" type="submit">Salvar configuração</button>
+        <span id="config-status" role="status"></span>
+      </form>
+
+      <form id="form-botoes" class="cartao">
+        <h2>Botões de cargo</h2>
+        <p class="aviso">Cada botão usa o identificador
+           <code>sophia:role:&lt;slug&gt;</code> no gerador de embeds e alterna
+           o cargo informado. O ID do cargo fica em Configurações do servidor
+           → Cargos (ative o Modo de desenvolvedor no Discord para copiar IDs).</p>
+        <div id="lista-botoes"></div>
+        <button id="adicionar-botao" type="button" class="botao secundario">
+          + Adicionar botão</button>
+        <button class="botao primario" type="submit">Salvar botões</button>
+        <span id="botoes-status" role="status"></span>
+      </form>
+    </section>
+
+    <p id="erro" class="erro" role="alert" hidden></p>
+  </main>
+
+  <footer>Sophia — Assistente MabGeek · Painel de administração</footer>
+  <script src="/static/app.js"></script>
+</body>
+</html>

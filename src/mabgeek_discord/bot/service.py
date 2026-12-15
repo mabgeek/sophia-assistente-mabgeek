@@ -64,6 +64,8 @@ class SophiaBotService:
         if message.mentions_bot:
             if config is not None and not config.mention_reply_enabled:
                 return None
+            if config is not None and config.mention_message.strip():
+                return Reply(config.mention_message.strip())
             return Reply(help_text(prefix))
         return None
 
@@ -84,7 +86,7 @@ class SophiaBotService:
         config = self._guild_config(guild_id)
         if config is not None and not config.button_roles_enabled:
             return None
-        return self._role_service.toggle(custom_id or "", current_role_ids)
+        return self._role_service.toggle(custom_id or "", current_role_ids, guild_id=guild_id)
 
     def handle_guild_join(self, guild_id: int, guild_name: str = "") -> GuildConfig | None:
         """Sophia entrou num servidor: cria a config com padrões seguros."""

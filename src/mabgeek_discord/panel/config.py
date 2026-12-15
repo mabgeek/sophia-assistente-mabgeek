@@ -1,0 +1,92 @@
+"""Configuração do painel de administração — somente variáveis de ambiente.
+
+Segredos (nunca em código/arquivo do repo, nunca para o navegador):
+``DISCORD_CLIENT_ID``, ``DISCORD_CLIENT_SECRET``, ``DISCORD_REDIRECT_URI``,
+``SOPHIA_SESSION_SECRET`` e ``DISCORD_BOT_TOKEN`` (este último só para listar,
+somente leitura, os servidores onde a Sophia está).
+
+Demais variáveis:
+- ``SOPHIA_PANEL_HOST`` / ``SOPHIA_PANEL_PORT``: onde o painel escuta
+  (padrão ``127.0.0.1:8000`` — atrás de proxy reverso com HTTPS em produção).
+- ``SOPHIA_GUILD_CONFIGS_FILE`` / ``SOPHIA_BUTTON_ROLES_FILE``: mesmos JSON
+  compartilhados com o processo do bot.
+- ``SOPHIA_BOT_PRESENCE``: presença global exibida (somente leitura) no painel.
+"""
+
+from __future__ import annotations
+
+import os
+from collections.abc import Mapping
+from dataclasses import dataclass, field, replace
+
+from ..bot.config import DEFAULT_PRESENCE
+from ..client import TOKEN_ENV, MissingTokenError
+from ..sso.config import SsoConfig
+
+PANEL_HOST_ENV = "SOPHIA_PANEL_HOST"
+PANEL_PORT_ENV = "SOPHIA_PANEL_PORT"
+GUILD_CONFIGS_FILE_ENV = "SOPHIA_GUILD_CONFIGS_FILE"
+BUTTON_ROLES_FILE_ENV = "SOPHIA_BUTTON_ROLES_FILE"
+PRESENCE_ENV = "SOPHIA_BOT_PRESENCE"
+
+#: Escopos mínimos do painel: quem é o usuário + servidores dele.
+REQUIRED_SCOPES = ("identify", "guilds")
+
+
+@dataclass(frozen=True)
+class PanelConfig:
+    """Configuração imutável do processo do painel."""
+
+    sso: SsoConfig
+    bot_token: str = field(repr=False)
+    host: str = "127.0.0.1"
+    port: int = 8000
+    guild_configs_file: str = "guild_configs.json"
+    button_roles_file: str = "button_roles.json"
+    presence: str = DEFAULT_PRESENCE
+
+    def __post_init__(self) -> None:
+        # O painel sempre pede identify+guilds, mesmo se o ambiente
+        # restringir DISCORD_OAUTH_SCOPES (senão não lista servidores).
+        scopes = tuple(dict.fromkeys((*self.sso.scopes, *REQUIRED_SCOPES)))
+        if scopes != self.sso.scopes:
+            object.__setattr__(self, "sso", replace(self.sso, scopes=scopes))
+        if not 1 <= self.port <= 65535:
+            raise ValueError(f"porta do painel inválida: {self.port}")
+
+    @classmethod
+    def from_env(cls, environ: Mapping[str, str] | None = None) -> PanelConfig:
+        env: Mapping[str, str] = os.environ if environ is None else environ
+        sso = SsoConfig.from_env(env)  # levanta MissingSsoConfigError
+        bot_token = (env.get(TOKEN_ENV) or "").strip()
+        if not bot_token:
+            raise MissingTokenError(
+                f"Variável de ambiente {TOKEN_ENV} não definida. O painel usa o "
+                "token do bot somente no back-end, para listar os servidores "
+                "onde a Sophia está; ele nunca vai para o navegador."
+            )
+        port_raw = (env.get(PANEL_PORT_ENV) or "").strip()
+        return cls(
+            sso=sso,
+            bot_token=bot_token,
+            host=(env.get(PANEL_HOST_ENV) or "127.0.0.1").strip() or "127.0.0.1",
+            port=int(port_raw) if port_raw else 8000,
+            guild_configs_file=env.get(GUILD_CONFIGS_FILE_ENV) or "guild_configs.json",
+            button_roles_file=env.get(BUTTON_ROLES_FILE_ENV) or "button_roles.json",
+            presence=(env.get(PRESENCE_ENV) or DEFAULT_PRESENCE).strip() or DEFAULT_PRESENCE,
+        )
+
+    def safe_summary(self) -> dict[str, object]:
+        """Resumo para logs/--check, sem revelar nenhum segredo."""
+        return {
+            "host": self.host,
+            "port": self.port,
+            "scopes": list(self.sso.scopes),
+            "redirect_uri": self.sso.redirect_uri,
+            "cookie_secure": self.sso.cookie_secure,
+            "guild_configs_file": self.guild_configs_file,
+            "button_roles_file": self.button_roles_file,
+            "presence": self.presence,
+            "bot_token_defined": bool(self.bot_token),
+            "client_secret_defined": bool(self.sso.client_secret),
+        }

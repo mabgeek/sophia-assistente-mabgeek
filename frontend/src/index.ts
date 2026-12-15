@@ -103,6 +103,7 @@ export interface GuildConfig {
   mention_reply_enabled: boolean;
   button_roles_enabled: boolean;
   welcome_enabled: boolean;
+  mention_message: string;
   active: boolean;
 }
 
@@ -120,4 +121,65 @@ export function formatGuildConfigSummary(config: GuildConfig): string {
   const state = config.active ? "ativa" : "inativa";
   const name = config.guild_name || String(config.guild_id);
   return `${name}: Sophia ${state}, prefixo "${config.prefix}"`;
+}
+
+/** Painel de administração: servidor administrável do usuário logado. */
+export interface PanelGuild {
+  id: string;
+  name: string;
+  icon_url: string | null;
+  owner: boolean;
+  permissions: string;
+  can_manage: boolean;
+  sophia_present: boolean;
+  config: GuildConfig | null;
+}
+
+export interface PanelGuildsResponse {
+  guilds: PanelGuild[];
+  invite_url: string;
+}
+
+export interface PanelMeResponse {
+  user: SsoUser;
+  csrf_token: string;
+  invite_url: string;
+}
+
+/** Botão de cargo editável no painel (role_id como texto: snowflake). */
+export interface ButtonRoleBinding {
+  custom_id: string;
+  slug: string;
+  role_id: string;
+  label: string;
+  guild_id: string | null;
+}
+
+export interface PanelGuildDetail {
+  guild: PanelGuild;
+  config: GuildConfig;
+  button_role_bindings: ButtonRoleBinding[];
+  /** Presença global do bot (ambiente), igual para todos os servidores. */
+  presence: string;
+}
+
+/** Campos editáveis da configuração de um servidor (PUT .../config). */
+export interface GuildConfigUpdate {
+  prefix?: string;
+  mention_message?: string;
+  commands_enabled?: boolean;
+  mention_reply_enabled?: boolean;
+  button_roles_enabled?: boolean;
+  welcome_enabled?: boolean;
+}
+
+export const PANEL_ME_PATH = "/api/me";
+export const PANEL_GUILDS_PATH = "/api/guilds";
+
+/** Resume um servidor do painel: presença da Sophia + prefixo. */
+export function formatPanelGuildSummary(guild: PanelGuild): string {
+  if (!guild.sophia_present || !guild.config) {
+    return `${guild.name}: Sophia ainda não está neste servidor`;
+  }
+  return `${guild.name}: Sophia presente, prefixo "${guild.config.prefix}"`;
 }

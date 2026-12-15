@@ -7,6 +7,16 @@ Todas as mudanças relevantes deste projeto são registradas aqui, seguindo
 ## [Não lançado]
 
 ### Adicionado
+- Painel web de administração (`panel` na CLI): servidor Python somente com
+  a stdlib + telas pt-BR sem build; login SSO com Discord (escopos
+  `identify` + `guilds`), lista dos servidores onde o usuário é
+  dono/administrador/gerenciar servidor cruzada com onde a Sophia está,
+  configuração por servidor (prefixo, mensagem ao mencionar, toggles),
+  botões de cargo por servidor e link de convite para outro servidor.
+  Autorização por servidor, CSRF, sessão server-side (access token nunca vai
+  ao navegador), segredos só por ambiente, JSON compartilhado com o bot
+  (repositories recarregam do disco), exemplo systemd em `deploy/`, tipos no
+  front-end TypeScript e guia em `docs/admin-panel.md`. Testes sem rede real.
 - Integração com qualquer servidor (multi-guild): novo comando CLI
   `invite-url` gera o link de convite OAuth2 (escopos `bot` +
   `applications.commands`, permissões mínimas, sem `Administrator`, sem

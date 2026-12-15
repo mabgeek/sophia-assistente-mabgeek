@@ -14,7 +14,7 @@ SCOPES_ENV = "DISCORD_OAUTH_SCOPES"
 SESSION_TTL_ENV = "SOPHIA_SESSION_TTL_SECONDS"
 COOKIE_SECURE_ENV = "SOPHIA_COOKIE_SECURE"
 
-DEFAULT_SCOPES = ("identify",)
+DEFAULT_SCOPES = ("identify", "guilds")  # painel lista os servidores do usuário
 DEFAULT_SESSION_TTL_SECONDS = 7 * 24 * 60 * 60  # 7 dias
 SESSION_COOKIE_NAME = "sophia_session"
 STATE_COOKIE_NAME = "sophia_oauth_state"
