@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import secrets
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 from ..client import Transport
 from .config import SsoConfig
@@ -27,6 +27,10 @@ class LoginResult:
     user: DiscordUser
     session: Session
     session_token: str
+    # Uso exclusivo do back-end (ex.: listar servidores do usuário no
+    # painel). Nunca serializar para o navegador nem logar.
+    access_token: str = field(default="", repr=False)
+    access_token_expires_in: int = 0
 
 
 class SsoService:
@@ -40,7 +44,8 @@ class SsoService:
         transport: Transport | None = None,
     ) -> None:
         self.config = config
-        self._oauth = oauth_client or DiscordOAuthClient(config, transport=transport)
+        self.oauth = oauth_client or DiscordOAuthClient(config, transport=transport)
+        self._oauth = self.oauth
         self.codec = SessionCodec(config)
 
     @classmethod
@@ -62,7 +67,13 @@ class SsoService:
         tokens = self._oauth.exchange_code(code)
         user = self._oauth.current_user(tokens.access_token)
         token, session = self.codec.encode(user)
-        return LoginResult(user=user, session=session, session_token=token)
+        return LoginResult(
+            user=user,
+            session=session,
+            session_token=token,
+            access_token=tokens.access_token,
+            access_token_expires_in=tokens.expires_in,
+        )
 
     def current_session(self, session_token: str | None) -> Session:
         """Sessão válida a partir do cookie; levanta InvalidSessionError se não."""

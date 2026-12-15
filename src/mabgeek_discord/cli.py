@@ -1,6 +1,6 @@
 """CLI da Sophia — Assistente Mab Geek (saída JSON).
 
-Uso: python -m mabgeek_discord <guilds|channels|messages|download|sync|bot|invite-url>
+Uso: python -m mabgeek_discord <guilds|channels|messages|download|sync|bot|invite-url|panel>
 """
 
 from __future__ import annotations
@@ -44,6 +44,14 @@ def build_parser() -> argparse.ArgumentParser:
     )
     p.add_argument("--client-id", default=None,
                    help="Client ID da aplicação (padrão: variável DISCORD_CLIENT_ID)")
+    p = sub.add_parser(
+        "panel", help="Sobe o painel web de administração (SSO Discord + config por servidor)"
+    )
+    p.add_argument("--host", default=None, help="Endereço (padrão: SOPHIA_PANEL_HOST ou 127.0.0.1)")
+    p.add_argument("--port", type=int, default=None,
+                   help="Porta (padrão: SOPHIA_PANEL_PORT ou 8000)")
+    p.add_argument("--check", action="store_true",
+                   help="Só valida a configuração (sem subir o servidor) e sai")
     return parser
 
 
@@ -54,6 +62,8 @@ def main(argv: list[str] | None = None, client: DiscordClient | None = None) -> 
             return _run_bot_command(check=args.check)
         if args.command == "invite-url":
             return _run_invite_url_command(client_id=args.client_id)
+        if args.command == "panel":
+            return _run_panel_command(host=args.host, port=args.port, check=args.check)
         bot = client or DiscordClient()
         if args.command == "guilds":
             result = [asdict(g) for g in bot.list_guilds()]
@@ -103,6 +113,33 @@ def _run_invite_url_command(client_id: str | None = None) -> int:
                 "Ver docs/multi-server.md.",
     }
     print(json.dumps(result, ensure_ascii=False, indent=2))
+    return 0
+
+
+def _run_panel_command(host: str | None = None, port: int | None = None,
+                       check: bool = False) -> int:
+    """Comando ``panel``: valida a config e, sem --check, sobe o painel web."""
+    from dataclasses import replace
+
+    from .panel.config import PanelConfig
+    from .sso.config import MissingSsoConfigError
+
+    try:
+        config = PanelConfig.from_env()
+    except MissingSsoConfigError as exc:
+        print(json.dumps({"error": str(exc)}, ensure_ascii=False), file=sys.stderr)
+        return 1
+    if host:
+        config = replace(config, host=host)
+    if port:
+        config = replace(config, port=port)
+    if check:
+        print(json.dumps({"panel": "config-ok", **config.safe_summary()},
+                         ensure_ascii=False, indent=2))
+        return 0
+    from .panel.server import run_panel
+
+    run_panel(config)  # bloqueante: Ctrl+C para parar
     return 0
 
 

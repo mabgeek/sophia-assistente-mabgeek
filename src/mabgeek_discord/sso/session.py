@@ -11,6 +11,7 @@ import base64
 import hashlib
 import hmac
 import json
+import secrets
 import time
 
 from .config import SESSION_COOKIE_NAME, STATE_COOKIE_NAME, SsoConfig
@@ -52,12 +53,15 @@ class SessionCodec:
         return hmac.compare_digest(signature, expected)
 
     # --- sessão ------------------------------------------------------------
-    def encode(self, user: DiscordUser, *, now: int | None = None) -> tuple[str, Session]:
+    def encode(
+        self, user: DiscordUser, *, now: int | None = None, session_id: str | None = None
+    ) -> tuple[str, Session]:
         issued = int(time.time()) if now is None else now
         session = Session(
             user=user,
             issued_at=issued,
             expires_at=issued + self._config.session_ttl_seconds,
+            session_id=session_id or secrets.token_urlsafe(32),
         )
         payload = _b64encode(
             json.dumps(
@@ -71,6 +75,7 @@ class SessionCodec:
                     },
                     "iat": session.issued_at,
                     "exp": session.expires_at,
+                    "sid": session.session_id,
                 },
                 separators=(",", ":"),
             ).encode()
@@ -90,6 +95,7 @@ class SessionCodec:
                 user=DiscordUser.from_dict(data["user"]),
                 issued_at=int(data["iat"]),
                 expires_at=int(data["exp"]),
+                session_id=str(data.get("sid", "")),
             )
         except (ValueError, KeyError, TypeError) as exc:
             raise InvalidSessionError("Sessão malformada.") from exc

@@ -33,7 +33,9 @@ junto ao código.
 2. [Gerador de embeds](embed-generator.md) — publicar embeds, botões e cargos.
 3. [Sophia em qualquer servidor](multi-server.md) — bot público, link de
    convite e configuração por servidor.
-4. [Primeiros passos](getting-started.md) — rodar a CLI para consultar
+4. [Painel de administração](admin-panel.md) — site com login Discord para
+   configurar a Sophia por servidor.
+5. [Primeiros passos](getting-started.md) — rodar a CLI para consultar
    servidores, canais e mensagens.
 
 ## Mapa completo
@@ -51,6 +53,7 @@ junto ao código.
 | [sso-discord.md](sso-discord.md) | SSO com Discord (OAuth2): portal, variáveis, fluxo e segurança |
 | [bot-online.md](bot-online.md) | Bot online (Gateway): presença, comandos, button roles, systemd |
 | [multi-server.md](multi-server.md) | Sophia em qualquer servidor: bot público, link de convite, config por servidor |
+| [admin-panel.md](admin-panel.md) | Painel web de administração: SSO Discord, servidores do usuário, config e botões de cargo |
 | [../CHANGELOG.md](../CHANGELOG.md) | Histórico de versões |
 
 ## Como manter esta documentação

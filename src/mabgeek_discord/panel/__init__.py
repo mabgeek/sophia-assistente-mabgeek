@@ -1,0 +1,21 @@
+"""Painel web de administração da Sophia (SSO Discord + config por servidor)."""
+
+from .app import PanelApp
+from .config import PanelConfig
+from .domain import PanelGuild, PanelValidationError
+from .server import build_app, run_panel
+from .service import PanelForbiddenError, PanelService
+from .sessions import PanelSession, PanelSessionStore
+
+__all__ = [
+    "PanelApp",
+    "PanelConfig",
+    "PanelForbiddenError",
+    "PanelGuild",
+    "PanelService",
+    "PanelSession",
+    "PanelSessionStore",
+    "PanelValidationError",
+    "build_app",
+    "run_panel",
+]

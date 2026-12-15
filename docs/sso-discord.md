@@ -14,7 +14,7 @@ sequenceDiagram
     participant D as Discord
     U->>S: GET /auth/discord/login
     S-->>U: 302 para discord.com/oauth2/authorize (+ cookie de state)
-    U->>D: autoriza (escopo identify)
+    U->>D: autoriza (identify + guilds)
     D-->>U: 302 para DISCORD_REDIRECT_URI?code=...&state=...
     U->>S: GET /auth/discord/callback?code=...&state=...
     S->>D: POST /oauth2/token (code + client_secret, só no back-end)
@@ -36,8 +36,9 @@ Quem configura: o dono da aplicação da Sophia (Sr. Cléo) ou quem ele autoriza
    - desenvolvimento local: `http://localhost:8000/auth/discord/callback`
    A URI precisa ser **idêntica** à variável `DISCORD_REDIRECT_URI` (inclusive
    `http` × `https`, porta e caminho), senão o Discord recusa o login.
-4. Escopo usado: **`identify`** (id, username, nome de exibição e avatar).
-   Não pedimos `email` nem acesso a servidores nesta etapa.
+4. Escopos usados: **`identify`** (id, username, nome de exibição e avatar)
+   e **`guilds`** (servidores do usuário e permissões dele em cada um, para
+   o painel de administração). Não pedimos `email`.
 5. Guarde Client Secret no cofre seguro da equipe; nunca no código, em card
    ou em chat. Se vazar, use *Reset Secret* e atualize o ambiente.
 
@@ -49,7 +50,7 @@ Quem configura: o dono da aplicação da Sophia (Sr. Cléo) ou quem ele autoriza
 | `DISCORD_CLIENT_SECRET` | sim | Client Secret; só no back-end |
 | `DISCORD_REDIRECT_URI` | sim | URI cadastrada em OAuth2 → Redirects |
 | `SOPHIA_SESSION_SECRET` | sim | Segredo longo e aleatório que assina a sessão |
-| `DISCORD_OAUTH_SCOPES` | não | Padrão: `identify` |
+| `DISCORD_OAUTH_SCOPES` | não | Padrão: `identify guilds` (painel força os dois) |
 | `SOPHIA_SESSION_TTL_SECONDS` | não | Padrão: 604800 (7 dias) |
 | `SOPHIA_COOKIE_SECURE` | não | Padrão: `true`; use `false` só em `http://localhost` |
 
@@ -102,10 +103,8 @@ PYTHONPATH=src python -m pytest tests/test_sso.py -q
 
 ## Limitações atuais
 
-- Ainda não há servidor web/painel no repositório: os handlers estão prontos
-  para plugar quando o painel entrar (ordem aprovada do MVP).
-- Sessão sem banco de dados (cookie assinado); revogação individual e
-  refresh token ficam para quando houver persistência.
-- Sem restrição por servidor/cargo ainda: qualquer conta do Discord que
-  autorizar entra; filtrar por guild da MabGeek é o próximo passo natural
-  (escopo `guilds`).
+- O painel de administração já usa este SSO com restrição por servidor:
+  só configura quem é dono/administrador/gerenciar servidor onde a Sophia
+  está (ver [admin-panel.md](admin-panel.md)).
+- Sessão sem banco de dados (cookie assinado + estado em memória no painel);
+  revogação individual e refresh token ficam para quando houver persistência.

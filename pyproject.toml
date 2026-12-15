@@ -13,7 +13,7 @@ dependencies = []
 
 [project.optional-dependencies]
 dev = ["pytest>=8", "ruff>=0.6"]
-# Bot online (Gateway): opcional — CLI/MVP/SSO seguem só com a stdlib.
+# Bot online (Gateway): opcional — CLI/MVP/SSO/painel seguem só com a stdlib.
 bot = ["discord.py>=2.4,<3"]
 
 [project.scripts]
@@ -22,6 +22,9 @@ mabgeek-discord = "mabgeek_discord.cli:main"  # alias legado
 
 [tool.setuptools.packages.find]
 where = ["src"]
+
+[tool.setuptools.package-data]
+"mabgeek_discord.panel" = ["static/*"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

@@ -1,0 +1,91 @@
+"""Servidor HTTP do painel com a stdlib (``http.server``), sem dependências.
+
+Suficiente para a VM da MabGeek: processo leve, atrás de proxy reverso com
+HTTPS em produção (o cookie de sessão é ``Secure`` por padrão). A lógica
+toda fica em ``PanelApp``; aqui só traduzimos socket ↔ ``handle()``.
+"""
+
+from __future__ import annotations
+
+import logging
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+
+from ..bot.guilds import GuildConfigService, JsonFileGuildConfigRepository
+from ..bot.roles import JsonFileRoleBindingRepository
+from ..client import DiscordClient, Transport
+from ..sso.service import SsoService
+from .app import PanelApp
+from .config import PanelConfig
+from .service import PanelService
+
+logger = logging.getLogger("mabgeek_discord.panel")
+
+_MAX_BODY_BYTES = 64 * 1024
+
+
+def build_app(config: PanelConfig, *, transport: Transport | None = None) -> PanelApp:
+    """Monta o painel a partir da configuração (transporte injetável p/ testes)."""
+    sso_service = SsoService(config.sso, transport=transport)
+    panel_service = PanelService(
+        config,
+        oauth_client=sso_service.oauth,
+        bot_client=DiscordClient(config.bot_token, transport=transport),
+        guild_service=GuildConfigService(
+            JsonFileGuildConfigRepository(config.guild_configs_file)
+        ),
+        role_repository=JsonFileRoleBindingRepository(config.button_roles_file),
+    )
+    return PanelApp(sso_service=sso_service, panel_service=panel_service)
+
+
+def make_handler(app: PanelApp) -> type[BaseHTTPRequestHandler]:
+    """Handler fino: lê a requisição, chama o app, escreve a resposta."""
+
+    class PanelHandler(BaseHTTPRequestHandler):
+        server_version = "SophiaPanel"
+        sys_version = ""
+
+        def _handle(self, method: str) -> None:
+            length = int(self.headers.get("Content-Length") or 0)
+            body = self.rfile.read(min(length, _MAX_BODY_BYTES + 1)) if length else b""
+            response = app.handle(method, self.path, dict(self.headers.items()), body)
+            payload = response.body.encode("utf-8")
+            self.send_response(response.status)
+            for name, value in response.headers.items():
+                self.send_header(name, value)
+            for cookie in response.set_cookies:
+                self.send_header("Set-Cookie", cookie)
+            self.send_header("Content-Length", str(len(payload)))
+            self.end_headers()
+            if method != "HEAD":
+                self.wfile.write(payload)
+
+        def do_GET(self) -> None:
+            self._handle("GET")
+
+        def do_POST(self) -> None:
+            self._handle("POST")
+
+        def do_PUT(self) -> None:
+            self._handle("PUT")
+
+        def log_message(self, format: str, *args: object) -> None:
+            # Sem query string no log (o callback traz code/state).
+            logger.info("%s %s", self.command, self.path.split("?", 1)[0])
+
+    return PanelHandler
+
+
+def run_panel(config: PanelConfig) -> None:
+    """Sobe o painel (bloqueante; Ctrl+C para parar)."""
+    logging.basicConfig(
+        level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s"
+    )
+    server = ThreadingHTTPServer((config.host, config.port), make_handler(build_app(config)))
+    logger.info("Painel da Sophia em http://%s:%s (Ctrl+C para parar)", config.host, config.port)
+    try:
+        server.serve_forever()
+    except KeyboardInterrupt:
+        logger.info("Painel encerrado.")
+    finally:
+        server.server_close()

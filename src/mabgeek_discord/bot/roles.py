@@ -60,11 +60,18 @@ class RoleBinding:
     custom_id: str
     role_id: int
     label: str = ""
+    # Servidor dono do cargo (cargos são por servidor). None = legado/global,
+    # criado antes do painel; o painel adota ao editar.
+    guild_id: int | None = None
 
     def __post_init__(self) -> None:
         parse_custom_id(self.custom_id)
         if not isinstance(self.role_id, int) or self.role_id <= 0:
             raise ValueError(f"role_id deve ser inteiro positivo: {self.role_id!r}")
+        if self.guild_id is not None and (
+            not isinstance(self.guild_id, int) or self.guild_id <= 0
+        ):
+            raise ValueError(f"guild_id deve ser inteiro positivo: {self.guild_id!r}")
 
 
 class RoleBindingRepository(Protocol):
@@ -72,6 +79,7 @@ class RoleBindingRepository(Protocol):
 
     def get(self, custom_id: str) -> RoleBinding | None: ...
     def save(self, binding: RoleBinding) -> None: ...
+    def delete(self, custom_id: str) -> bool: ...
     def list_all(self) -> list[RoleBinding]: ...
 
 
@@ -90,6 +98,10 @@ class InMemoryRoleBindingRepository:
         with self._lock:
             self._bindings[binding.custom_id] = binding
 
+    def delete(self, custom_id: str) -> bool:
+        with self._lock:
+            return self._bindings.pop(custom_id, None) is not None
+
     def list_all(self) -> list[RoleBinding]:
         with self._lock:
             return [self._bindings[key] for key in sorted(self._bindings)]
@@ -102,10 +114,18 @@ class JsonFileRoleBindingRepository:
         self._path = Path(path)
         self._lock = threading.Lock()
         self._bindings: dict[str, RoleBinding] = {}
+        self._load()
+
+    def _load(self) -> None:
+        """(Re)lê o arquivo: painel e bot compartilham este JSON."""
+        self._bindings = {}
         if self._path.exists():
             for item in json.loads(self._path.read_text(encoding="utf-8") or "[]"):
                 binding = RoleBinding(
-                    item["custom_id"], int(item["role_id"]), item.get("label", "")
+                    item["custom_id"],
+                    int(item["role_id"]),
+                    item.get("label", ""),
+                    int(item["guild_id"]) if item.get("guild_id") else None,
                 )
                 self._bindings[binding.custom_id] = binding
 
@@ -118,15 +138,26 @@ class JsonFileRoleBindingRepository:
 
     def get(self, custom_id: str) -> RoleBinding | None:
         with self._lock:
+            self._load()
             return self._bindings.get(custom_id)
 
     def save(self, binding: RoleBinding) -> None:
         with self._lock:
+            self._load()
             self._bindings[binding.custom_id] = binding
             self._persist()
 
+    def delete(self, custom_id: str) -> bool:
+        with self._lock:
+            self._load()
+            removed = self._bindings.pop(custom_id, None) is not None
+            if removed:
+                self._persist()
+            return removed
+
     def list_all(self) -> list[RoleBinding]:
         with self._lock:
+            self._load()
             return [self._bindings[key] for key in sorted(self._bindings)]
 
 
@@ -155,10 +186,20 @@ class RoleToggleService:
     def __init__(self, repository: RoleBindingRepository) -> None:
         self._repository = repository
 
-    def toggle(self, custom_id: str, current_role_ids: Iterable[int]) -> RoleToggleResult:
+    def toggle(
+        self,
+        custom_id: str,
+        current_role_ids: Iterable[int],
+        guild_id: int | None = None,
+    ) -> RoleToggleResult:
         parse_custom_id(custom_id)
         binding = self._repository.get(custom_id)
-        if binding is None:
+        if binding is None or (
+            binding.guild_id is not None
+            and guild_id is not None
+            and binding.guild_id != guild_id
+        ):
+            # Botão de outro servidor não alterna cargo aqui.
             raise UnknownCustomIdError(custom_id)
         roles = set(current_role_ids)
         if binding.role_id in roles:
@@ -176,6 +217,11 @@ def create_repository(file_path: str, seed_json: str = "") -> JsonFileRoleBindin
     if seed_json.strip():
         for item in json.loads(seed_json):
             repository.save(
-                RoleBinding(item["custom_id"], int(item["role_id"]), item.get("label", ""))
+                RoleBinding(
+                    item["custom_id"],
+                    int(item["role_id"]),
+                    item.get("label", ""),
+                    int(item["guild_id"]) if item.get("guild_id") else None,
+                )
             )
     return repository

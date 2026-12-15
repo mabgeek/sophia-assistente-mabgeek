@@ -42,12 +42,17 @@ class GuildConfig:
     mention_reply_enabled: bool = True
     button_roles_enabled: bool = True
     welcome_enabled: bool = False  # padrão seguro: sem mensagem automática
+    # Mensagem personalizada ao mencionar a Sophia (vazio = ajuda padrão).
+    # Editável no painel de administração; presença é global (ambiente).
+    mention_message: str = ""
     active: bool = True
 
     def __post_init__(self) -> None:
         if not isinstance(self.guild_id, int) or self.guild_id <= 0:
             raise ValueError(f"guild_id deve ser inteiro positivo: {self.guild_id!r}")
         validate_prefix(self.prefix)
+        if len(self.mention_message) > 500:
+            raise ValueError("mention_message deve ter no máximo 500 caracteres")
 
     @classmethod
     def defaults(cls, guild_id: int, guild_name: str = "", prefix: str = "!") -> GuildConfig:
@@ -67,6 +72,7 @@ class GuildConfig:
             mention_reply_enabled=bool(data.get("mention_reply_enabled", True)),
             button_roles_enabled=bool(data.get("button_roles_enabled", True)),
             welcome_enabled=bool(data.get("welcome_enabled", False)),
+            mention_message=str(data.get("mention_message", "")),
             active=bool(data.get("active", True)),
         )
 
@@ -110,6 +116,12 @@ class JsonFileGuildConfigRepository:
         self._path = Path(path)
         self._lock = threading.Lock()
         self._configs: dict[int, GuildConfig] = {}
+        self._load()
+
+    def _load(self) -> None:
+        """(Re)lê o arquivo: painel e bot são processos separados que
+        compartilham este JSON; recarregar evita sobrescrever o outro."""
+        self._configs = {}
         if self._path.exists():
             raw = self._path.read_text(encoding="utf-8").strip()
             if raw:
@@ -139,15 +151,18 @@ class JsonFileGuildConfigRepository:
 
     def get(self, guild_id: int) -> GuildConfig | None:
         with self._lock:
+            self._load()
             return self._configs.get(guild_id)
 
     def save(self, config: GuildConfig) -> None:
         with self._lock:
+            self._load()
             self._configs[config.guild_id] = config
             self._persist()
 
     def list_all(self) -> list[GuildConfig]:
         with self._lock:
+            self._load()
             return [self._configs[key] for key in sorted(self._configs)]
 
 
@@ -198,6 +213,22 @@ class GuildConfigService:
         """Troca o prefixo só daquele servidor (validado)."""
         config = self.get_or_create(guild_id, guild_name)
         updated = replace(config, prefix=validate_prefix(prefix))
+        self._repository.save(updated)
+        return updated
+
+    def update(self, guild_id: int, guild_name: str = "", **changes: object) -> GuildConfig:
+        """Atualiza preferências do servidor (painel), validando no domínio."""
+        allowed = {
+            "prefix", "commands_enabled", "mention_reply_enabled",
+            "button_roles_enabled", "welcome_enabled", "mention_message",
+        }
+        unknown = set(changes) - allowed
+        if unknown:
+            raise ValueError(f"campos não editáveis: {', '.join(sorted(unknown))}")
+        config = self.get_or_create(guild_id, guild_name)
+        if "prefix" in changes:
+            changes["prefix"] = validate_prefix(str(changes["prefix"]))
+        updated = replace(config, **changes)  # type: ignore[arg-type]
         self._repository.save(updated)
         return updated
 

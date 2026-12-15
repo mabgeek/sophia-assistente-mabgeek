@@ -13,11 +13,12 @@ from dataclasses import dataclass, field
 
 from ..client import API_BASE, USER_AGENT, HttpRequest, Transport, _urllib_transport
 from .config import SsoConfig
-from .domain import DiscordUser
+from .domain import DiscordUser, UserGuild
 
 AUTHORIZE_URL = "https://discord.com/oauth2/authorize"
 TOKEN_PATH = "/oauth2/token"
 CURRENT_USER_PATH = "/users/@me"
+CURRENT_USER_GUILDS_PATH = "/users/@me/guilds"
 
 
 class OAuthError(RuntimeError):
@@ -104,6 +105,25 @@ class DiscordOAuthClient:
             },
         )
         return DiscordUser.from_dict(self._json(request))
+
+    def current_user_guilds(self, access_token: str) -> list[UserGuild]:
+        """Servidores do usuário autenticado (escopo ``guilds``), somente leitura."""
+        request = HttpRequest(
+            method="GET",
+            url=f"{self._api_base}{CURRENT_USER_GUILDS_PATH}",
+            headers={
+                "Authorization": f"Bearer {access_token}",
+                "User-Agent": USER_AGENT,
+                "Accept": "application/json",
+            },
+        )
+        try:
+            data = json.loads(self._transport(request).decode("utf-8"))
+        except (ValueError, UnicodeDecodeError) as exc:
+            raise OAuthError("Resposta inválida do Discord ao listar servidores.") from exc
+        if not isinstance(data, list):
+            raise OAuthError("Resposta inesperada do Discord ao listar servidores.")
+        return [UserGuild.from_dict(item) for item in data]
 
     def _json(self, request: HttpRequest) -> dict:
         try:

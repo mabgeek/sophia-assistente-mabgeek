@@ -66,7 +66,7 @@ def test_config_from_env_defaults():
             "SOPHIA_SESSION_SECRET": "session",
         }
     )
-    assert config.scopes == ("identify",) and config.cookie_secure is True
+    assert config.scopes == ("identify", "guilds") and config.cookie_secure is True
     assert "secret" not in repr(config)
 
 
@@ -76,7 +76,7 @@ def test_authorize_url_has_no_secret():
     params = urllib.parse.parse_qs(urllib.parse.urlparse(start.authorize_url).query)
     assert params["client_id"] == ["client-id-de-teste"]
     assert params["response_type"] == ["code"]
-    assert params["scope"] == ["identify"]
+    assert params["scope"] == ["identify guilds"]
     assert params["redirect_uri"] == [CONFIG.redirect_uri]
     assert params["state"] == [start.state]
     assert "client-secret" not in start.authorize_url

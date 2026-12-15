@@ -72,6 +72,7 @@ O índice com trilhas por perfil (novo dev, revisor, operação) está em
 - [Como contribuir](docs/contributing.md) · [Git Flow](GIT-FLOW.md) ·
   [Padrão de desenvolvimento](docs/development-standard.md)
 - [Gerador de embeds](docs/embed-generator.md) · [Operação](docs/operations.md)
+- [Painel de administração](docs/admin-panel.md) · [Sophia em qualquer servidor](docs/multi-server.md)
 
 ## Git Flow (resumo)
 
