@@ -1,0 +1,160 @@
+# CI da Sophia — Assistente MabGeek.
+#
+# Roda em todo PR e em push para develop/main (Git Flow):
+# testes Python, gerador de embeds (JS + Python), TypeScript e
+# varredura de segredos. Em push para develop, gera também o artefato
+# zip da baseline (download na aba Actions do GitHub).
+#
+# Nenhum segredo é necessário aqui: os testes usam fakes, sem rede e
+# sem token real. Tokens só por ambiente/secrets do GitHub, nunca no código.
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [develop, main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: Testes e verificações
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: Node.js 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Instalar dependências Python
+        run: |
+          python -m pip install --upgrade pip
+          pip install ".[bot,dev]"
+
+      - name: Testes Python (back-end)
+        run: PYTHONPATH=src python -m pytest tests -q
+
+      - name: Testes do gerador de embeds (JS)
+        run: node embed-generator/tests/test-payload.mjs
+
+      - name: Testes do gerador de embeds (Python)
+        run: python -m unittest discover -s embed-generator/bot/tests
+
+      - name: TypeScript (tsc --noEmit)
+        working-directory: frontend
+        run: |
+          npm ci
+          npx tsc --noEmit
+
+      - name: Varredura de segredos
+        run: |
+          set -euo pipefail
+          fail=0
+          # Arquivos de ambiente nunca entram no repositório.
+          if git ls-files | grep -E '(^|/)\.env($|\.)' | grep -v '\.env\.example$'; then
+            echo "::error::Arquivo .env versionado encontrado."
+            fail=1
+          fi
+          # Padrões de segredo real: chave privada, webhook do Discord com
+          # token e token de bot do Discord (três partes separadas por ponto).
+          patterns='-----BEGIN [A-Z ]*PRIVATE KEY-----|discord(app)?\.com/api/webhooks/[0-9]+/[A-Za-z0-9_-]{20,}|[A-Za-z0-9_-]{24,}\.[A-Za-z0-9_-]{6}\.[A-Za-z0-9_-]{27,}'
+          if git grep -nE -e "$patterns" -- . ':!.github/workflows/ci.yml' ':!deploy/github-actions-ci.yml'; then
+            echo "::error::Possível segredo encontrado (linhas acima). Remova e rotacione a credencial."
+            fail=1
+          fi
+          if [ "$fail" -ne 0 ]; then
+            exit 1
+          fi
+          echo "Varredura de segredos limpa."
+
+  sonar:
+    name: SonarQube (qualidade, opcional)
+    needs: test
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout (histórico completo p/ blame do Sonar)
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      # Sem o secret SONAR_TOKEN o passo é pulado e o CI não quebra:
+      # a análise só liga quando o projeto existir no SonarCloud/
+      # SonarQube e o token for cadastrado (docs/ci-cd.md).
+      - name: Verificar se o Sonar está configurado
+        id: sonar-check
+        env:
+          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+        run: |
+          if [ -n "$SONAR_TOKEN" ]; then
+            echo "enabled=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "enabled=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::SONAR_TOKEN não configurado; análise SonarQube pulada (opcional)."
+          fi
+
+      - name: Cobertura de testes (coverage.xml)
+        if: steps.sonar-check.outputs.enabled == 'true'
+        run: |
+          python -m pip install --upgrade pip
+          pip install ".[bot,dev]" pytest-cov
+          PYTHONPATH=src python -m pytest tests -q \
+            --cov=src --cov-report=xml:coverage.xml
+
+      - name: Análise SonarQube/SonarCloud
+        if: steps.sonar-check.outputs.enabled == 'true'
+        uses: SonarSource/sonarqube-scan-action@v5
+        env:
+          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+          # SonarCloud é o padrão da action; para SonarQube próprio,
+          # cadastre a variável SONAR_HOST_URL no repositório.
+          SONAR_HOST_URL: ${{ vars.SONAR_HOST_URL }}
+
+  baseline:
+    name: Artefato zip da baseline
+    needs: test
+    if: github.event_name == 'push' && github.ref == 'refs/heads/develop'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Gerar zip da baseline
+        run: |
+          set -euo pipefail
+          short_sha="$(git rev-parse --short HEAD)"
+          mkdir -p dist
+          git archive --format=zip \
+            --prefix=sophia-assistente-mabgeek/ \
+            -o "dist/sophia-baseline-develop-${short_sha}.zip" HEAD
+          sha256sum dist/*.zip
+
+      - name: Publicar artefato
+        uses: actions/upload-artifact@v4
+        with:
+          name: sophia-baseline-develop-${{ github.sha }}
+          path: dist/*.zip
+          retention-days: 14
+          if-no-files-found: error

@@ -1,7 +1,10 @@
 # Sophia — Assistente MabGeek: painel de administração como serviço systemd.
-# Instalar: ver docs/admin-panel.md. Segredos SOMENTE em /etc/sophia/sophia.env
+# Instalar: ver docs/ci-cd.md. Segredos SOMENTE em /etc/sophia/sophia.env
 # (chmod 600): DISCORD_CLIENT_ID/SECRET, DISCORD_REDIRECT_URI,
-# SOPHIA_SESSION_SECRET e DISCORD_BOT_TOKEN. Atrás de proxy reverso HTTPS.
+# SOPHIA_SESSION_SECRET e DISCORD_BOT_TOKEN. Host/porta também vão no
+# sophia.env (SOPHIA_PANEL_HOST/SOPHIA_PANEL_PORT): na VM local use
+# 0.0.0.0/8000 para o redirecionamento do VirtualBox; em produção,
+# 127.0.0.1 atrás de proxy reverso HTTPS.
 [Unit]
 Description=Sophia Assistente MabGeek - painel de administracao (web)
 After=network-online.target
@@ -13,8 +16,6 @@ User=vagrant
 WorkingDirectory=/home/vagrant/sophia-assistente-mabgeek
 EnvironmentFile=/etc/sophia/sophia.env
 Environment=PYTHONPATH=src
-Environment=SOPHIA_PANEL_HOST=127.0.0.1
-Environment=SOPHIA_PANEL_PORT=8000
 ExecStart=/home/vagrant/sophia-assistente-mabgeek/.venv/bin/python -m mabgeek_discord panel
 Restart=on-failure
 RestartSec=5

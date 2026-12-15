@@ -45,9 +45,11 @@ junto ao código.
    como fallback, variáveis de ambiente e como subir cada banco.
 8. [Guia completo da VM](vm-guide.md) — do VirtualBox vazio até a Sophia
    online e o painel aberto, passo a passo para iniciante.
-9. [Primeiros passos](getting-started.md) — rodar a CLI para consultar
+9. [CI/CD](ci-cd.md) — testes automáticos no GitHub e atualização
+   automática da VM (timer + systemd), sem baixar zip.
+10. [Primeiros passos](getting-started.md) — rodar a CLI para consultar
    servidores, canais e mensagens.
-10. [API](api.md) — rotas HTTP, CLI, formatos JSON, ambiente, limites e
+11. [API](api.md) — rotas HTTP, CLI, formatos JSON, ambiente, limites e
    teste de saúde/online do bot.
 
 ## Mapa completo
@@ -70,6 +72,7 @@ junto ao código.
 | [member-events.md](member-events.md) | Entrada/saída de membros: embeds de boas-vindas/despedida, canal de cada embed, variáveis, Server Members Intent e fallback |
 | [database.md](database.md) | Persistência: MongoDB + relacional (hybrid), JSON como fallback, qual dado vai para qual banco, como subir/configurar |
 | [vm-guide.md](vm-guide.md) | Guia completo de instalação na VM (VirtualBox + Ubuntu): rede, SSH, portal, bot + painel, troubleshooting |
+| [ci-cd.md](ci-cd.md) | CI/CD: GitHub Actions (testes, varredura de segredos, artefato baseline) e atualização automática da VM via timer/systemd |
 | [api.md](api.md) | Referência completa da API: rotas HTTP do painel/SSO, CLI, bot, formatos JSON, variáveis de ambiente, limites e teste de saúde/online |
 | [openapi.yaml](openapi.yaml) | Especificação OpenAPI 3.0.3 das rotas HTTP do painel/SSO |
 | [../CHANGELOG.md](../CHANGELOG.md) | Histórico de versões |

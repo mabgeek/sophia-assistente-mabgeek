@@ -241,6 +241,10 @@ Os segredos ficam num arquivo de ambiente protegido
 (`/etc/sophia/sophia.env`, permissão `600`), nunca no código. Detalhes em
 [bot-online.md](bot-online.md) e [admin-panel.md](admin-panel.md).
 
+E para **atualizar sozinho** a cada merge na `develop` (sem baixar zip
+nem abrir terminal), instale também o atualizador automático —
+passo a passo completo em [ci-cd.md](ci-cd.md).
+
 ---
 
 ## Referências
