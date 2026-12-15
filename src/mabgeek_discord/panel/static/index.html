@@ -216,22 +216,83 @@
         <div id="admin-servidores"></div>
       </section>
       <section class="cartao" id="admin-usuarios-secao" hidden>
-        <h2>Usuários do time (perfil e permissões)</h2>
+        <h2>Usuários do time</h2>
+        <p class="aviso">Contas individuais de acesso à administração.
+           A senha nunca aparece: ao editar, deixe em branco para manter.</p>
         <div id="admin-usuarios"></div>
         <form id="form-admin-usuario">
+          <h3 id="admin-usuario-titulo-form">Novo usuário</h3>
           <label>Usuário <input id="novo-admin-usuario" required></label>
-          <label>Senha inicial (mín. 12) <input id="novo-admin-senha"
-            type="password" autocomplete="new-password" required></label>
-          <label>Perfil
-            <select id="novo-admin-perfil">
-              <option value="admin">admin — tudo</option>
-              <option value="operator" selected>operator — dashboard + eventos</option>
-              <option value="auditor">auditor — só eventos</option>
-              <option value="viewer">viewer — só dashboard</option>
-            </select>
-          </label>
-          <button class="botao primario" type="submit">Criar usuário</button>
+          <label>Senha (mín. 12) <input id="novo-admin-senha"
+            type="password" autocomplete="new-password"></label>
+          <label>Perfil <select id="novo-admin-perfil"></select></label>
+          <label class="check"><input type="checkbox" id="novo-admin-desativado">
+            Desativado</label>
+          <button class="botao primario" type="submit" id="admin-usuario-salvar">
+            Criar usuário</button>
+          <button class="botao secundario" type="button"
+            id="admin-usuario-cancelar" hidden>Cancelar edição</button>
           <span id="admin-usuario-status" role="status"></span>
+        </form>
+      </section>
+      <section class="cartao" id="admin-perfis-secao" hidden>
+        <h2>Perfis</h2>
+        <p class="aviso">Perfil agrupa permissões e é atribuído aos usuários.
+           O código não muda depois de criado.</p>
+        <div id="admin-perfis"></div>
+        <form id="form-admin-perfil">
+          <h3 id="admin-perfil-titulo-form">Novo perfil</h3>
+          <label>Código <input id="perfil-id" required
+            placeholder="ex.: moderador"></label>
+          <label>Nome <input id="perfil-nome" required></label>
+          <label>Descrição <input id="perfil-descricao"></label>
+          <fieldset><legend>Permissões</legend>
+            <div id="perfil-permissoes"></div></fieldset>
+          <label class="check"><input type="checkbox" id="perfil-ativo" checked>
+            Ativo</label>
+          <button class="botao primario" type="submit">Salvar perfil</button>
+          <button class="botao secundario" type="button"
+            id="admin-perfil-cancelar" hidden>Cancelar edição</button>
+          <span id="admin-perfil-status" role="status"></span>
+        </form>
+      </section>
+      <section class="cartao" id="admin-permissoes-secao" hidden>
+        <h2>Permissões</h2>
+        <p class="aviso">Permissão agrupa as funcionalidades que ela libera.</p>
+        <div id="admin-permissoes"></div>
+        <form id="form-admin-permissao">
+          <h3 id="admin-permissao-titulo-form">Nova permissão</h3>
+          <label>Código <input id="permissao-id" required
+            placeholder="ex.: panel.moderate"></label>
+          <label>Nome <input id="permissao-nome" required></label>
+          <label>Descrição <input id="permissao-descricao"></label>
+          <fieldset><legend>Funcionalidades liberadas</legend>
+            <div id="permissao-funcionalidades"></div></fieldset>
+          <label class="check"><input type="checkbox" id="permissao-ativo" checked>
+            Ativa</label>
+          <button class="botao primario" type="submit">Salvar permissão</button>
+          <button class="botao secundario" type="button"
+            id="admin-permissao-cancelar" hidden>Cancelar edição</button>
+          <span id="admin-permissao-status" role="status"></span>
+        </form>
+      </section>
+      <section class="cartao" id="admin-funcionalidades-secao" hidden>
+        <h2>Funcionalidades</h2>
+        <p class="aviso">Funcionalidade é o que o back-end confere em cada
+           rota (ex.: <code>dashboard.view</code>, <code>users.manage</code>).</p>
+        <div id="admin-funcionalidades"></div>
+        <form id="form-admin-funcionalidade">
+          <h3 id="admin-funcionalidade-titulo-form">Nova funcionalidade</h3>
+          <label>Código <input id="funcionalidade-id" required
+            placeholder="ex.: reports.view"></label>
+          <label>Nome <input id="funcionalidade-nome" required></label>
+          <label>Descrição <input id="funcionalidade-descricao"></label>
+          <label class="check"><input type="checkbox" id="funcionalidade-ativo" checked>
+            Ativa</label>
+          <button class="botao primario" type="submit">Salvar funcionalidade</button>
+          <button class="botao secundario" type="button"
+            id="admin-funcionalidade-cancelar" hidden>Cancelar edição</button>
+          <span id="admin-funcionalidade-status" role="status"></span>
         </form>
       </section>
       <section class="cartao" id="admin-eventos-secao">

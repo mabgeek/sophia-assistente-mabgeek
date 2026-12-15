@@ -19,6 +19,12 @@ Rotas:
 - ``GET|POST /api/guilds/<id>/reaction-roles``            lista/cria painéis
 - ``PUT|DELETE /api/guilds/<id>/reaction-roles/<panel>``  edita/exclui painel
 - ``POST /api/guilds/<id>/reaction-roles/<panel>/publish`` publica no Discord
+- ``GET|POST /api/admin/users``         CRUD de usuários do time (users.manage)
+- ``PUT|DELETE /api/admin/users/<u>``   edita/exclui usuário (users.manage)
+- ``GET|POST /api/admin/profiles``      CRUD de perfis RBAC (users.manage)
+- ``GET|POST /api/admin/permissions``   CRUD de permissões RBAC (users.manage)
+- ``GET|POST /api/admin/features``      CRUD de funcionalidades (users.manage)
+- ``PUT|DELETE .../<codigo>``           edita/exclui perfil/permissão/funcionalidade
 - ``GET  /api/admin/overview``          dashboard do time (só SOPHIA_ADMIN_USER_IDS)
 - ``GET  /api/admin/events``            registro de eventos/auditoria (só time)
 - ``GET  /healthz``                     saúde do processo
@@ -38,7 +44,6 @@ from pathlib import Path
 from ..bot.admin_users import (
     ADMIN_COOKIE_NAME,
     AdminUserError,
-    permissions_for,
     sign_admin_session,
     verify_admin_session,
 )
@@ -228,7 +233,7 @@ class PanelApp:
             username = admin_session.user_id.removeprefix("admin:")
             profile = getattr(admin_session, "profile", "admin")
             return (f"admin:{username}", username, admin_session,
-                    profile, permissions_for(profile))
+                    profile, self._panel.permissions_for_profile(profile))
         session = self._require_session(headers)
         if isinstance(session, HttpResponse):
             return None
@@ -236,7 +241,8 @@ class PanelApp:
             return None
         actor_id, actor_name = self._actor(headers)
         # SSO de ID do time = perfil admin (todas as permissões).
-        return (actor_id, actor_name, session, "admin", permissions_for("admin"))
+        return (actor_id, actor_name, session, "admin",
+                self._panel.permissions_for_profile("admin"))
 
     def _admin_dispatch(self, method, path, query, headers, body) -> HttpResponse:
         if method == "POST" and path == "/api/admin/login":
@@ -274,7 +280,9 @@ class PanelApp:
             return _error(401, "Faça login na administração do time.")
         required = {"/api/admin/overview": "dashboard.view",
                     "/api/admin/events": "events.view"}.get(path)
-        if path == "/api/admin/users" or path.startswith("/api/admin/users/"):
+        if any(path == f"/api/admin/{kind}" or
+               path.startswith(f"/api/admin/{kind}/")
+               for kind in ("users", "profiles", "permissions", "features")):
             required = "users.manage"
         if required and required not in actor[4]:
             self._panel.record_audit(
@@ -302,6 +310,9 @@ class PanelApp:
             return _json(200, {"events": events})
         if path == "/api/admin/users" or path.startswith("/api/admin/users/"):
             return self._admin_users_routes(method, path, headers, body, actor)
+        for kind in ("profiles", "permissions", "features"):
+            if path == f"/api/admin/{kind}" or path.startswith(f"/api/admin/{kind}/"):
+                return self._admin_rbac_routes(method, path, headers, body, actor, kind)
         return _error(404, "Página não encontrada.")
 
     def _admin_cookie(self, value: str, *, clear: bool = False) -> str:
@@ -340,7 +351,8 @@ class PanelApp:
         self._panel.record_audit("admin.login", actor_id=f"admin:{user.username}",
                                  actor_name=user.username)
         return _json(200, {"username": user.username, "profile": user.profile,
-                           "permissions": sorted(permissions_for(user.profile)),
+                           "permissions": sorted(
+                               self._panel.permissions_for_profile(user.profile)),
                            "csrf_token": session.csrf_token},
                      (self._admin_cookie(token),))
 
@@ -365,6 +377,8 @@ class PanelApp:
         username = path.removeprefix("/api/admin/users/")
         if username and "/" not in username and method in ("PUT", "DELETE"):
             if method == "DELETE":
+                if username.strip().lower() == actor[1].strip().lower():
+                    return _error(400, "Você não pode excluir o próprio usuário.")
                 self._panel.delete_admin_user(username)
                 self._panel.record_audit("admin.user_deleted", actor_id=actor[0],
                                          actor_name=actor[1],
@@ -385,6 +399,42 @@ class PanelApp:
                                               "disabled": updated["disabled"],
                                               "profile": updated["profile"]})
             return _json(200, {"user": updated})
+        return _error(404, "Página não encontrada.")
+
+    def _admin_rbac_routes(self, method, path, headers, body, actor, kind):
+        """CRUD de perfis/permissões/funcionalidades (users.manage + CSRF)."""
+        singular = {"profiles": "profile", "permissions": "permission",
+                    "features": "feature"}[kind]
+        if method == "GET" and path == f"/api/admin/{kind}":
+            return _json(200, {kind: self._panel.list_rbac(kind)})
+        csrf_error = self._check_csrf(actor[2], headers)
+        if csrf_error:
+            return csrf_error
+        if method == "POST" and path == f"/api/admin/{kind}":
+            payload = self._json_body(body)
+            if isinstance(payload, HttpResponse):
+                return payload
+            created = self._panel.create_rbac(kind, payload)
+            self._panel.record_audit(
+                f"admin.{singular}_created", actor_id=actor[0],
+                actor_name=actor[1], details={"id": created["id"]})
+            return _json(201, {singular: created})
+        code = urllib.parse.unquote(path.removeprefix(f"/api/admin/{kind}/"))
+        if code and "/" not in code and method in ("PUT", "DELETE"):
+            if method == "DELETE":
+                self._panel.delete_rbac(kind, code)
+                self._panel.record_audit(
+                    f"admin.{singular}_deleted", actor_id=actor[0],
+                    actor_name=actor[1], details={"id": code})
+                return _json(200, {"ok": True})
+            payload = self._json_body(body)
+            if isinstance(payload, HttpResponse):
+                return payload
+            updated = self._panel.update_rbac(kind, code, payload)
+            self._panel.record_audit(
+                f"admin.{singular}_updated", actor_id=actor[0],
+                actor_name=actor[1], details={"id": updated["id"]})
+            return _json(200, {singular: updated})
         return _error(404, "Página não encontrada.")
 
     def _guild_routes(self, method, parts, headers, body) -> HttpResponse:

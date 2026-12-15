@@ -259,7 +259,7 @@ paths:
               properties:
                 username: { type: string }
                 password: { type: string, format: password, minLength: 12 }
-                profile: { type: string, enum: [admin, operator, auditor, viewer], default: operator }
+                profile: { type: string, default: operator, description: Código de perfil cadastrado }
       responses:
         '201':
           description: Usuário criado
@@ -296,7 +296,7 @@ paths:
               type: object
               properties:
                 password: { type: string, format: password, minLength: 12 }
-                profile: { type: string, enum: [admin, operator, auditor, viewer] }
+                profile: { type: string, description: Código de perfil cadastrado }
                 disabled: { type: boolean }
       responses:
         '200':
@@ -330,6 +330,267 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '404':
           $ref: '#/components/responses/NotFound'
+  /api/admin/profiles:
+    get:
+      tags: [administração do time]
+      summary: Lista profiles do RBAC (users.manage)
+      operationId: listAdminProfiles
+      responses:
+        '200':
+          description: Cadastros
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [profiles]
+                properties:
+                  profiles:
+                    type: array
+                    items: { $ref: '#/components/schemas/RbacProfile' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+    post:
+      tags: [administração do time]
+      summary: Cria profile do RBAC (users.manage + CSRF)
+      operationId: createAdminProfile
+      parameters:
+        - $ref: '#/components/parameters/CsrfToken'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/RbacProfileInput' }
+      responses:
+        '201':
+          description: Cadastro criado
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [profile]
+                properties:
+                  profile: { $ref: '#/components/schemas/RbacProfile' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /api/admin/profiles/{code}:
+    parameters:
+      - name: code
+        in: path
+        required: true
+        schema: { type: string }
+    put:
+      tags: [administração do time]
+      summary: Edita profile do RBAC, código imutável (users.manage + CSRF)
+      operationId: updateAdminProfile
+      parameters:
+        - $ref: '#/components/parameters/CsrfToken'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/RbacProfileInput' }
+      responses:
+        '200':
+          description: Cadastro atualizado
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [profile]
+                properties:
+                  profile: { $ref: '#/components/schemas/RbacProfile' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    delete:
+      tags: [administração do time]
+      summary: Exclui profile do RBAC se não estiver em uso (users.manage + CSRF)
+      operationId: deleteAdminProfile
+      parameters:
+        - $ref: '#/components/parameters/CsrfToken'
+      responses:
+        '200':
+          description: Cadastro excluído
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Ok' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /api/admin/permissions:
+    get:
+      tags: [administração do time]
+      summary: Lista permissions do RBAC (users.manage)
+      operationId: listAdminPermissions
+      responses:
+        '200':
+          description: Cadastros
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [permissions]
+                properties:
+                  permissions:
+                    type: array
+                    items: { $ref: '#/components/schemas/RbacPermission' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+    post:
+      tags: [administração do time]
+      summary: Cria permission do RBAC (users.manage + CSRF)
+      operationId: createAdminPermission
+      parameters:
+        - $ref: '#/components/parameters/CsrfToken'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/RbacPermissionInput' }
+      responses:
+        '201':
+          description: Cadastro criado
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [permission]
+                properties:
+                  permission: { $ref: '#/components/schemas/RbacPermission' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /api/admin/permissions/{code}:
+    parameters:
+      - name: code
+        in: path
+        required: true
+        schema: { type: string }
+    put:
+      tags: [administração do time]
+      summary: Edita permission do RBAC, código imutável (users.manage + CSRF)
+      operationId: updateAdminPermission
+      parameters:
+        - $ref: '#/components/parameters/CsrfToken'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/RbacPermissionInput' }
+      responses:
+        '200':
+          description: Cadastro atualizado
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [permission]
+                properties:
+                  permission: { $ref: '#/components/schemas/RbacPermission' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    delete:
+      tags: [administração do time]
+      summary: Exclui permission do RBAC se não estiver em uso (users.manage + CSRF)
+      operationId: deleteAdminPermission
+      parameters:
+        - $ref: '#/components/parameters/CsrfToken'
+      responses:
+        '200':
+          description: Cadastro excluído
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Ok' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /api/admin/features:
+    get:
+      tags: [administração do time]
+      summary: Lista features do RBAC (users.manage)
+      operationId: listAdminFeatures
+      responses:
+        '200':
+          description: Cadastros
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [features]
+                properties:
+                  features:
+                    type: array
+                    items: { $ref: '#/components/schemas/RbacFeature' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+    post:
+      tags: [administração do time]
+      summary: Cria feature do RBAC (users.manage + CSRF)
+      operationId: createAdminFeature
+      parameters:
+        - $ref: '#/components/parameters/CsrfToken'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/RbacFeatureInput' }
+      responses:
+        '201':
+          description: Cadastro criado
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [feature]
+                properties:
+                  feature: { $ref: '#/components/schemas/RbacFeature' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /api/admin/features/{code}:
+    parameters:
+      - name: code
+        in: path
+        required: true
+        schema: { type: string }
+    put:
+      tags: [administração do time]
+      summary: Edita feature do RBAC, código imutável (users.manage + CSRF)
+      operationId: updateAdminFeature
+      parameters:
+        - $ref: '#/components/parameters/CsrfToken'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/RbacFeatureInput' }
+      responses:
+        '200':
+          description: Cadastro atualizado
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [feature]
+                properties:
+                  feature: { $ref: '#/components/schemas/RbacFeature' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    delete:
+      tags: [administração do time]
+      summary: Exclui feature do RBAC se não estiver em uso (users.manage + CSRF)
+      operationId: deleteAdminFeature
+      parameters:
+        - $ref: '#/components/parameters/CsrfToken'
+      responses:
+        '200':
+          description: Cadastro excluído
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Ok' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
   /api/admin/overview:
     get:
       tags: [administração do time]
@@ -793,7 +1054,7 @@ components:
       properties:
         username: { type: string }
         actor_id: { type: string }
-        profile: { type: string, enum: [admin, operator, auditor, viewer] }
+        profile: { type: string, description: Código de perfil cadastrado }
         permissions:
           type: array
           items: { type: string, enum: [dashboard.view, events.view, users.manage] }
@@ -804,12 +1065,64 @@ components:
       properties:
         username: { type: string }
         disabled: { type: boolean }
-        profile: { type: string, enum: [admin, operator, auditor, viewer] }
+        profile: { type: string, description: Código de perfil cadastrado }
         permissions:
           type: array
           items: { type: string }
         created_at: { type: string, format: date-time }
         created_by: { type: string }
+    RbacFeature:
+      type: object
+      required: [id, name, description, active, created_at, updated_at]
+      properties:
+        id: { type: string, example: dashboard.view }
+        name: { type: string }
+        description: { type: string }
+        active: { type: boolean }
+        created_at: { type: string, format: date-time }
+        updated_at: { type: string, format: date-time }
+    RbacFeatureInput:
+      type: object
+      required: [id, name]
+      properties:
+        id: { type: string }
+        name: { type: string }
+        description: { type: string }
+        active: { type: boolean, default: true }
+    RbacPermission:
+      allOf:
+        - $ref: '#/components/schemas/RbacFeature'
+        - type: object
+          required: [feature_ids]
+          properties:
+            feature_ids:
+              type: array
+              items: { type: string }
+    RbacPermissionInput:
+      allOf:
+        - $ref: '#/components/schemas/RbacFeatureInput'
+        - type: object
+          properties:
+            feature_ids:
+              type: array
+              items: { type: string }
+    RbacProfile:
+      allOf:
+        - $ref: '#/components/schemas/RbacFeature'
+        - type: object
+          required: [permission_ids]
+          properties:
+            permission_ids:
+              type: array
+              items: { type: string }
+    RbacProfileInput:
+      allOf:
+        - $ref: '#/components/schemas/RbacFeatureInput'
+        - type: object
+          properties:
+            permission_ids:
+              type: array
+              items: { type: string }
     AuditEvent:
       type: object
       required: [id, occurred_at, actor_id, actor_name, action, guild_id, details]

@@ -25,6 +25,16 @@ from ..bot.admin_users import (
 from ..bot.audit import AuditEvent, AuditEventRepository, InMemoryAuditEventRepository
 from ..bot.guilds import GuildConfig, GuildConfigService
 from ..bot.invite import create_invite_link
+from ..bot.registry import (
+    Feature,
+    InMemoryFeatureRepository,
+    InMemoryPermissionRepository,
+    InMemoryProfileRepository,
+    Permission,
+    Profile,
+    now_iso,
+    seed_rbac,
+)
 from ..bot.reaction_roles import (
     InMemoryReactionRoleRepository,
     ReactionRolePanel,
@@ -63,6 +73,9 @@ class PanelService:
         reaction_repository: ReactionRoleRepository | None = None,
         audit_repository: AuditEventRepository | None = None,
         admin_user_repository: AdminUserRepository | None = None,
+        profile_repository=None,
+        permission_repository=None,
+        feature_repository=None,
         clock: Callable[[], float] = time.time,
     ) -> None:
         self._config = config
@@ -73,6 +86,15 @@ class PanelService:
         self._reactions = reaction_repository or InMemoryReactionRoleRepository()
         self._audit = audit_repository or InMemoryAuditEventRepository()
         self._admin_users = admin_user_repository or InMemoryAdminUserRepository()
+        # RBAC persistido (docs/data-model.md): perfil -> permissões ->
+        # funcionalidades. Catálogo padrão semeado só com os três vazios,
+        # para exclusões feitas na tela não voltarem a cada reinício.
+        self._profiles = profile_repository or InMemoryProfileRepository()
+        self._permissions = permission_repository or InMemoryPermissionRepository()
+        self._features = feature_repository or InMemoryFeatureRepository()
+        if not (self._profiles.list_all() or self._permissions.list_all()
+                or self._features.list_all()):
+            seed_rbac(self._features, self._permissions, self._profiles)
         self._login_failures: dict[str, list[float]] = {}
         self._clock = clock
         self._bot_guilds_cache: tuple[float, set[int]] | None = None
@@ -401,8 +423,62 @@ class PanelService:
         return len([t for t in self._login_failures.get(name, [])
                     if now - t < 300]) >= 5
 
+    # --- RBAC dinâmico: perfil -> permissões -> funcionalidades -----------
+    def permissions_for_profile(self, profile_id: str) -> frozenset[str]:
+        """Funcionalidades efetivas do perfil (só itens ativos).
+
+        Perfil cadastrado na tela manda; perfil legado sem cadastro cai no
+        mapa fixo de ``bot/admin_users.py`` (compatibilidade).
+        """
+        profile = self._profiles.get((profile_id or "").strip().lower())
+        if profile is None:
+            from ..bot.admin_users import permissions_for
+            return permissions_for(profile_id)
+        if not profile.active:
+            return frozenset()
+        features: set[str] = set()
+        for permission_id in profile.permission_ids:
+            permission = self._permissions.get(permission_id)
+            if permission is None or not permission.active:
+                continue
+            for feature_id in permission.feature_ids:
+                feature = self._features.get(feature_id)
+                if feature is not None and feature.active:
+                    features.add(feature_id)
+        return frozenset(features)
+
+    def _validate_profile_id(self, profile: str) -> str:
+        name = (profile or "").strip().lower()
+        registered = self._profiles.get(name)
+        if registered is not None:
+            if not registered.active:
+                raise AdminUserError(f"Perfil desativado: {name}")
+            return name
+        return validate_profile(name)  # legado ou erro com os perfis fixos
+
+    def _user_dict(self, user: AdminUser) -> dict:
+        data = user.public_dict()
+        data["permissions"] = sorted(self.permissions_for_profile(user.profile))
+        return data
+
+    def _active_admins(self, *, excluding: str = "") -> int:
+        return sum(
+            1 for user in self._admin_users.list_all()
+            if user.username != excluding and not user.disabled
+            and "users.manage" in self.permissions_for_profile(user.profile)
+        )
+
+    def _guard_last_admin(self, user: AdminUser, *, action: str) -> None:
+        """Não deixa a área do time sem ninguém que gerencie usuários."""
+        if (not user.disabled
+                and "users.manage" in self.permissions_for_profile(user.profile)
+                and self._active_admins(excluding=user.username) == 0):
+            raise AdminUserError(
+                f"Não é possível {action} o último usuário ativo com "
+                "users.manage; crie outro administrador antes.")
+
     def list_admin_users(self) -> list[dict]:
-        return [user.public_dict() for user in self._admin_users.list_all()]
+        return [self._user_dict(user) for user in self._admin_users.list_all()]
 
     def create_admin_user(self, username: str, password: str,
                           *, created_by: str, profile: str = "operator") -> dict:
@@ -410,9 +486,10 @@ class PanelService:
         if self._admin_users.get(name) is not None:
             raise AdminUserError(f"Usuário admin já existe: {name}")
         user = AdminUser(username=name, password_hash=hash_password(password),
-                         created_by=created_by, profile=validate_profile(profile))
+                         created_by=created_by,
+                         profile=self._validate_profile_id(profile))
         self._admin_users.save(user)
-        return user.public_dict()
+        return self._user_dict(user)
 
     def update_admin_user(self, username: str, *, password: str | None = None,
                           disabled: bool | None = None,
@@ -428,12 +505,125 @@ class PanelService:
         if disabled is not None:
             changes["disabled"] = bool(disabled)
         if profile is not None:
-            changes["profile"] = validate_profile(profile)
-        user = _replace(user, **changes)
-        self._admin_users.save(user)
-        return user.public_dict()
+            changes["profile"] = self._validate_profile_id(profile)
+        updated = _replace(user, **changes)
+        loses_admin = (
+            "users.manage" in self.permissions_for_profile(user.profile)
+            and not user.disabled
+            and (updated.disabled or "users.manage" not in
+                 self.permissions_for_profile(updated.profile))
+        )
+        if loses_admin:
+            self._guard_last_admin(user, action="desativar/rebaixar")
+        self._admin_users.save(updated)
+        return self._user_dict(updated)
 
     def delete_admin_user(self, username: str) -> None:
         name = validate_username(username)
-        if not self._admin_users.delete(name):
+        user = self._admin_users.get(name)
+        if user is None:
             raise PanelNotFoundError("Usuário admin não encontrado.")
+        self._guard_last_admin(user, action="excluir")
+        self._admin_users.delete(name)
+
+    # --- CRUD de perfis/permissões/funcionalidades -------------------------
+    # Mesmo contrato nas três entidades de bot/registry.py: listar, criar
+    # (código único), editar (código imutável) e excluir com guarda de
+    # referência (nada some enquanto outro cadastro aponta para ele).
+    def _rbac_repositories(self) -> dict:
+        return {"profiles": self._profiles, "permissions": self._permissions,
+                "features": self._features}
+
+    def list_rbac(self, kind: str) -> list[dict]:
+        return [item.to_dict() for item in self._rbac_repositories()[kind].list_all()]
+
+    def _rbac_entity(self, kind: str, payload: dict, *, existing=None):
+        if not isinstance(payload, dict):
+            raise PanelValidationError("JSON inválido.")
+        code = str(payload.get("id") or (existing.id if existing else "")).strip().lower()
+        name = str(payload.get("name") or (existing.name if existing else "")).strip()
+        description = str(payload.get("description",
+                                      existing.description if existing else "") or "")
+        active = payload.get("active", existing.active if existing else True)
+        created_at = existing.created_at if existing else now_iso()
+        common = {"id": code, "name": name, "description": description,
+                  "active": bool(active), "created_at": created_at,
+                  "updated_at": now_iso()}
+        try:
+            if kind == "features":
+                return Feature(**common)
+            if kind == "permissions":
+                feature_ids = payload.get(
+                    "feature_ids",
+                    list(existing.feature_ids) if existing else [])
+                if not isinstance(feature_ids, list):
+                    raise PanelValidationError("feature_ids deve ser uma lista.")
+                missing = [f for f in feature_ids if self._features.get(str(f)) is None]
+                if missing:
+                    raise PanelValidationError(
+                        f"Funcionalidade(s) inexistente(s): {', '.join(map(str, missing))}")
+                return Permission(feature_ids=tuple(str(f) for f in feature_ids),
+                                  **common)
+            permission_ids = payload.get(
+                "permission_ids",
+                list(existing.permission_ids) if existing else [])
+            if not isinstance(permission_ids, list):
+                raise PanelValidationError("permission_ids deve ser uma lista.")
+            missing = [x for x in permission_ids
+                       if self._permissions.get(str(x)) is None]
+            if missing:
+                raise PanelValidationError(
+                    f"Permissão(ões) inexistente(s): {', '.join(map(str, missing))}")
+            return Profile(permission_ids=tuple(str(x) for x in permission_ids),
+                           **common)
+        except PanelValidationError:
+            raise
+        except ValueError as exc:  # validação da entidade (código/nome)
+            raise PanelValidationError(str(exc)) from exc
+
+    def create_rbac(self, kind: str, payload: dict) -> dict:
+        entity = self._rbac_entity(kind, payload)
+        repository = self._rbac_repositories()[kind]
+        if repository.get(entity.id) is not None:
+            raise PanelValidationError(f"Código já existe: {entity.id}")
+        repository.save(entity)
+        return entity.to_dict()
+
+    def update_rbac(self, kind: str, code: str, payload: dict) -> dict:
+        repository = self._rbac_repositories()[kind]
+        existing = repository.get((code or "").strip().lower())
+        if existing is None:
+            raise PanelNotFoundError("Cadastro não encontrado.")
+        if isinstance(payload, dict) and payload.get("id") not in (None, existing.id):
+            raise PanelValidationError("O código é imutável; crie outro cadastro.")
+        entity = self._rbac_entity(kind, payload, existing=existing)
+        repository.save(entity)
+        return entity.to_dict()
+
+    def delete_rbac(self, kind: str, code: str) -> None:
+        repository = self._rbac_repositories()[kind]
+        key = (code or "").strip().lower()
+        if repository.get(key) is None:
+            raise PanelNotFoundError("Cadastro não encontrado.")
+        if kind == "features":
+            users = [p.id for p in self._permissions.list_all()
+                     if key in p.feature_ids]
+            if users:
+                raise PanelValidationError(
+                    f"Funcionalidade em uso pela(s) permissão(ões): "
+                    f"{', '.join(users)}. Remova dela(s) antes de excluir.")
+        elif kind == "permissions":
+            users = [p.id for p in self._profiles.list_all()
+                     if key in p.permission_ids]
+            if users:
+                raise PanelValidationError(
+                    f"Permissão em uso pelo(s) perfil(is): {', '.join(users)}. "
+                    "Remova dele(s) antes de excluir.")
+        else:
+            users = [u.username for u in self._admin_users.list_all()
+                     if u.profile == key]
+            if users:
+                raise PanelValidationError(
+                    f"Perfil em uso pelo(s) usuário(s): {', '.join(users)}. "
+                    "Troque o perfil dele(s) antes de excluir.")
+        repository.delete(key)

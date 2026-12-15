@@ -143,6 +143,12 @@ Resumo:
 | `GET /api/admin/events?limit&action&guild_id` | `events.view` | — | `200 {events}` (auditoria) |
 | `GET|POST /api/admin/users` | `users.manage` | POST: sim | lista/cria usuários (sem hash/senha) |
 | `PUT|DELETE /api/admin/users/<usuario>` | `users.manage` | sim | senha/perfil/desativar/excluir |
+| `GET|POST /api/admin/profiles` | `users.manage` | POST: sim | lista/cria perfis RBAC |
+| `PUT|DELETE /api/admin/profiles/<codigo>` | `users.manage` | sim | edita/exclui perfil (código imutável) |
+| `GET|POST /api/admin/permissions` | `users.manage` | POST: sim | lista/cria permissões RBAC |
+| `PUT|DELETE /api/admin/permissions/<codigo>` | `users.manage` | sim | edita/exclui permissão |
+| `GET|POST /api/admin/features` | `users.manage` | POST: sim | lista/cria funcionalidades |
+| `PUT|DELETE /api/admin/features/<codigo>` | `users.manage` | sim | edita/exclui funcionalidade |
 | `GET /api/guilds/<guild_id>` | sessão do painel | — | `200 {guild, config, button_role_bindings, presence}` |
 | `PUT /api/guilds/<guild_id>/config` | sessão do painel | sim | `200 {"config": …}` |
 | `PUT /api/guilds/<guild_id>/button-roles` | sessão do painel | sim | `200 {"button_role_bindings": […]}` |

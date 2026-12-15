@@ -318,9 +318,18 @@ export interface AdminEventsResponse {
   events: AuditEvent[];
 }
 
-/** RBAC da administração: usuário -> perfil -> permissões. */
-export type AdminProfile = "admin" | "operator" | "auditor" | "viewer";
-export type AdminPermission = "dashboard.view" | "events.view" | "users.manage";
+/** RBAC da administração: usuário -> perfil -> permissões -> funcionalidades.
+ * Perfis/permissões/funcionalidades são cadastros (CRUD), então os códigos
+ * são dinâmicos; os padrões semeados incluem admin/operator/auditor/viewer. */
+export type AdminProfile = string;
+export type AdminPermission = string;
+
+export interface RbacFeature {
+  id: string; name: string; description: string; active: boolean;
+  created_at: string; updated_at: string;
+}
+export interface RbacPermission extends RbacFeature { feature_ids: string[]; }
+export interface RbacProfile extends RbacFeature { permission_ids: string[]; }
 
 export interface AdminMe {
   username: string;

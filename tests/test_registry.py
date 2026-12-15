@@ -85,7 +85,7 @@ def test_admin_password_is_only_stored_as_hash():
 
 def test_rbac_user_profiles_permissions_features():
     features, permissions, profiles, counts = _seeded()
-    assert counts == {"features": 13, "permissions": 6, "profiles": 6}
+    assert counts == {"features": 14, "permissions": 6, "profiles": 6}
     # Seed é idempotente (upsert por código).
     seed_rbac(features, permissions, profiles)
     assert len(profiles.list_all()) == 6
@@ -179,7 +179,7 @@ def test_mongodb_backend_via_factory_wires_registry():
         mongo_database=database,
     )
     seed_rbac(repos.features, repos.permissions, repos.profiles)
-    assert len(database["features"].docs) == 13
+    assert len(database["features"].docs) == 14
     repos.audit_events.append(
         AuditEvent(id="evt-1", action="config_update", guild_id=123456789012345678)
     )
