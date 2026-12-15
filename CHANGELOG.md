@@ -6,6 +6,19 @@ Todas as mudanças relevantes deste projeto são registradas aqui, seguindo
 
 ## [Não lançado]
 
+### Alterado
+- DAS (Documento de Arquitetura de Software) atualizado em
+  `docs/architecture.md`: visão, contexto, requisitos arquiteturais,
+  módulos atuais (bot Gateway, painel/SSO, embeds, reaction roles,
+  eventos de membros, persistência MongoDB/relacional/JSON, CI/CD,
+  Docker, monitoramento e SonarQube), diagramas UML em Mermaid (casos de
+  uso, componentes, classes, sequências de SSO/reaction role/boas-vindas
+  e implantação), ADRs resumidas, qualidade/segurança/observabilidade e
+  análise de escalabilidade Scale Cube X/Y/Z (Y bom pelas camadas; X
+  limitado hoje por processo único, sessões em memória e bancos locais;
+  caminho futuro com sharding, sessões compartilhadas e hospedagem
+  definitiva). Índice de docs atualizado. Somente documentação.
+
 ### Adicionado
 - Monitoramento (Prometheus + Grafana): endpoint `GET /metrics` no painel
   em formato Prometheus só com a stdlib (requisições por método/rota/status
