@@ -36,6 +36,7 @@ Bem-vindo à wiki da **Sophia**, a assistente do Discord da MabGeek
 | [Banco de dados e MER](Banco-de-dados-MER.md) | MongoDB + relacional, modelo de dados |
 | [CI/CD e Docker](CI-CD-e-Docker.md) | Testes automáticos, atualização e containers |
 | [Monitoramento](Monitoramento.md) | Prometheus, Grafana e alertas |
+| [Segurança](Seguranca.md) | Segredos, rotação, 2FA, RBAC, backup e checklist de produção |
 | [Contribuindo e Git Flow](Contribuindo-Git-Flow.md) | Branches, PRs, revisão e padrão do time |
 | [Publicar na wiki do GitHub](Publicar-na-wiki-do-GitHub.md) | Como levar estas páginas para a aba Wiki |
 
