@@ -959,6 +959,41 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
         '502': { $ref: '#/components/responses/DiscordUnavailable' }
+  /api/admin/companies:
+    get: { tags: [administração do time], summary: 'Lista empresas (users.manage)', operationId: listCompanies, responses: { '200': { description: Empresas } } }
+    post: { tags: [administração do time], summary: 'Cria empresa (users.manage + CSRF)', operationId: createCompany, responses: { '201': { description: Empresa criada } } }
+  /api/admin/categories:
+    get: { tags: [administração do time], summary: 'Lista categorias', operationId: listCategories, responses: { '200': { description: Categorias } } }
+    post: { tags: [administração do time], summary: 'Cria categoria', operationId: createCategory, responses: { '201': { description: Categoria criada } } }
+  /api/admin/menus:
+    get: { tags: [administração do time], summary: 'Lista menus', operationId: listMenus, responses: { '200': { description: Menus } } }
+    post: { tags: [administração do time], summary: 'Cria menu', operationId: createMenu, responses: { '201': { description: Menu criado } } }
+  /api/admin/subfeatures:
+    get: { tags: [administração do time], summary: 'Lista subfuncionalidades', operationId: listSubfeatures, responses: { '200': { description: Subfuncionalidades } } }
+    post: { tags: [administração do time], summary: 'Cria subfuncionalidade', operationId: createSubfeature, responses: { '201': { description: Subfuncionalidade criada } } }
+  /api/admin/application-users:
+    get: { tags: [administração do time], summary: 'Lista usuários da aplicação', operationId: listApplicationUsers, responses: { '200': { description: Usuários cliente } } }
+    post: { tags: [administração do time], summary: 'Cria usuário da aplicação (SSO Discord + empresa + perfis)', operationId: createApplicationUser, responses: { '201': { description: Usuário criado } } }
+  /api/admin/access-tokens:
+    get: { tags: [administração do time], summary: 'Lista tokens sem hash/texto puro', operationId: listAccessTokens, responses: { '200': { description: Tokens } } }
+    post: { tags: [administração do time], summary: 'Emite token rolante de 7 dias; texto puro só nesta resposta', operationId: issueAccessToken, responses: { '201': { description: Token emitido } } }
+  /api/admin/access-tokens/{token_id}:
+    parameters: [{ name: token_id, in: path, required: true, schema: { type: string } }]
+    delete: { tags: [administração do time], summary: 'Revoga token', operationId: revokeAccessToken, responses: { '200': { description: Token revogado } } }
+  /api/access/me:
+    get:
+      tags: [acesso do cliente]
+      summary: SSO Discord + X-Sophia-Access-Token; rola validade (+7 dias) e devolve árvore liberada
+      operationId: accessMe
+      parameters:
+        - name: X-Sophia-Access-Token
+          in: header
+          required: true
+          schema: { type: string }
+      responses:
+        '200': { description: Empresa, usuário, categorias, menus, funcionalidades e subfuncionalidades }
+        '403': { description: Token expirado, revogado ou de outro usuário }
+
 components:
   securitySchemes:
     sessionCookie:

@@ -295,6 +295,21 @@
           <span id="admin-funcionalidade-status" role="status"></span>
         </form>
       </section>
+      <section class="cartao" id="admin-empresas-secao" hidden>
+        <h2>Empresas, categorias, menus e tokens</h2>
+        <p class="aviso">Cliente usa a Sophia com SSO do Discord + token
+           válido. O token expira de forma rolante em 7 dias: cada uso
+           renova; expirado ou revogado, o acesso cai.</p>
+        <div id="admin-empresas-resumo"></div>
+        <form id="form-admin-token">
+          <h3>Emitir token para usuário da aplicação</h3>
+          <label>Código do usuário <input id="token-usuario" required
+            placeholder="ex.: cliente1"></label>
+          <button class="botao primario" type="submit">Emitir token</button>
+          <span id="admin-token-status" role="status"></span>
+        </form>
+        <div id="admin-tokens"></div>
+      </section>
       <section class="cartao" id="admin-eventos-secao">
         <h2>Registro de eventos</h2>
         <label>Filtrar por ação

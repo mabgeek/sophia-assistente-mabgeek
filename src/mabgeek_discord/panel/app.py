@@ -25,6 +25,13 @@ Rotas:
 - ``GET|POST /api/admin/permissions``   CRUD de permissões RBAC (users.manage)
 - ``GET|POST /api/admin/features``      CRUD de funcionalidades (users.manage)
 - ``PUT|DELETE .../<codigo>``           edita/exclui perfil/permissão/funcionalidade
+- ``GET|POST|PUT|DELETE /api/admin/companies|categories|menus|subfeatures|
+  application-users``                 CRUD do modelo empresa/token
+- ``GET|POST /api/admin/access-tokens`` lista/emite token (texto puro 1x)
+- ``DELETE /api/admin/access-tokens/<id>`` revoga token
+- ``GET  /api/access/me``              SSO Discord + header
+  ``X-Sophia-Access-Token``: valida, rola validade (7 dias) e devolve
+  empresa/usuário/categorias/menus/funcionalidades liberadas
 - ``GET  /api/admin/overview``          dashboard do time (só SOPHIA_ADMIN_USER_IDS)
 - ``GET  /api/admin/events``            registro de eventos/auditoria (só time)
 - ``GET  /healthz``                     saúde do processo
@@ -180,6 +187,17 @@ class PanelApp:
             return self._logout(headers)
         if method == "GET" and path == "/api/me":
             return self._api_me(headers)
+        if method == "GET" and path == "/api/access/me":
+            session = self._require_session(headers)
+            if isinstance(session, HttpResponse):
+                return session
+            access = self._panel.authenticate_access_token(
+                headers.get("x-sophia-access-token", ""),
+                discord_user_id=session.user_id)
+            self._audit(headers, "access_token.used",
+                        details={"token_id": access["token"]["id"],
+                                 "company_id": access["company"]["id"]})
+            return _json(200, {"access": access})
         if method == "GET" and path == "/api/guilds":
             session = self._require_session(headers)
             if isinstance(session, HttpResponse):
@@ -282,7 +300,9 @@ class PanelApp:
                     "/api/admin/events": "events.view"}.get(path)
         if any(path == f"/api/admin/{kind}" or
                path.startswith(f"/api/admin/{kind}/")
-               for kind in ("users", "profiles", "permissions", "features")):
+               for kind in ("users", "profiles", "permissions", "features",
+                     "companies", "categories", "menus", "subfeatures",
+                     "application-users", "access-tokens")):
             required = "users.manage"
         if required and required not in actor[4]:
             self._panel.record_audit(
@@ -313,6 +333,83 @@ class PanelApp:
         for kind in ("profiles", "permissions", "features"):
             if path == f"/api/admin/{kind}" or path.startswith(f"/api/admin/{kind}/"):
                 return self._admin_rbac_routes(method, path, headers, body, actor, kind)
+        if path == "/api/admin/access-tokens" or path.startswith(
+                "/api/admin/access-tokens/"):
+            return self._admin_token_routes(method, path, headers, body, actor)
+        for kind in ("companies", "categories", "menus", "subfeatures",
+                     "application-users"):
+            if path == f"/api/admin/{kind}" or path.startswith(f"/api/admin/{kind}/"):
+                return self._admin_access_routes(
+                    method, path, headers, body, actor, kind)
+        return _error(404, "Página não encontrada.")
+
+    def _admin_access_routes(self, method, path, headers, body, actor, kind):
+        singular = {"companies": "company", "categories": "category",
+                    "menus": "menu", "subfeatures": "subfeature",
+                    "application-users": "application_user"}[kind]
+        if method == "GET" and path == f"/api/admin/{kind}":
+            return _json(200, {kind.replace("-", "_"):
+                               self._panel.list_access(kind)})
+        csrf_error = self._check_csrf(actor[2], headers)
+        if csrf_error:
+            return csrf_error
+        if method == "POST" and path == f"/api/admin/{kind}":
+            payload = self._json_body(body)
+            if isinstance(payload, HttpResponse):
+                return payload
+            created = self._panel.create_access(kind, payload)
+            self._panel.record_audit(f"admin.{singular}_created",
+                                     actor_id=actor[0], actor_name=actor[1],
+                                     details={"id": created["id"]})
+            return _json(201, {singular: created})
+        code = urllib.parse.unquote(path.removeprefix(f"/api/admin/{kind}/"))
+        if code and "/" not in code and method in ("PUT", "DELETE"):
+            if method == "DELETE":
+                self._panel.delete_access(kind, code)
+                self._panel.record_audit(f"admin.{singular}_deleted",
+                                         actor_id=actor[0],
+                                         actor_name=actor[1],
+                                         details={"id": code})
+                return _json(200, {"ok": True})
+            payload = self._json_body(body)
+            if isinstance(payload, HttpResponse):
+                return payload
+            updated = self._panel.update_access(kind, code, payload)
+            self._panel.record_audit(f"admin.{singular}_updated",
+                                     actor_id=actor[0], actor_name=actor[1],
+                                     details={"id": updated["id"]})
+            return _json(200, {singular: updated})
+        return _error(404, "Página não encontrada.")
+
+    def _admin_token_routes(self, method, path, headers, body, actor):
+        if method == "GET" and path == "/api/admin/access-tokens":
+            return _json(200, {"access_tokens":
+                               self._panel.list_access_tokens()})
+        csrf_error = self._check_csrf(actor[2], headers)
+        if csrf_error:
+            return csrf_error
+        if method == "POST" and path == "/api/admin/access-tokens":
+            payload = self._json_body(body)
+            if isinstance(payload, HttpResponse):
+                return payload
+            issued = self._panel.issue_access_token(
+                str(payload.get("user_id") or ""))
+            # Auditoria sem o texto puro/hash do token.
+            self._panel.record_audit(
+                "admin.access_token_issued", actor_id=actor[0],
+                actor_name=actor[1],
+                details={"token_id": issued["token"]["id"],
+                         "user_id": issued["token"]["user_id"],
+                         "company_id": issued["token"]["company_id"]})
+            return _json(201, issued)
+        token_id = urllib.parse.unquote(
+            path.removeprefix("/api/admin/access-tokens/"))
+        if token_id and "/" not in token_id and method == "DELETE":
+            revoked = self._panel.revoke_access_token(token_id)
+            self._panel.record_audit("admin.access_token_revoked",
+                                     actor_id=actor[0], actor_name=actor[1],
+                                     details={"token_id": token_id})
+            return _json(200, {"token": revoked})
         return _error(404, "Página não encontrada.")
 
     def _admin_cookie(self, value: str, *, clear: bool = False) -> str:

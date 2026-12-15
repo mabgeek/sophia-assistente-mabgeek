@@ -18,13 +18,16 @@ Nenhum segredo aqui: senha só como hash, token só criptografado/hash.
 
 from __future__ import annotations
 
+import hashlib
+import hmac
 import json
 import re
+import secrets
 import threading
 import uuid
 from collections.abc import Iterable
 from dataclasses import dataclass, field
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from enum import Enum
 from pathlib import Path
 from typing import Any
@@ -40,6 +43,7 @@ DATE_FIELDS = frozenset(
     {
         "created_at", "updated_at", "issued_at", "expires_at",
         "first_login_at", "last_login_at", "run_at", "last_run_at",
+        "last_used_at", "revoked_at",
     }
 )
 
@@ -183,18 +187,25 @@ class Feature:
     id: str  # código estável, ex.: "guild_config.edit"
     name: str
     description: str = ""
+    category_id: str | None = None
+    menu_id: str | None = None
     active: bool = True
     created_at: str = field(default_factory=now_iso)
     updated_at: str = field(default_factory=now_iso)
 
     def __post_init__(self) -> None:
         _code(self.id, "código da funcionalidade")
+        if self.category_id:
+            _code(self.category_id, "categoria")
+        if self.menu_id:
+            _code(self.menu_id, "menu")
         if not self.name.strip():
             raise ValueError("funcionalidade precisa de nome.")
 
     def to_dict(self) -> dict[str, Any]:
         return {
             "id": self.id, "name": self.name, "description": self.description,
+            "category_id": self.category_id, "menu_id": self.menu_id,
             "active": self.active, "created_at": self.created_at,
             "updated_at": self.updated_at,
         }
@@ -204,6 +215,8 @@ class Feature:
         return cls(
             id=str(data["id"]), name=str(data["name"]),
             description=str(data.get("description", "")),
+            category_id=_optional_text(data.get("category_id")),
+            menu_id=_optional_text(data.get("menu_id")),
             active=bool(data.get("active", True)),
             created_at=_iso(data.get("created_at")) or now_iso(),
             updated_at=_iso(data.get("updated_at")) or now_iso(),
@@ -465,6 +478,398 @@ class ScheduledMessage:
             created_at=_iso(data.get("created_at")) or now_iso(),
             updated_at=_iso(data.get("updated_at")) or now_iso(),
         )
+
+
+# --- Modelo empresa/categoria/menu/token (pedido do Sr. Cléo, 2026-12-15) -----
+# Empresa -> usuários da aplicação e categorias; categoria -> menus;
+# menu/funcionalidade -> subfuncionalidades; usuário -> perfis ->
+# permissões -> funcionalidades. O token amarra usuário+empresa+perfis e
+# expira de forma rolante em 7 dias: cada uso válido renova a validade;
+# expirado/revogado, o acesso cai mesmo com SSO do Discord válido.
+
+
+@dataclass(frozen=True)
+class Company:
+    """Empresa/cliente que contrata a Sophia (dona dos usuários/tokens)."""
+
+    id: str
+    name: str
+    guild_ids: tuple[str, ...] = ()
+    active: bool = True
+    created_at: str = field(default_factory=now_iso)
+    updated_at: str = field(default_factory=now_iso)
+
+    def __post_init__(self) -> None:
+        _code(self.id, "código da empresa")
+        if not self.name.strip():
+            raise ValueError("empresa precisa de nome.")
+        for guild_id in self.guild_ids:
+            _snowflake_text(guild_id, "guild_id")
+
+    def to_dict(self) -> dict[str, Any]:
+        return {"id": self.id, "name": self.name,
+                "guild_ids": list(self.guild_ids), "active": self.active,
+                "created_at": self.created_at, "updated_at": self.updated_at}
+
+    @classmethod
+    def from_dict(cls, data: dict[str, Any]) -> Company:
+        return cls(id=str(data["id"]), name=str(data["name"]),
+                   guild_ids=tuple(str(g) for g in data.get("guild_ids") or ()),
+                   active=bool(data.get("active", True)),
+                   created_at=_iso(data.get("created_at")) or now_iso(),
+                   updated_at=_iso(data.get("updated_at")) or now_iso())
+
+
+@dataclass(frozen=True)
+class Category:
+    """Categoria que agrupa menus/funcionalidades (ex.: moderação)."""
+
+    id: str
+    name: str
+    company_id: str | None = None
+    description: str = ""
+    sort_order: int = 0
+    active: bool = True
+    created_at: str = field(default_factory=now_iso)
+    updated_at: str = field(default_factory=now_iso)
+
+    def __post_init__(self) -> None:
+        _code(self.id, "código da categoria")
+        if self.company_id:
+            _code(self.company_id, "empresa")
+        if not self.name.strip():
+            raise ValueError("categoria precisa de nome.")
+
+    def to_dict(self) -> dict[str, Any]:
+        return {"id": self.id, "name": self.name,
+                "company_id": self.company_id,
+                "description": self.description,
+                "sort_order": self.sort_order, "active": self.active,
+                "created_at": self.created_at, "updated_at": self.updated_at}
+
+    @classmethod
+    def from_dict(cls, data: dict[str, Any]) -> Category:
+        return cls(id=str(data["id"]), name=str(data["name"]),
+                   company_id=_optional_text(data.get("company_id")),
+                   description=str(data.get("description", "")),
+                   sort_order=int(data.get("sort_order", 0)),
+                   active=bool(data.get("active", True)),
+                   created_at=_iso(data.get("created_at")) or now_iso(),
+                   updated_at=_iso(data.get("updated_at")) or now_iso())
+
+
+@dataclass(frozen=True)
+class Menu:
+    """Item de menu do painel, dentro de uma categoria."""
+
+    id: str
+    name: str
+    category_id: str
+    route: str = ""
+    feature_id: str | None = None
+    sort_order: int = 0
+    active: bool = True
+    created_at: str = field(default_factory=now_iso)
+    updated_at: str = field(default_factory=now_iso)
+
+    def __post_init__(self) -> None:
+        _code(self.id, "código do menu")
+        _code(self.category_id, "categoria")
+        if self.feature_id:
+            _code(self.feature_id, "funcionalidade")
+        if not self.name.strip():
+            raise ValueError("menu precisa de nome.")
+
+    def to_dict(self) -> dict[str, Any]:
+        return {"id": self.id, "name": self.name,
+                "category_id": self.category_id, "route": self.route,
+                "feature_id": self.feature_id,
+                "sort_order": self.sort_order, "active": self.active,
+                "created_at": self.created_at, "updated_at": self.updated_at}
+
+    @classmethod
+    def from_dict(cls, data: dict[str, Any]) -> Menu:
+        return cls(id=str(data["id"]), name=str(data["name"]),
+                   category_id=str(data["category_id"]),
+                   route=str(data.get("route", "")),
+                   feature_id=_optional_text(data.get("feature_id")),
+                   sort_order=int(data.get("sort_order", 0)),
+                   active=bool(data.get("active", True)),
+                   created_at=_iso(data.get("created_at")) or now_iso(),
+                   updated_at=_iso(data.get("updated_at")) or now_iso())
+
+
+@dataclass(frozen=True)
+class SubFeature:
+    """Subfuncionalidade: parte liberável de uma funcionalidade."""
+
+    id: str
+    name: str
+    feature_id: str
+    description: str = ""
+    active: bool = True
+    created_at: str = field(default_factory=now_iso)
+    updated_at: str = field(default_factory=now_iso)
+
+    def __post_init__(self) -> None:
+        _code(self.id, "código da subfuncionalidade")
+        _code(self.feature_id, "funcionalidade")
+        if not self.name.strip():
+            raise ValueError("subfuncionalidade precisa de nome.")
+
+    def to_dict(self) -> dict[str, Any]:
+        return {"id": self.id, "name": self.name,
+                "feature_id": self.feature_id,
+                "description": self.description, "active": self.active,
+                "created_at": self.created_at, "updated_at": self.updated_at}
+
+    @classmethod
+    def from_dict(cls, data: dict[str, Any]) -> SubFeature:
+        return cls(id=str(data["id"]), name=str(data["name"]),
+                   feature_id=str(data["feature_id"]),
+                   description=str(data.get("description", "")),
+                   active=bool(data.get("active", True)),
+                   created_at=_iso(data.get("created_at")) or now_iso(),
+                   updated_at=_iso(data.get("updated_at")) or now_iso())
+
+
+@dataclass(frozen=True)
+class ApplicationUser:
+    """Usuário cliente da aplicação (SSO Discord), ligado a empresa/perfis.
+
+    Diferente do usuário de administração do time (bot/admin_users.py):
+    este é o cliente que só usa a Sophia enquanto tiver token válido.
+    """
+
+    id: str
+    discord_user_id: str
+    company_id: str
+    profile_ids: tuple[str, ...] = ()
+    name: str = ""
+    active: bool = True
+    created_at: str = field(default_factory=now_iso)
+    updated_at: str = field(default_factory=now_iso)
+
+    def __post_init__(self) -> None:
+        _code(self.id, "código do usuário")
+        _snowflake_text(self.discord_user_id, "discord_user_id")
+        _code(self.company_id, "empresa")
+        _codes(self.profile_ids, "perfil")
+
+    def to_dict(self) -> dict[str, Any]:
+        return {"id": self.id, "discord_user_id": self.discord_user_id,
+                "company_id": self.company_id,
+                "profile_ids": list(self.profile_ids), "name": self.name,
+                "active": self.active, "created_at": self.created_at,
+                "updated_at": self.updated_at}
+
+    @classmethod
+    def from_dict(cls, data: dict[str, Any]) -> ApplicationUser:
+        return cls(id=str(data["id"]),
+                   discord_user_id=str(data["discord_user_id"]),
+                   company_id=str(data["company_id"]),
+                   profile_ids=_codes(data.get("profile_ids"), "perfil"),
+                   name=str(data.get("name", "")),
+                   active=bool(data.get("active", True)),
+                   created_at=_iso(data.get("created_at")) or now_iso(),
+                   updated_at=_iso(data.get("updated_at")) or now_iso())
+
+
+#: Validade rolante do token de acesso do cliente.
+ACCESS_TOKEN_TTL_DAYS = 7
+
+
+def hash_access_token(plaintext: str) -> str:
+    """Hash do token (o texto puro nunca é persistido nem logado)."""
+    return hashlib.sha256(plaintext.encode("utf-8")).hexdigest()
+
+
+@dataclass(frozen=True)
+class AccessToken:
+    """Token de acesso do cliente: usuário+empresa+perfis, expira em 7 dias.
+
+    Só o hash fica gravado. Cada uso válido renova ``expires_at`` para
+    agora+7 dias (rolante); expirado ou revogado, o acesso é negado.
+    """
+
+    id: str
+    token_hash: str
+    user_id: str
+    company_id: str
+    profile_ids: tuple[str, ...] = ()
+    issued_at: str = field(default_factory=now_iso)
+    expires_at: str = ""
+    last_used_at: str | None = None
+    revoked_at: str | None = None
+    created_at: str = field(default_factory=now_iso)
+    updated_at: str = field(default_factory=now_iso)
+
+    def __post_init__(self) -> None:
+        if not self.id.strip() or not self.token_hash.strip():
+            raise ValueError("token precisa de id e hash.")
+        _code(self.user_id, "usuário")
+        _code(self.company_id, "empresa")
+        _codes(self.profile_ids, "perfil")
+        if not self.expires_at:
+            issued = datetime.fromisoformat(
+                self.issued_at.replace("Z", "+00:00"))
+            object.__setattr__(
+                self, "expires_at",
+                _iso(issued + timedelta(days=ACCESS_TOKEN_TTL_DAYS)))
+
+    @property
+    def active(self) -> bool:
+        return self.revoked_at is None
+
+    def is_valid_at(self, moment: datetime) -> bool:
+        expires = datetime.fromisoformat(self.expires_at.replace("Z", "+00:00"))
+        return self.revoked_at is None and moment < expires
+
+    def public_dict(self) -> dict[str, Any]:
+        """Visão segura para API/painel: nunca expõe o hash do token."""
+        data = self.to_dict()
+        data.pop("token_hash", None)
+        data["active"] = self.active
+        return data
+
+    def to_dict(self) -> dict[str, Any]:
+        return {"id": self.id, "token_hash": self.token_hash,
+                "user_id": self.user_id, "company_id": self.company_id,
+                "profile_ids": list(self.profile_ids),
+                "issued_at": self.issued_at, "expires_at": self.expires_at,
+                "last_used_at": self.last_used_at,
+                "revoked_at": self.revoked_at,
+                "created_at": self.created_at, "updated_at": self.updated_at}
+
+    @classmethod
+    def from_dict(cls, data: dict[str, Any]) -> AccessToken:
+        return cls(id=str(data["id"]), token_hash=str(data["token_hash"]),
+                   user_id=str(data["user_id"]),
+                   company_id=str(data["company_id"]),
+                   profile_ids=_codes(data.get("profile_ids"), "perfil"),
+                   issued_at=_iso(data.get("issued_at")) or now_iso(),
+                   expires_at=_iso(data.get("expires_at")) or "",
+                   last_used_at=_iso(data.get("last_used_at")),
+                   revoked_at=_iso(data.get("revoked_at")),
+                   created_at=_iso(data.get("created_at")) or now_iso(),
+                   updated_at=_iso(data.get("updated_at")) or now_iso())
+
+
+class AccessTokenError(ValueError):
+    """Token ausente, expirado, revogado ou de outro usuário/empresa."""
+
+
+class AccessTokenService:
+    """Emite, valida (rolando a validade) e revoga tokens de cliente.
+
+    Referência de comportamento: Keycloak (token com expiração rolante),
+    sem dependência externa nesta etapa — decisão em docs/data-model.md.
+    O SSO do Discord identifica quem é; o token decide se ainda pode usar.
+    """
+
+    def __init__(self, tokens: Any, users: Any, companies: Any,
+                 profiles: Any, permissions: Any, features: Any,
+                 subfeatures: Any = None, menus: Any = None,
+                 categories: Any = None) -> None:
+        self._tokens, self._users, self._companies = tokens, users, companies
+        self._profiles, self._permissions, self._features = (
+            profiles, permissions, features)
+        self._subfeatures, self._menus, self._categories = (
+            subfeatures, menus, categories)
+
+    def issue(self, *, user_id: str, now: datetime | None = None) -> tuple[AccessToken, str]:
+        """Emite token para o usuário; texto puro só nesta resposta."""
+        user = self._users.get(user_id)
+        if user is None or not user.active:
+            raise AccessTokenError("Usuário inexistente ou desativado.")
+        company = self._companies.get(user.company_id)
+        if company is None or not company.active:
+            raise AccessTokenError("Empresa inexistente ou desativada.")
+        moment = now or datetime.now(UTC)
+        plaintext = "sophia_" + secrets.token_urlsafe(32)
+        token = AccessToken(
+            id=new_id("tok"), token_hash=hash_access_token(plaintext),
+            user_id=user.id, company_id=user.company_id,
+            profile_ids=tuple(user.profile_ids), issued_at=_iso(moment) or "",
+            expires_at=_iso(moment + timedelta(days=ACCESS_TOKEN_TTL_DAYS)) or "")
+        self._tokens.save(token)
+        return token, plaintext
+
+    def authenticate(self, plaintext: str, *, discord_user_id: str,
+                     now: datetime | None = None) -> dict[str, Any]:
+        """Valida SSO+token e rola a expiração para agora+7 dias.
+
+        Negado (sem rolar) se expirado, revogado, de outro usuário do
+        Discord, ou com usuário/empresa desativados: perdeu o acesso.
+        """
+        moment = now or datetime.now(UTC)
+        digest = hash_access_token((plaintext or "").strip())
+        token = next((t for t in self._tokens.list_all()
+                      if hmac.compare_digest(t.token_hash, digest)), None)
+        if token is None or not token.is_valid_at(moment):
+            raise AccessTokenError(
+                "Token inválido ou expirado. Peça um novo acesso.")
+        user = self._users.get(token.user_id)
+        company = self._companies.get(token.company_id)
+        if (user is None or not user.active
+                or user.discord_user_id != str(discord_user_id)
+                or company is None or not company.active):
+            raise AccessTokenError(
+                "Token não pertence a este usuário ou o acesso foi desativado.")
+        from dataclasses import replace as _replace
+        rolled = _replace(
+            token, last_used_at=_iso(moment),
+            expires_at=_iso(moment + timedelta(days=ACCESS_TOKEN_TTL_DAYS)) or "",
+            updated_at=_iso(moment) or "")
+        self._tokens.save(rolled)
+        return self._access_tree(rolled, user, company)
+
+    def revoke(self, token_id: str, *, now: datetime | None = None) -> AccessToken:
+        token = self._tokens.get(token_id)
+        if token is None:
+            raise AccessTokenError("Token não encontrado.")
+        from dataclasses import replace as _replace
+        revoked = _replace(token, revoked_at=_iso(now or datetime.now(UTC)),
+                           updated_at=now_iso())
+        self._tokens.save(revoked)
+        return revoked
+
+    def _access_tree(self, token: AccessToken, user: ApplicationUser,
+                     company: Company) -> dict[str, Any]:
+        """Árvore liberada: perfis->permissões->funcionalidades/sub/menus."""
+        auth = AuthorizationService(self._profiles, self._permissions,
+                                    self._features)
+        feature_ids = auth.effective_feature_ids(user)
+        # Perfis gravados no token limitam o que foi liberado na emissão.
+        if token.profile_ids:
+            scoped = ApplicationUser(
+                id=user.id, discord_user_id=user.discord_user_id,
+                company_id=user.company_id, profile_ids=token.profile_ids,
+                name=user.name, active=user.active)
+            feature_ids &= auth.effective_feature_ids(scoped)
+        features = [self._features.get(f) for f in sorted(feature_ids)]
+        features = [f for f in features if f is not None]
+        subfeatures = []
+        if self._subfeatures is not None:
+            subfeatures = [s.to_dict() for s in self._subfeatures.list_all()
+                           if s.active and s.feature_id in feature_ids]
+        menus = []
+        if self._menus is not None:
+            menu_ids = {f.menu_id for f in features if f.menu_id}
+            menus = [m.to_dict() for m in self._menus.list_all()
+                     if m.active and (m.id in menu_ids
+                                      or m.feature_id in feature_ids)]
+        categories = []
+        if self._categories is not None:
+            category_ids = ({f.category_id for f in features if f.category_id}
+                            | {m["category_id"] for m in menus})
+            categories = [c.to_dict() for c in self._categories.list_all()
+                          if c.active and c.id in category_ids]
+        return {"token": token.public_dict(),
+                "user": user.to_dict(), "company": company.to_dict(),
+                "features": [f.to_dict() for f in features],
+                "subfeatures": subfeatures, "menus": menus,
+                "categories": categories}
 
 
 # --- Catálogo RBAC padrão (seed idempotente) -----------------------------------
@@ -793,6 +1198,12 @@ _ENTITIES = (
     ("PanelSession", PanelSessionRecord, "panel_sessions"),
     ("EmbedTemplate", EmbedTemplate, "embed_templates"),
     ("ScheduledMessage", ScheduledMessage, "scheduled_messages"),
+    ("Company", Company, "companies"),
+    ("Category", Category, "categories"),
+    ("Menu", Menu, "menus"),
+    ("SubFeature", SubFeature, "subfeatures"),
+    ("ApplicationUser", ApplicationUser, "application_users"),
+    ("AccessToken", AccessToken, "access_tokens"),
 )
 
 for _label, _entity, _collection in _ENTITIES:

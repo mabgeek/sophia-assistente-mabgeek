@@ -64,6 +64,12 @@ from .registry import (
     JsonPermissionRepository,
     JsonProfileRepository,
     JsonScheduledMessageRepository,
+    JsonAccessTokenRepository,
+    JsonApplicationUserRepository,
+    JsonSubFeatureRepository,
+    JsonMenuRepository,
+    JsonCategoryRepository,
+    JsonCompanyRepository,
     JsonTeamMemberRepository,
     MongoDiscordUserRepository,
     MongoEmbedTemplateRepository,
@@ -72,6 +78,12 @@ from .registry import (
     MongoPermissionRepository,
     MongoProfileRepository,
     MongoScheduledMessageRepository,
+    MongoAccessTokenRepository,
+    MongoApplicationUserRepository,
+    MongoSubFeatureRepository,
+    MongoMenuRepository,
+    MongoCategoryRepository,
+    MongoCompanyRepository,
     MongoTeamMemberRepository,
     SqlDiscordUserRepository,
     SqlEmbedTemplateRepository,
@@ -80,6 +92,12 @@ from .registry import (
     SqlPermissionRepository,
     SqlProfileRepository,
     SqlScheduledMessageRepository,
+    SqlAccessTokenRepository,
+    SqlApplicationUserRepository,
+    SqlSubFeatureRepository,
+    SqlMenuRepository,
+    SqlCategoryRepository,
+    SqlCompanyRepository,
     SqlTeamMemberRepository,
 )
 from .roles import (
@@ -198,6 +216,12 @@ class Repositories:
     panel_sessions: Any = None
     embed_templates: Any = None
     scheduled_messages: Any = None
+    companies: Any = None
+    categories: Any = None
+    menus: Any = None
+    subfeatures: Any = None
+    application_users: Any = None
+    access_tokens: Any = None
 
 
 # --- MongoDB -----------------------------------------------------------------
@@ -366,6 +390,12 @@ class _SqlStore:
                 ("panel_sessions", "TEXT"),
                 ("embed_templates", "TEXT"),
                 ("scheduled_messages", "TEXT"),
+                ("access_tokens", "TEXT"),
+                ("application_users", "TEXT"),
+                ("subfeatures", "TEXT"),
+                ("menus", "TEXT"),
+                ("categories", "TEXT"),
+                ("companies", "TEXT"),
             ):
                 self._execute(
                     f"CREATE TABLE IF NOT EXISTS {table} ("
@@ -640,6 +670,12 @@ def _json_registry(path: str) -> dict[str, Any]:
         "panel_sessions": JsonPanelSessionRepository(path),
         "embed_templates": JsonEmbedTemplateRepository(path),
         "scheduled_messages": JsonScheduledMessageRepository(path),
+        "companies": JsonCompanyRepository(path),
+        "categories": JsonCategoryRepository(path),
+        "menus": JsonMenuRepository(path),
+        "subfeatures": JsonSubFeatureRepository(path),
+        "application_users": JsonApplicationUserRepository(path),
+        "access_tokens": JsonAccessTokenRepository(path),
     }
 
 
@@ -657,6 +693,12 @@ def _mongo_registry(database: Any) -> dict[str, Any]:
         "scheduled_messages": MongoScheduledMessageRepository(
             database["scheduled_messages"]
         ),
+        "companies": MongoCompanyRepository(database["companies"]),
+        "categories": MongoCategoryRepository(database["categories"]),
+        "menus": MongoMenuRepository(database["menus"]),
+        "subfeatures": MongoSubFeatureRepository(database["subfeatures"]),
+        "application_users": MongoApplicationUserRepository(database["application_users"]),
+        "access_tokens": MongoAccessTokenRepository(database["access_tokens"]),
     }
 
 
@@ -670,4 +712,10 @@ def _sql_registry(store: _SqlStore) -> dict[str, Any]:
         "panel_sessions": SqlPanelSessionRepository(store),
         "embed_templates": SqlEmbedTemplateRepository(store),
         "scheduled_messages": SqlScheduledMessageRepository(store),
+        "companies": SqlCompanyRepository(store),
+        "categories": SqlCategoryRepository(store),
+        "menus": SqlMenuRepository(store),
+        "subfeatures": SqlSubFeatureRepository(store),
+        "application_users": SqlApplicationUserRepository(store),
+        "access_tokens": SqlAccessTokenRepository(store),
     }

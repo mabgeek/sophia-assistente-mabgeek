@@ -26,7 +26,20 @@ from ..bot.audit import AuditEvent, AuditEventRepository, InMemoryAuditEventRepo
 from ..bot.guilds import GuildConfig, GuildConfigService
 from ..bot.invite import create_invite_link
 from ..bot.registry import (
+    AccessTokenError,
+    AccessTokenService,
+    ApplicationUser,
+    Category,
+    Company,
     Feature,
+    InMemoryAccessTokenRepository,
+    InMemoryApplicationUserRepository,
+    InMemoryCategoryRepository,
+    InMemoryCompanyRepository,
+    InMemoryMenuRepository,
+    InMemorySubFeatureRepository,
+    Menu,
+    SubFeature,
     InMemoryFeatureRepository,
     InMemoryPermissionRepository,
     InMemoryProfileRepository,
@@ -76,6 +89,12 @@ class PanelService:
         profile_repository=None,
         permission_repository=None,
         feature_repository=None,
+        company_repository=None,
+        category_repository=None,
+        menu_repository=None,
+        subfeature_repository=None,
+        application_user_repository=None,
+        access_token_repository=None,
         clock: Callable[[], float] = time.time,
     ) -> None:
         self._config = config
@@ -95,6 +114,20 @@ class PanelService:
         if not (self._profiles.list_all() or self._permissions.list_all()
                 or self._features.list_all()):
             seed_rbac(self._features, self._permissions, self._profiles)
+        # Modelo empresa/categoria/menu/token (docs/data-model.md).
+        self._companies = company_repository or InMemoryCompanyRepository()
+        self._categories = category_repository or InMemoryCategoryRepository()
+        self._menus = menu_repository or InMemoryMenuRepository()
+        self._subfeatures = subfeature_repository or InMemorySubFeatureRepository()
+        self._app_users = (application_user_repository
+                           or InMemoryApplicationUserRepository())
+        self._access_tokens = (access_token_repository
+                               or InMemoryAccessTokenRepository())
+        self._token_service = AccessTokenService(
+            self._access_tokens, self._app_users, self._companies,
+            self._profiles, self._permissions, self._features,
+            subfeatures=self._subfeatures, menus=self._menus,
+            categories=self._categories)
         self._login_failures: dict[str, list[float]] = {}
         self._clock = clock
         self._bot_guilds_cache: tuple[float, set[int]] | None = None
@@ -627,3 +660,148 @@ class PanelService:
                     f"Perfil em uso pelo(s) usuário(s): {', '.join(users)}. "
                     "Troque o perfil dele(s) antes de excluir.")
         repository.delete(key)
+
+    # --- empresa/categoria/menu/subfuncionalidade/usuário/token ----------
+    def _access_repositories(self) -> dict:
+        return {"companies": self._companies, "categories": self._categories,
+                "menus": self._menus, "subfeatures": self._subfeatures,
+                "application-users": self._app_users}
+
+    def list_access(self, kind: str) -> list[dict]:
+        return [i.to_dict() for i in self._access_repositories()[kind].list_all()]
+
+    def _access_entity(self, kind: str, payload: dict, *, existing=None):
+        if not isinstance(payload, dict):
+            raise PanelValidationError("JSON inválido.")
+        def val(key, default=None):
+            return payload.get(key, getattr(existing, key, default)
+                               if existing else default)
+        common = {"id": str(val("id", "") or "").strip().lower(),
+                  "active": bool(val("active", True)),
+                  "created_at": existing.created_at if existing else now_iso(),
+                  "updated_at": now_iso()}
+        try:
+            if kind == "companies":
+                guild_ids = val("guild_ids", []) or []
+                if not isinstance(guild_ids, list):
+                    raise PanelValidationError("guild_ids deve ser uma lista.")
+                return Company(name=str(val("name", "") or ""),
+                               guild_ids=tuple(str(g) for g in guild_ids),
+                               **common)
+            if kind == "categories":
+                company_id = val("company_id") or None
+                if company_id and self._companies.get(str(company_id)) is None:
+                    raise PanelValidationError("Empresa inexistente.")
+                return Category(name=str(val("name", "") or ""),
+                                company_id=company_id,
+                                description=str(val("description", "") or ""),
+                                sort_order=int(val("sort_order", 0) or 0),
+                                **common)
+            if kind == "menus":
+                category_id = str(val("category_id", "") or "")
+                if self._categories.get(category_id) is None:
+                    raise PanelValidationError("Categoria inexistente.")
+                feature_id = val("feature_id") or None
+                if feature_id and self._features.get(str(feature_id)) is None:
+                    raise PanelValidationError("Funcionalidade inexistente.")
+                return Menu(name=str(val("name", "") or ""),
+                            category_id=category_id,
+                            route=str(val("route", "") or ""),
+                            feature_id=feature_id,
+                            sort_order=int(val("sort_order", 0) or 0),
+                            **common)
+            if kind == "subfeatures":
+                feature_id = str(val("feature_id", "") or "")
+                if self._features.get(feature_id) is None:
+                    raise PanelValidationError("Funcionalidade inexistente.")
+                return SubFeature(name=str(val("name", "") or ""),
+                                  feature_id=feature_id,
+                                  description=str(val("description", "") or ""),
+                                  **common)
+            company_id = str(val("company_id", "") or "")
+            if self._companies.get(company_id) is None:
+                raise PanelValidationError("Empresa inexistente.")
+            profile_ids = val("profile_ids", []) or []
+            if not isinstance(profile_ids, list):
+                raise PanelValidationError("profile_ids deve ser uma lista.")
+            missing = [x for x in profile_ids
+                       if self._profiles.get(str(x)) is None]
+            if missing:
+                raise PanelValidationError(
+                    f"Perfil(is) inexistente(s): {', '.join(map(str, missing))}")
+            return ApplicationUser(
+                discord_user_id=str(val("discord_user_id", "") or ""),
+                company_id=company_id,
+                profile_ids=tuple(str(x) for x in profile_ids),
+                name=str(val("name", "") or ""), **common)
+        except PanelValidationError:
+            raise
+        except (ValueError, TypeError) as exc:
+            raise PanelValidationError(str(exc)) from exc
+
+    def create_access(self, kind: str, payload: dict) -> dict:
+        entity = self._access_entity(kind, payload)
+        repository = self._access_repositories()[kind]
+        if repository.get(entity.id) is not None:
+            raise PanelValidationError(f"Código já existe: {entity.id}")
+        repository.save(entity)
+        return entity.to_dict()
+
+    def update_access(self, kind: str, code: str, payload: dict) -> dict:
+        repository = self._access_repositories()[kind]
+        existing = repository.get((code or "").strip().lower())
+        if existing is None:
+            raise PanelNotFoundError("Cadastro não encontrado.")
+        if isinstance(payload, dict) and payload.get("id") not in (None, existing.id):
+            raise PanelValidationError("O código é imutável; crie outro cadastro.")
+        entity = self._access_entity(kind, payload, existing=existing)
+        repository.save(entity)
+        return entity.to_dict()
+
+    def delete_access(self, kind: str, code: str) -> None:
+        repository = self._access_repositories()[kind]
+        key = (code or "").strip().lower()
+        if repository.get(key) is None:
+            raise PanelNotFoundError("Cadastro não encontrado.")
+        guards = {
+            "companies": [u.id for u in self._app_users.list_all()
+                          if u.company_id == key]
+                         + [t.id for t in self._access_tokens.list_all()
+                            if t.company_id == key],
+            "categories": [m.id for m in self._menus.list_all()
+                           if m.category_id == key],
+            "application-users": [t.id for t in self._access_tokens.list_all()
+                                  if t.user_id == key],
+        }
+        if guards.get(kind):
+            raise PanelValidationError(
+                "Cadastro em uso por: " + ", ".join(guards[kind])
+                + ". Remova o vínculo antes de excluir.")
+        repository.delete(key)
+
+    def list_access_tokens(self) -> list[dict]:
+        return [t.public_dict() for t in self._access_tokens.list_all()]
+
+    def issue_access_token(self, user_id: str) -> dict:
+        """Emite token; o texto puro volta só aqui, para entregar ao cliente."""
+        try:
+            token, plaintext = self._token_service.issue(user_id=user_id)
+        except AccessTokenError as exc:
+            raise PanelValidationError(str(exc)) from exc
+        return {"token": token.public_dict(), "access_token": plaintext,
+                "expires_in_days": 7}
+
+    def revoke_access_token(self, token_id: str) -> dict:
+        try:
+            return self._token_service.revoke(token_id).public_dict()
+        except AccessTokenError as exc:
+            raise PanelNotFoundError(str(exc)) from exc
+
+    def authenticate_access_token(self, plaintext: str,
+                                  *, discord_user_id: str) -> dict:
+        """SSO Discord + token válido: rola a validade e devolve a árvore."""
+        try:
+            return self._token_service.authenticate(
+                plaintext, discord_user_id=discord_user_id)
+        except AccessTokenError as exc:
+            raise PanelForbiddenError(str(exc)) from exc

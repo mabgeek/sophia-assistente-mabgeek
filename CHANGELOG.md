@@ -26,6 +26,18 @@ Todas as mudanças relevantes deste projeto são registradas aqui, seguindo
   definitiva). Índice de docs atualizado. Somente documentação.
 
 ### Adicionado
+- Modelo empresa/token pedido pelo Sr. Cléo (2026-12-15): entidades
+  relacionadas **empresa, categoria, menu, funcionalidade,
+  subfuncionalidade, usuário da aplicação (SSO Discord), perfil,
+  permissão e token** em `bot/registry.py`, com persistência
+  JSON/MongoDB/relacional/hybrid pela fábrica existente. Token com
+  **expiração rolante de 7 dias** (cada uso válido renova; expirado ou
+  revogado perde o acesso), só hash gravado e texto puro exibido uma
+  vez na emissão. API admin de CRUD + emissão/revogação e
+  `GET /api/access/me` (SSO + header do token) devolvendo a árvore
+  liberada; seção no painel da administração. Keycloak fica como
+  referência, sem dependência externa nesta etapa (decisão em
+  `docs/data-model.md`).
 - Telas de CRUD completas da administração do time: **Usuários, Perfis,
   Permissões e Funcionalidades** (listar, criar, editar e excluir) no
   painel, com API `GET|POST|PUT|DELETE /api/admin/users|profiles|

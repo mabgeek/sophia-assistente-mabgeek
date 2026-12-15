@@ -326,8 +326,28 @@ export type AdminPermission = string;
 
 export interface RbacFeature {
   id: string; name: string; description: string; active: boolean;
+  category_id?: string | null; menu_id?: string | null;
   created_at: string; updated_at: string;
 }
+/** Modelo empresa/token: cliente via SSO Discord + token rolante (7 dias). */
+export interface Company { id: string; name: string; guild_ids: string[];
+  active: boolean; created_at: string; updated_at: string; }
+export interface Category { id: string; name: string;
+  company_id: string | null; description: string; sort_order: number;
+  active: boolean; created_at: string; updated_at: string; }
+export interface MenuItem { id: string; name: string; category_id: string;
+  route: string; feature_id: string | null; sort_order: number;
+  active: boolean; created_at: string; updated_at: string; }
+export interface SubFeature { id: string; name: string; feature_id: string;
+  description: string; active: boolean;
+  created_at: string; updated_at: string; }
+export interface ApplicationUser { id: string; discord_user_id: string;
+  company_id: string; profile_ids: string[]; name: string; active: boolean;
+  created_at: string; updated_at: string; }
+/** Token sem hash/texto puro; o texto puro só volta na emissão. */
+export interface AccessToken { id: string; user_id: string; company_id: string;
+  profile_ids: string[]; issued_at: string; expires_at: string;
+  last_used_at: string | null; revoked_at: string | null; active: boolean; }
 export interface RbacPermission extends RbacFeature { feature_ids: string[]; }
 export interface RbacProfile extends RbacFeature { permission_ids: string[]; }
 

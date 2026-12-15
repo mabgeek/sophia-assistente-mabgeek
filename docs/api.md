@@ -149,6 +149,16 @@ Resumo:
 | `PUT|DELETE /api/admin/permissions/<codigo>` | `users.manage` | sim | edita/exclui permissão |
 | `GET|POST /api/admin/features` | `users.manage` | POST: sim | lista/cria funcionalidades |
 | `PUT|DELETE /api/admin/features/<codigo>` | `users.manage` | sim | edita/exclui funcionalidade |
+| `GET|POST /api/admin/companies` | `users.manage` | POST: sim | empresas/cliente |
+| `GET|POST /api/admin/categories` | `users.manage` | POST: sim | categorias (empresa opcional) |
+| `GET|POST /api/admin/menus` | `users.manage` | POST: sim | menus por categoria |
+| `GET|POST /api/admin/subfeatures` | `users.manage` | POST: sim | subfuncionalidades |
+| `GET|POST /api/admin/application-users` | `users.manage` | POST: sim | usuários cliente (SSO Discord + empresa + perfis) |
+| `PUT|DELETE /api/admin/<coleção>/<codigo>` | `users.manage` | sim | edita/exclui (código imutável; exclusão bloqueada se em uso) |
+| `GET /api/admin/access-tokens` | `users.manage` | não | lista tokens sem hash/texto puro |
+| `POST /api/admin/access-tokens` | `users.manage` | sim | emite token p/ `user_id`; texto puro só nesta resposta, validade rolante de 7 dias |
+| `DELETE /api/admin/access-tokens/<id>` | `users.manage` | sim | revoga token |
+| `GET /api/access/me` | SSO Discord + header `X-Sophia-Access-Token` | não | valida token, rola expiração p/ +7 dias e devolve empresa/usuário/categorias/menus/funcionalidades/subfuncionalidades; expirado/revogado = 403 |
 | `GET /api/guilds/<guild_id>` | sessão do painel | — | `200 {guild, config, button_role_bindings, presence}` |
 | `PUT /api/guilds/<guild_id>/config` | sessão do painel | sim | `200 {"config": …}` |
 | `PUT /api/guilds/<guild_id>/button-roles` | sessão do painel | sim | `200 {"button_role_bindings": […]}` |

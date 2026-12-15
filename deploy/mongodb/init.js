@@ -465,6 +465,71 @@ const collections = {
       },
     ],
   },
+  // --- Empresa/categoria/menu/token rolante (2026-12-15) ---------------
+  companies: {
+    validator: { $jsonSchema: { bsonType: "object",
+      required: ["id", "name"],
+      properties: { id: { bsonType: "string" }, name: { bsonType: "string" },
+        guild_ids: { bsonType: "array" }, active: { bsonType: "bool" } } } },
+    indexes: [{ keys: { active: 1 }, options: { name: "active" } }],
+  },
+  categories: {
+    validator: { $jsonSchema: { bsonType: "object",
+      required: ["id", "name"],
+      properties: { id: { bsonType: "string" }, name: { bsonType: "string" },
+        company_id: stringOrNull, active: { bsonType: "bool" } } } },
+    indexes: [{ keys: { company_id: 1, sort_order: 1 },
+                options: { name: "company_order" } }],
+  },
+  menus: {
+    validator: { $jsonSchema: { bsonType: "object",
+      required: ["id", "name", "category_id"],
+      properties: { id: { bsonType: "string" }, name: { bsonType: "string" },
+        category_id: { bsonType: "string" }, feature_id: stringOrNull,
+        active: { bsonType: "bool" } } } },
+    indexes: [{ keys: { category_id: 1, sort_order: 1 },
+                options: { name: "category_order" } }],
+  },
+  subfeatures: {
+    validator: { $jsonSchema: { bsonType: "object",
+      required: ["id", "name", "feature_id"],
+      properties: { id: { bsonType: "string" }, name: { bsonType: "string" },
+        feature_id: { bsonType: "string" }, active: { bsonType: "bool" } } } },
+    indexes: [{ keys: { feature_id: 1 }, options: { name: "feature" } }],
+  },
+  application_users: {
+    validator: { $jsonSchema: { bsonType: "object",
+      required: ["id", "discord_user_id", "company_id"],
+      properties: { id: { bsonType: "string" },
+        discord_user_id: snowflakeText,
+        company_id: { bsonType: "string" },
+        profile_ids: { bsonType: "array" }, active: { bsonType: "bool" } } } },
+    indexes: [
+      { keys: { discord_user_id: 1 },
+        options: { name: "discord_user_id_unique", unique: true } },
+      { keys: { company_id: 1, active: 1 },
+        options: { name: "company_active" } },
+    ],
+  },
+  access_tokens: {
+    // Só o hash do token; expiração rolante de 7 dias no app.
+    validator: { $jsonSchema: { bsonType: "object",
+      required: ["id", "token_hash", "user_id", "company_id", "expires_at"],
+      properties: { id: { bsonType: "string" },
+        token_hash: { bsonType: "string" },
+        user_id: { bsonType: "string" },
+        company_id: { bsonType: "string" },
+        profile_ids: { bsonType: "array" },
+        expires_at: { bsonType: "date" } } } },
+    indexes: [
+      { keys: { token_hash: 1 },
+        options: { name: "token_hash_unique", unique: true } },
+      { keys: { user_id: 1, expires_at: 1 },
+        options: { name: "user_expires" } },
+      { keys: { company_id: 1, expires_at: 1 },
+        options: { name: "company_expires" } },
+    ],
+  },
 };
 
 const existing = sophiaDb.getCollectionNames();

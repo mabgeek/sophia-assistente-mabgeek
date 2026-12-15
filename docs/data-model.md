@@ -76,6 +76,27 @@ Entidades (o que a Sophia conhece) e relacionamentos:
   `panel.edit` libera editar configuração, publicar cargos por reação etc.
 - **Funcionalidade** — capacidade liberável do painel/bot, ex.:
   `dashboard.view`, `team.manage`, `embeds.schedule`.
+- **Empresa** — cliente que contrata a Sophia; dona dos usuários da
+  aplicação, das categorias próprias e dos tokens (pedido do Sr. Cléo em
+  2026-12-15, via Dohko).
+- **Usuário da aplicação** — cliente identificado pelo SSO do Discord
+  (`discord_user_id`), ligado a uma **empresa** e a **perfis**. Diferente
+  do usuário de administração do time.
+- **Categoria** — agrupa **menus** e **funcionalidades** (ex.: moderação);
+  pode ser global ou de uma empresa.
+- **Menu** — item de navegação do painel dentro de uma categoria,
+  opcionalmente ligado à funcionalidade que o libera.
+- **Subfuncionalidade** — parte liberável de uma funcionalidade.
+- **Token de acesso** — amarra usuário da aplicação + empresa + perfis.
+  Só o **hash** é gravado; o texto puro aparece uma única vez na emissão.
+  Validade **rolante de 7 dias**: cada uso válido (SSO Discord do mesmo
+  usuário + token) empurra `expires_at` para agora+7 dias. Expirado,
+  revogado ou com usuário/empresa desativados, o acesso cai mesmo com o
+  SSO válido. Referência de comportamento: Keycloak; **decisão**: não
+  adotar Keycloak como dependência externa nesta etapa (a VM local ainda
+  é o ambiente, e o modelo acima já entrega expiração rolante/revogação);
+  reavaliar na migração para a nuvem, mantendo as entidades como fonte
+  da verdade ou sincronizando-as com o provedor.
 - **Membro do time** — pessoa do time de desenvolvimento da MabGeek:
   nome, papel/função, contatos de trabalho, IDs Discord/GitHub/Slack/Trello
   quando aplicável e se está ativo. É o cadastro organizacional que liga
@@ -102,6 +123,16 @@ erDiagram
     PERFIL }o--o{ PERMISSAO : "tem"
     PERMISSAO }o--o{ FUNCIONALIDADE : "libera"
     TEMPLATE_EMBED ||--o{ AGENDAMENTO_EMBED : "origina (opcional)"
+    EMPRESA ||--o{ USUARIO_APLICACAO : "possui"
+    EMPRESA ||--o{ CATEGORIA : "possui (opcional)"
+    EMPRESA ||--o{ TOKEN_ACESSO : "dona"
+    USUARIO_APLICACAO }o--o{ PERFIL : "tem"
+    USUARIO_APLICACAO ||--o{ TOKEN_ACESSO : "recebe"
+    TOKEN_ACESSO }o--o{ PERFIL : "libera (na emissão)"
+    CATEGORIA ||--o{ MENU : "agrupa"
+    CATEGORIA ||--o{ FUNCIONALIDADE : "agrupa (opcional)"
+    MENU }o--o| FUNCIONALIDADE : "liberado por (opcional)"
+    FUNCIONALIDADE ||--o{ SUBFUNCIONALIDADE : "contém"
 
     SERVIDOR {
         string guild_id PK "snowflake Discord"

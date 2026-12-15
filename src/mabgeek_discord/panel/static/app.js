@@ -563,11 +563,12 @@ async function abrirAdmin() {
     `Logado como ${quem.username} · perfil ${quem.profile} · permissões: ${adminPermissoes.join(", ")}`;
   const podeGerenciar = adminPermissoes.includes("users.manage");
   for (const secao of ["admin-usuarios-secao", "admin-perfis-secao",
-                       "admin-permissoes-secao", "admin-funcionalidades-secao"]) {
+                       "admin-permissoes-secao", "admin-funcionalidades-secao",
+                       "admin-empresas-secao"]) {
     $(secao).hidden = !podeGerenciar;
   }
   $("admin-eventos-secao").hidden = !adminPermissoes.includes("events.view");
-  if (podeGerenciar) await carregarCrudAdmin();
+  if (podeGerenciar) { await carregarCrudAdmin(); await carregarEmpresasTokens(); }
   if (!adminPermissoes.includes("dashboard.view")) {
     $("admin-status").textContent = "";
     $("admin-servidores").textContent = "";
@@ -917,5 +918,59 @@ $("form-admin-usuario").addEventListener("submit", async (evento) => {
   } catch (erro) {
     status.textContent = erro.message;
     status.className = "erro";
+  }
+});
+
+/* --- Empresas/categorias/menus/tokens (validade rolante de 7 dias) --- */
+async function carregarEmpresasTokens() {
+  const [empresas, categorias, menus, sub, usuarios, tokens] =
+    await Promise.all([
+      api("/api/admin/companies"), api("/api/admin/categories"),
+      api("/api/admin/menus"), api("/api/admin/subfeatures"),
+      api("/api/admin/application-users"), api("/api/admin/access-tokens"),
+    ]);
+  $("admin-empresas-resumo").textContent =
+    `${empresas.companies.length} empresa(s) · ` +
+    `${categorias.categories.length} categoria(s) · ` +
+    `${menus.menus.length} menu(s) · ` +
+    `${sub.subfeatures.length} subfuncionalidade(s) · ` +
+    `${usuarios.application_users.length} usuário(s) da aplicação`;
+  const lista = $("admin-tokens");
+  lista.textContent = "";
+  for (const token of tokens.access_tokens) {
+    const linha = document.createElement("p");
+    linha.textContent =
+      `${token.id} · usuário ${token.user_id} · empresa ${token.company_id}` +
+      ` · expira ${token.expires_at}` +
+      (token.revoked_at ? ` · revogado ${token.revoked_at}` : " · ativo");
+    if (!token.revoked_at) {
+      const botao = document.createElement("button");
+      botao.className = "botao secundario";
+      botao.textContent = "Revogar";
+      botao.addEventListener("click", async () => {
+        await api(`/api/admin/access-tokens/${encodeURIComponent(token.id)}`,
+                  { method: "DELETE", headers: cabecalhoCsrfAdmin() });
+        await carregarEmpresasTokens();
+      });
+      linha.appendChild(botao);
+    }
+    lista.appendChild(linha);
+  }
+}
+
+$("form-admin-token").addEventListener("submit", async (evento) => {
+  evento.preventDefault();
+  try {
+    const emitido = await api("/api/admin/access-tokens", {
+      method: "POST", headers: cabecalhoCsrfAdmin(),
+      body: JSON.stringify({ user_id: $("token-usuario").value.trim() }),
+    });
+    // Texto puro só aparece agora: entregar ao cliente e não guardar.
+    $("admin-token-status").textContent =
+      `Token (copie agora, não será mostrado de novo): ${emitido.access_token}` +
+      ` · expira em ${emitido.token.expires_at} (rola a cada uso)`;
+    await carregarEmpresasTokens();
+  } catch (erro) {
+    mostrarErro(erro.message);
   }
 });

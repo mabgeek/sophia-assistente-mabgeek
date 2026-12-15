@@ -50,6 +50,12 @@ def build_app(config: PanelConfig, *, transport: Transport | None = None) -> Pan
         profile_repository=repositories.profiles,
         permission_repository=repositories.permissions,
         feature_repository=repositories.features,
+        company_repository=repositories.companies,
+        category_repository=repositories.categories,
+        menu_repository=repositories.menus,
+        subfeature_repository=repositories.subfeatures,
+        application_user_repository=repositories.application_users,
+        access_token_repository=repositories.access_tokens,
     )
     return PanelApp(
         sso_service=sso_service,
