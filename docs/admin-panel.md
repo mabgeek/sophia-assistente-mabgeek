@@ -182,9 +182,12 @@ PYTHONPATH=src python -m pytest tests/test_panel.py -q
 
 - Sessões em memória de um único processo: reiniciar o painel pede novo
   login; escalar para várias instâncias pede sessão compartilhada (banco).
-- Configurações em JSON local compartilhado com o bot (mesma máquina/pasta);
-  banco de dados fica para quando houver hospedagem definitiva.
+- Configurações no backend de persistência compartilhado com o bot
+  (JSON local por padrão; MongoDB/relacional/hybrid por variáveis de
+  ambiente — [database.md](database.md)). Bot e painel precisam do mesmo
+  backend.
 - Sem refresh token: quando o access token expira, o usuário entra de novo.
-- Mensagem de boas-vindas é só preferência salva; o envio automático ainda
-  não foi implementado no bot.
+- Boas-vindas/despedida: seção própria na tela do servidor (canal de cada
+  embed, textos, cor, imagem, toggles) — [member-events.md](member-events.md).
+  Requer a Server Members Intent ligada no Developer Portal.
 - Editor visual de embeds (fase 4) e slash commands ainda não entram aqui.

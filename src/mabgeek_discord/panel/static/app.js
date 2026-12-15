@@ -10,6 +10,7 @@ let servidorAtual = null;
 let canaisReacao = [];
 let cargosReacao = [];
 let painelEditando = null;
+let configAtual = null;
 
 function mostrarErro(mensagem) {
   const el = $("erro");
@@ -128,7 +129,7 @@ async function abrirConfig(guild) {
   $("cfg-mention").checked = cfg.mention_reply_enabled;
   $("cfg-button-roles").checked = cfg.button_roles_enabled;
   $("cfg-reaction-roles").checked = cfg.reaction_roles_enabled !== false;
-  $("cfg-welcome").checked = cfg.welcome_enabled;
+  configAtual = cfg;
   $("config-status").textContent = "";
   $("botoes-status").textContent = "";
   desenharBotoes(dados.button_role_bindings);
@@ -182,7 +183,6 @@ $("form-config").addEventListener("submit", async (evento) => {
         mention_reply_enabled: $("cfg-mention").checked,
         button_roles_enabled: $("cfg-button-roles").checked,
         reaction_roles_enabled: $("cfg-reaction-roles").checked,
-        welcome_enabled: $("cfg-welcome").checked,
       }),
     });
     status.textContent = "✅ Salvo! Vale já para o bot online.";
@@ -238,6 +238,7 @@ async function carregarReacoes(paineis) {
   }
   desenharPaineisReacao(paineis);
   limparFormularioReacoes();
+  preencherEventos();
 }
 
 function nomeCanal(id) {
@@ -431,3 +432,74 @@ $("sair").addEventListener("click", async () => {
 });
 
 iniciar().catch((erro) => mostrarErro(erro.message));
+
+/* --- Boas-vindas e despedida (canal de cada embed) ------------------------ */
+
+function corParaHex(cor) {
+  return "#" + Number(cor || 0).toString(16).padStart(6, "0");
+}
+
+function preencherCanaisEvento(select, canalAtual) {
+  select.textContent = "";
+  const nenhum = document.createElement("option");
+  nenhum.value = "";
+  nenhum.textContent = "— nenhum canal (não postar) —";
+  select.appendChild(nenhum);
+  for (const canal of canaisReacao) {
+    const opcao = document.createElement("option");
+    opcao.value = canal.id;
+    opcao.textContent = `#${canal.name}`;
+    select.appendChild(opcao);
+  }
+  select.value = canalAtual ? String(canalAtual) : "";
+}
+
+function preencherEventos() {
+  if (!configAtual) return;
+  const cfg = configAtual;
+  $("ev-welcome-enabled").checked = cfg.welcome_enabled;
+  preencherCanaisEvento($("ev-welcome-channel"), cfg.welcome_channel_id);
+  $("ev-welcome-title").value = cfg.welcome_title || "";
+  $("ev-welcome-description").value = cfg.welcome_description || "";
+  $("ev-welcome-color").value = corParaHex(cfg.welcome_color);
+  $("ev-welcome-image").value = cfg.welcome_image_url || "";
+  $("ev-farewell-enabled").checked = cfg.farewell_enabled;
+  preencherCanaisEvento($("ev-farewell-channel"), cfg.farewell_channel_id);
+  $("ev-farewell-title").value = cfg.farewell_title || "";
+  $("ev-farewell-description").value = cfg.farewell_description || "";
+  $("ev-farewell-color").value = corParaHex(cfg.farewell_color);
+  $("ev-farewell-image").value = cfg.farewell_image_url || "";
+  $("eventos-status").textContent = "";
+}
+
+$("form-eventos").addEventListener("submit", async (evento) => {
+  evento.preventDefault();
+  const status = $("eventos-status");
+  try {
+    const dados = await api(`/api/guilds/${servidorAtual.id}/config`, {
+      method: "PUT",
+      headers: { "X-CSRF-Token": csrfToken },
+      body: JSON.stringify({
+        welcome_enabled: $("ev-welcome-enabled").checked,
+        welcome_channel_id: $("ev-welcome-channel").value || null,
+        welcome_title: $("ev-welcome-title").value,
+        welcome_description: $("ev-welcome-description").value,
+        welcome_color: $("ev-welcome-color").value,
+        welcome_image_url: $("ev-welcome-image").value.trim(),
+        farewell_enabled: $("ev-farewell-enabled").checked,
+        farewell_channel_id: $("ev-farewell-channel").value || null,
+        farewell_title: $("ev-farewell-title").value,
+        farewell_description: $("ev-farewell-description").value,
+        farewell_color: $("ev-farewell-color").value,
+        farewell_image_url: $("ev-farewell-image").value.trim(),
+      }),
+    });
+    configAtual = dados.config;
+    preencherEventos();
+    status.textContent = "✅ Salvo! Vale já para o bot online.";
+    status.className = "ok";
+  } catch (erro) {
+    status.textContent = erro.message;
+    status.className = "erro";
+  }
+});

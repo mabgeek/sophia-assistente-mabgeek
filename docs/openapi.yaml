@@ -573,7 +573,7 @@ components:
         invite_url: { type: string, format: uri }
     GuildConfig:
       type: object
-      required: [guild_id, guild_name, prefix, commands_enabled, mention_reply_enabled, button_roles_enabled, reaction_roles_enabled, welcome_enabled, mention_message, active]
+      required: [guild_id, guild_name, prefix, commands_enabled, mention_reply_enabled, button_roles_enabled, reaction_roles_enabled, welcome_enabled, mention_message, welcome_channel_id, welcome_title, welcome_description, welcome_color, welcome_image_url, farewell_enabled, farewell_channel_id, farewell_title, farewell_description, farewell_color, farewell_image_url, active]
       properties:
         guild_id: { type: integer, format: int64, description: Número (exceção à regra de snowflake como texto) }
         guild_name: { type: string }
@@ -582,8 +582,19 @@ components:
         mention_reply_enabled: { type: boolean }
         button_roles_enabled: { type: boolean }
         reaction_roles_enabled: { type: boolean }
-        welcome_enabled: { type: boolean, description: Só preferência salva; boas-vindas automática não implementada }
+        welcome_enabled: { type: boolean, description: Embed de boas-vindas na entrada de membro }
         mention_message: { type: string, maxLength: 500, description: Vazio usa a ajuda padrão }
+        welcome_channel_id: { type: integer, format: int64, nullable: true, description: Canal do embed de boas-vindas; null não posta }
+        welcome_title: { type: string, maxLength: 256, description: 'Variáveis {usuario} {nome} {servidor} {membros}' }
+        welcome_description: { type: string, maxLength: 2000 }
+        welcome_color: { type: integer, minimum: 0, maximum: 16777215 }
+        welcome_image_url: { type: string, maxLength: 2048, description: URL http(s) ou vazio }
+        farewell_enabled: { type: boolean, description: Embed de despedida na saída de membro }
+        farewell_channel_id: { type: integer, format: int64, nullable: true, description: Canal do embed de despedida; null não posta }
+        farewell_title: { type: string, maxLength: 256 }
+        farewell_description: { type: string, maxLength: 2000 }
+        farewell_color: { type: integer, minimum: 0, maximum: 16777215 }
+        farewell_image_url: { type: string, maxLength: 2048, description: URL http(s) ou vazio }
         active: { type: boolean, description: false quando a Sophia saiu do servidor (config preservada) }
     GuildConfigUpdate:
       type: object
@@ -598,6 +609,17 @@ components:
         button_roles_enabled: { type: boolean }
         reaction_roles_enabled: { type: boolean }
         welcome_enabled: { type: boolean }
+        welcome_channel_id: { type: string, nullable: true, description: Snowflake como texto ou null }
+        welcome_title: { type: string, maxLength: 256 }
+        welcome_description: { type: string, maxLength: 2000 }
+        welcome_color: { description: 'Inteiro 0-16777215 ou "#RRGGBB"', oneOf: [{ type: integer, minimum: 0, maximum: 16777215 }, { type: string, pattern: '^#[0-9a-fA-F]{6}$' }] }
+        welcome_image_url: { type: string, maxLength: 2048 }
+        farewell_enabled: { type: boolean }
+        farewell_channel_id: { type: string, nullable: true, description: Snowflake como texto ou null }
+        farewell_title: { type: string, maxLength: 256 }
+        farewell_description: { type: string, maxLength: 2000 }
+        farewell_color: { description: 'Inteiro 0-16777215 ou "#RRGGBB"', oneOf: [{ type: integer, minimum: 0, maximum: 16777215 }, { type: string, pattern: '^#[0-9a-fA-F]{6}$' }] }
+        farewell_image_url: { type: string, maxLength: 2048 }
     PanelGuild:
       type: object
       required: [id, name, icon_url, owner, permissions, can_manage, sophia_present, config]

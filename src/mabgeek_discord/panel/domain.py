@@ -5,7 +5,13 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Any
 
-from ..bot.guilds import GuildConfig, validate_prefix
+from ..bot.guilds import (
+    MAX_EVENT_DESCRIPTION,
+    MAX_EVENT_IMAGE_URL,
+    MAX_EVENT_TITLE,
+    GuildConfig,
+    validate_prefix,
+)
 from ..bot.reaction_roles import (
     MAX_PAIRS_PER_PANEL,
     ReactionRoleMode,
@@ -27,7 +33,19 @@ _BOOL_FIELDS = (
     "button_roles_enabled",
     "reaction_roles_enabled",
     "welcome_enabled",
+    "farewell_enabled",
 )
+
+# Eventos de entrada/saída: canal de destino de cada embed + aparência.
+_EVENT_CHANNEL_FIELDS = ("welcome_channel_id", "farewell_channel_id")
+_EVENT_TEXT_FIELDS = {
+    "welcome_title": MAX_EVENT_TITLE,
+    "farewell_title": MAX_EVENT_TITLE,
+    "welcome_description": MAX_EVENT_DESCRIPTION,
+    "farewell_description": MAX_EVENT_DESCRIPTION,
+}
+_EVENT_COLOR_FIELDS = ("welcome_color", "farewell_color")
+_EVENT_IMAGE_FIELDS = ("welcome_image_url", "farewell_image_url")
 
 
 class PanelValidationError(ValueError):
@@ -61,7 +79,11 @@ def validate_config_update(payload: Any) -> dict[str, object]:
     """Valida o corpo de PUT /api/guilds/<id>/config (campos editáveis)."""
     if not isinstance(payload, dict) or not payload:
         raise PanelValidationError("Envie ao menos um campo para atualizar.")
-    allowed = {"prefix", "mention_message", *_BOOL_FIELDS}
+    allowed = {
+        "prefix", "mention_message", *_BOOL_FIELDS,
+        *_EVENT_CHANNEL_FIELDS, *_EVENT_TEXT_FIELDS,
+        *_EVENT_COLOR_FIELDS, *_EVENT_IMAGE_FIELDS,
+    }
     unknown = sorted(set(payload) - allowed)
     if unknown:
         raise PanelValidationError(f"Campos não editáveis: {', '.join(unknown)}.")
@@ -85,7 +107,64 @@ def validate_config_update(payload: Any) -> dict[str, object]:
             if not isinstance(payload[name], bool):
                 raise PanelValidationError(f"{name} deve ser true ou false.")
             changes[name] = payload[name]
+    for name in _EVENT_CHANNEL_FIELDS:
+        if name in payload:
+            raw = payload[name]
+            if raw in (None, ""):
+                changes[name] = None  # sem canal: nada é postado
+            else:
+                text = str(raw).strip()
+                if not text.isdigit() or int(text) <= 0:
+                    raise PanelValidationError(
+                        f"{name} deve ser o ID numérico do canal ou null."
+                    )
+                changes[name] = int(text)
+    for name, limit in _EVENT_TEXT_FIELDS.items():
+        if name in payload:
+            value = payload[name]
+            if not isinstance(value, str) or len(value) > limit:
+                raise PanelValidationError(
+                    f"{name} deve ser texto de até {limit} caracteres."
+                )
+            changes[name] = value.strip()
+    for name in _EVENT_COLOR_FIELDS:
+        if name in payload:
+            changes[name] = _parse_color(payload[name], name)
+    for name in _EVENT_IMAGE_FIELDS:
+        if name in payload:
+            value = payload[name]
+            if not isinstance(value, str) or len(value) > MAX_EVENT_IMAGE_URL or (
+                value.strip()
+                and not value.strip().startswith(("https://", "http://"))
+            ):
+                raise PanelValidationError(
+                    f"{name} deve ser URL http(s) de imagem ou vazio."
+                )
+            changes[name] = value.strip()
     return changes
+
+
+def _parse_color(raw: Any, field_name: str) -> int:
+    """Cor do embed: inteiro 0–16777215 ou texto ``#RRGGBB`` (seletor da GUI)."""
+    if isinstance(raw, bool):
+        raise PanelValidationError(f"{field_name} deve ser #RRGGBB ou inteiro.")
+    if isinstance(raw, int):
+        color = raw
+    elif isinstance(raw, str):
+        text = raw.strip().lstrip("#")
+        try:
+            color = int(text, 16)
+        except ValueError:
+            raise PanelValidationError(
+                f"{field_name} deve ser #RRGGBB ou inteiro."
+            ) from None
+        if len(text) != 6:
+            raise PanelValidationError(f"{field_name} deve ser #RRGGBB ou inteiro.")
+    else:
+        raise PanelValidationError(f"{field_name} deve ser #RRGGBB ou inteiro.")
+    if not 0 <= color <= 0xFFFFFF:
+        raise PanelValidationError(f"{field_name} deve ficar entre 0 e 16777215.")
+    return color
 
 
 def validate_bindings_update(payload: Any, guild_id: int) -> list[RoleBinding]:

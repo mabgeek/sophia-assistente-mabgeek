@@ -105,6 +105,19 @@ export interface GuildConfig {
   reaction_roles_enabled: boolean;
   welcome_enabled: boolean;
   mention_message: string;
+  /** Canal do embed de boas-vindas (null = não postar). */
+  welcome_channel_id: number | null;
+  welcome_title: string;
+  welcome_description: string;
+  welcome_color: number;
+  welcome_image_url: string;
+  farewell_enabled: boolean;
+  /** Canal do embed de despedida (null = não postar). */
+  farewell_channel_id: number | null;
+  farewell_title: string;
+  farewell_description: string;
+  farewell_color: number;
+  farewell_image_url: string;
   active: boolean;
 }
 
@@ -174,6 +187,19 @@ export interface GuildConfigUpdate {
   button_roles_enabled?: boolean;
   reaction_roles_enabled?: boolean;
   welcome_enabled?: boolean;
+  /** ID do canal como texto (snowflake) ou null para não postar. */
+  welcome_channel_id?: string | null;
+  welcome_title?: string;
+  welcome_description?: string;
+  /** Cor como inteiro ou "#RRGGBB". */
+  welcome_color?: number | string;
+  welcome_image_url?: string;
+  farewell_enabled?: boolean;
+  farewell_channel_id?: string | null;
+  farewell_title?: string;
+  farewell_description?: string;
+  farewell_color?: number | string;
+  farewell_image_url?: string;
 }
 
 export const PANEL_ME_PATH = "/api/me";

@@ -7,6 +7,25 @@ Todas as mudanças relevantes deste projeto são registradas aqui, seguindo
 ## [Não lançado]
 
 ### Adicionado
+- Entrada/saída de membros: bot escuta `on_member_join`/`on_member_remove`
+  (intent privilegiada de membros, `SOPHIA_BOT_MEMBERS`; se "Server Members
+  Intent" estiver desligada no Developer Portal, sobe mesmo assim sem os
+  eventos, com aviso no log) e posta embed de boas-vindas/despedida no
+  canal definido por servidor na GUI do painel (seletor de canal para cada
+  embed, título/descrição com variáveis `{usuario}`/`{nome}`/`{servidor}`/
+  `{membros}`, cor, imagem opcional, toggles separados). Guia em
+  `docs/member-events.md`; API/OpenAPI e tipos TypeScript atualizados.
+  Testes sem rede real.
+- Persistência com MongoDB + banco relacional (Ports & Adapters,
+  `bot/storage.py`): repositories com implementações MongoDB e SQL
+  (SQLite stdlib / PostgreSQL via `psycopg` opcional), JSON local como
+  fallback da VM. Backend só por variáveis de ambiente
+  (`SOPHIA_STORAGE_BACKEND`, `SOPHIA_MONGODB_URI`,
+  `SOPHIA_MONGODB_DATABASE`, `SOPHIA_DATABASE_URL`), sem segredos no
+  código/log; modo `hybrid` (documentos no MongoDB, botões no relacional)
+  é o automático quando as duas URIs estão definidas. Drivers como
+  dependências opcionais (`.[mongo]`, `.[postgres]`). Guia em
+  `docs/database.md`. Testes com fakes/SQLite temporário, sem banco real.
 - Cargos por reação (reaction roles) estilo Carl-bot: painéis emoji →
   cargo criados na GUI do painel web (canal, título/descrição, modo,
   pares com emoji Unicode/customizado, mensagem existente por ID ou embed

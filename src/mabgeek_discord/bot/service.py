@@ -12,6 +12,7 @@ from collections.abc import Iterable
 
 from .domain import BotCommand, IncomingMessage, Reply, help_text, parse_command, status_text
 from .guilds import GuildConfig, GuildConfigService
+from .member_events import MemberEvent, MemberEventMessage, build_member_event_message
 from .reaction_roles import EmojiRef, ReactionRoleResult, ReactionRoleService
 from .roles import RoleToggleResult, RoleToggleService, is_button_role_custom_id
 
@@ -117,6 +118,18 @@ class SophiaBotService:
             author_is_bot=author_is_bot,
             current_role_ids=current_role_ids,
         )
+
+    def handle_member_event(self, event: MemberEvent) -> MemberEventMessage | None:
+        """Membro entrou/saiu: embed para o canal configurado, ou silêncio.
+
+        Sem config por servidor não há canal definido, então nada é postado.
+        A config é relida do JSON compartilhado a cada evento: o que o
+        painel salva vale já para o bot online.
+        """
+        config = self._guild_config(event.guild_id, event.guild_name)
+        if config is None:
+            return None
+        return build_member_event_message(config, event)
 
     def handle_guild_join(self, guild_id: int, guild_name: str = "") -> GuildConfig | None:
         """Sophia entrou num servidor: cria a config com padrões seguros."""

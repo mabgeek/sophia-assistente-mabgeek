@@ -65,10 +65,59 @@
           Botões de cargo ligados</label>
         <label class="check"><input type="checkbox" id="cfg-reaction-roles">
           Cargos por reação ligados</label>
-        <label class="check"><input type="checkbox" id="cfg-welcome">
-          Mensagem de boas-vindas (recurso em preparação)</label>
         <button class="botao primario" type="submit">Salvar configuração</button>
         <span id="config-status" role="status"></span>
+      </form>
+
+      <form id="form-eventos" class="cartao">
+        <h2>Boas-vindas e despedida</h2>
+        <p class="aviso">Defina em qual canal cada embed vai quando um membro
+           entra ou sai do servidor. Variáveis nos textos:
+           <code>{usuario}</code> (menção), <code>{nome}</code>,
+           <code>{servidor}</code> e <code>{membros}</code>.
+           Requer a <strong>Server Members Intent</strong> ligada no
+           Developer Portal (Bot → Privileged Gateway Intents).</p>
+
+        <h3>👋 Boas-vindas (entrada de membro)</h3>
+        <label class="check"><input type="checkbox" id="ev-welcome-enabled">
+          Embed de boas-vindas ligado</label>
+        <label>Canal do embed de boas-vindas
+          <select id="ev-welcome-channel"></select>
+        </label>
+        <label>Título
+          <input id="ev-welcome-title" maxlength="256">
+        </label>
+        <label>Descrição
+          <textarea id="ev-welcome-description" maxlength="2000" rows="3"></textarea>
+        </label>
+        <label>Cor do embed
+          <input type="color" id="ev-welcome-color">
+        </label>
+        <label>Imagem (URL opcional)
+          <input id="ev-welcome-image" type="url" placeholder="https://...">
+        </label>
+
+        <h3>🚪 Despedida (saída de membro)</h3>
+        <label class="check"><input type="checkbox" id="ev-farewell-enabled">
+          Embed de despedida ligado</label>
+        <label>Canal do embed de despedida
+          <select id="ev-farewell-channel"></select>
+        </label>
+        <label>Título
+          <input id="ev-farewell-title" maxlength="256">
+        </label>
+        <label>Descrição
+          <textarea id="ev-farewell-description" maxlength="2000" rows="3"></textarea>
+        </label>
+        <label>Cor do embed
+          <input type="color" id="ev-farewell-color">
+        </label>
+        <label>Imagem (URL opcional)
+          <input id="ev-farewell-image" type="url" placeholder="https://...">
+        </label>
+
+        <button class="botao primario" type="submit">Salvar boas-vindas/despedida</button>
+        <span id="eventos-status" role="status"></span>
       </form>
 
       <form id="form-botoes" class="cartao">
