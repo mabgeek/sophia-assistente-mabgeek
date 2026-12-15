@@ -84,6 +84,23 @@ jobs:
           fi
           echo "Varredura de segredos limpa."
 
+  docker:
+    name: Build da imagem Docker
+    needs: test
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Build da imagem (valida o Dockerfile)
+        run: docker build -t sophia-assistente-mabgeek:ci .
+
+      - name: Validar o Compose (sem segredos reais)
+        run: |
+          cp .env.example .env
+          docker compose config --quiet
+          rm .env
+
   sonar:
     name: SonarQube (qualidade, opcional)
     needs: test
