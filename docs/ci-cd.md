@@ -16,6 +16,20 @@ VM (timer a cada 5 min) ──► deploy/update.sh
 
 ## CI — GitHub Actions (`.github/workflows/ci.yml`)
 
+> **Ativação (uma única vez, pelo admin do repositório):** a
+> integração que envia código pela Muse não tem permissão de
+> *workflows* no GitHub (erro 403 ao criar `.github/workflows/*`).
+> Por isso o workflow vai versionado pronto em
+> [`deploy/github-actions-ci.yml`](../deploy/github-actions-ci.yml):
+> basta um admin movê-lo para `.github/workflows/ci.yml` (pela
+> interface do GitHub: abrir o arquivo → *Edit* não move; usar
+> **Add file → Create new file** com o caminho
+> `.github/workflows/ci.yml` colando o conteúdo, ou `git mv` local +
+> push). Depois disso o CI roda sozinho em PR e push, e o arquivo em
+> `deploy/` pode ser removido. Alternativa definitiva: conceder a
+> permissão *Workflows* ao app/integração nas configurações do
+> repositório/organização.
+
 Roda em todo **PR** e em **push para `develop`/`main`**:
 
 1. Testes Python do back-end (`pytest`, fakes, sem rede/token real).
