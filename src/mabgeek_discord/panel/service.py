@@ -11,6 +11,18 @@ from __future__ import annotations
 import time
 from collections.abc import Callable
 
+from ..bot.admin_users import (
+    _DUMMY_HASH,
+    AdminUser,
+    AdminUserError,
+    AdminUserRepository,
+    InMemoryAdminUserRepository,
+    hash_password,
+    validate_profile,
+    validate_username,
+    verify_password,
+)
+from ..bot.audit import AuditEvent, AuditEventRepository, InMemoryAuditEventRepository
 from ..bot.guilds import GuildConfig, GuildConfigService
 from ..bot.invite import create_invite_link
 from ..bot.reaction_roles import (
@@ -20,7 +32,7 @@ from ..bot.reaction_roles import (
     with_message,
 )
 from ..bot.roles import RoleBinding, RoleBindingRepository
-from ..client import DiscordClient
+from ..client import DiscordAPIError, DiscordClient
 from ..sso.domain import UserGuild
 from ..sso.oauth import DiscordOAuthClient
 from .config import PanelConfig
@@ -49,6 +61,8 @@ class PanelService:
         guild_service: GuildConfigService,
         role_repository: RoleBindingRepository,
         reaction_repository: ReactionRoleRepository | None = None,
+        audit_repository: AuditEventRepository | None = None,
+        admin_user_repository: AdminUserRepository | None = None,
         clock: Callable[[], float] = time.time,
     ) -> None:
         self._config = config
@@ -57,6 +71,9 @@ class PanelService:
         self._guilds = guild_service
         self._roles = role_repository
         self._reactions = reaction_repository or InMemoryReactionRoleRepository()
+        self._audit = audit_repository or InMemoryAuditEventRepository()
+        self._admin_users = admin_user_repository or InMemoryAdminUserRepository()
+        self._login_failures: dict[str, list[float]] = {}
         self._clock = clock
         self._bot_guilds_cache: tuple[float, set[int]] | None = None
         self._user_guilds_cache: dict[str, tuple[float, list[UserGuild]]] = {}
@@ -253,3 +270,170 @@ class PanelService:
                 pair.emoji.api_value,
             )
         return panel
+
+
+    # --- área privada do time (docs/admin-area.md) -------------------------
+    def is_admin(self, user_id: str | int | None) -> bool:
+        return self._config.is_admin(user_id)
+
+    def require_admin(self, user_id: str | int | None) -> None:
+        if not self.is_admin(user_id):
+            raise PanelForbiddenError(
+                "Área restrita ao time da MabGeek. "
+                "Seu usuário não está em SOPHIA_ADMIN_USER_IDS."
+            )
+
+    def record_audit(self, action: str, *, actor_id: str = "",
+                     actor_name: str = "", guild_id: int | None = None,
+                     details: dict | None = None) -> None:
+        """Registra evento; falha de auditoria nunca derruba a operação."""
+        try:
+            self._audit.append(AuditEvent(
+                action=action, actor_id=str(actor_id), actor_name=actor_name,
+                guild_id=guild_id, details=details or {},
+            ))
+        except Exception:  # auditoria é observabilidade, não caminho crítico
+            pass
+
+    def admin_events(self, user_id, *, limit: int = 100,
+                     action: str | None = None,
+                     guild_id: int | None = None,
+                     authorized: bool = False) -> list[dict]:
+        if not authorized:
+            self.require_admin(user_id)
+        return [
+            event.to_dict()
+            for event in self._audit.list_recent(
+                limit=limit, action=action, guild_id=guild_id
+            )
+        ]
+
+    def admin_overview(self, user_id, *, metrics: dict | None = None,
+                       authorized: bool = False) -> dict:
+        """Dashboard do time: status dos serviços + visão geral (só admin).
+
+        O bot é sondado pela REST do Discord (listar servidores): prova
+        token/rede, não a presença no Gateway — isso segue no Discord/log.
+        Falha da sonda degrada o status em vez de derrubar o dashboard.
+        """
+        if not authorized:
+            self.require_admin(user_id)
+        bot_status: dict[str, object] = {
+            "reachable": False, "guilds_total": 0, "presence": self._config.presence,
+        }
+        bot_guilds: dict[int, str] = {}
+        try:
+            guilds = self._bot.list_guilds()
+            bot_guilds = {int(g.id): g.name for g in guilds}
+            bot_status.update(reachable=True, guilds_total=len(bot_guilds))
+            self._bot_guilds_cache = (self._clock(), set(bot_guilds))
+        except DiscordAPIError:
+            bot_status["error"] = "Discord não respondeu à sonda do bot."
+        configs = {c.guild_id: c for c in self._guilds.list_all()}
+        panels = self._reactions.list_all()
+        bindings = self._roles.list_all()
+        guild_ids = sorted(set(bot_guilds) | set(configs))
+        return {
+            "services": {
+                "panel": metrics or {"up": True},
+                "bot": bot_status,
+                "storage": self._config.storage.safe_summary(),
+            },
+            "totals": {
+                "guilds_with_sophia": len(bot_guilds),
+                "guild_configs": len(configs),
+                "reaction_role_panels": len(panels),
+                "button_role_bindings": len(bindings),
+                "audit_events": self._audit.count(),
+                "admin_users_configured": len(self._config.admin_user_ids),
+            },
+            "guilds": [
+                {
+                    "id": str(guild_id),
+                    "name": bot_guilds.get(guild_id)
+                    or (configs[guild_id].guild_name if guild_id in configs else ""),
+                    "sophia_present": guild_id in bot_guilds,
+                    "config": configs[guild_id].to_dict() if guild_id in configs else None,
+                    "reaction_role_panels": sum(
+                        1 for panel in panels if panel.guild_id == guild_id
+                    ),
+                    "button_role_bindings": sum(
+                        1 for b in bindings if b.guild_id == guild_id
+                    ),
+                }
+                for guild_id in guild_ids
+            ],
+            "recent_events": [
+                event.to_dict() for event in self._audit.list_recent(limit=20)
+            ],
+        }
+
+
+
+    # --- contas próprias do time (usuário/senha individual) -----------------
+    def authenticate_admin(self, username: str, password: str) -> AdminUser | None:
+        """Login usuário/senha; bloqueio temporário após falhas repetidas."""
+        try:
+            name = validate_username(username)
+        except AdminUserError:
+            verify_password(password, _DUMMY_HASH)
+            return None
+        now = self._clock()
+        failures = [t for t in self._login_failures.get(name, []) if now - t < 300]
+        self._login_failures[name] = failures
+        if len(failures) >= 5:
+            return None
+        user = self._admin_users.get(name)
+        stored = user.password_hash if user else _DUMMY_HASH
+        ok = verify_password(password, stored)
+        if not ok or user is None or user.disabled:
+            failures.append(now)
+            return None
+        self._login_failures.pop(name, None)
+        return user
+
+    def admin_login_locked(self, username: str) -> bool:
+        try:
+            name = validate_username(username)
+        except AdminUserError:
+            return False
+        now = self._clock()
+        return len([t for t in self._login_failures.get(name, [])
+                    if now - t < 300]) >= 5
+
+    def list_admin_users(self) -> list[dict]:
+        return [user.public_dict() for user in self._admin_users.list_all()]
+
+    def create_admin_user(self, username: str, password: str,
+                          *, created_by: str, profile: str = "operator") -> dict:
+        name = validate_username(username)
+        if self._admin_users.get(name) is not None:
+            raise AdminUserError(f"Usuário admin já existe: {name}")
+        user = AdminUser(username=name, password_hash=hash_password(password),
+                         created_by=created_by, profile=validate_profile(profile))
+        self._admin_users.save(user)
+        return user.public_dict()
+
+    def update_admin_user(self, username: str, *, password: str | None = None,
+                          disabled: bool | None = None,
+                          profile: str | None = None) -> dict:
+        name = validate_username(username)
+        user = self._admin_users.get(name)
+        if user is None:
+            raise PanelNotFoundError("Usuário admin não encontrado.")
+        from dataclasses import replace as _replace
+        changes: dict = {}
+        if password is not None:
+            changes["password_hash"] = hash_password(password)
+        if disabled is not None:
+            changes["disabled"] = bool(disabled)
+        if profile is not None:
+            changes["profile"] = validate_profile(profile)
+        user = _replace(user, **changes)
+        self._admin_users.save(user)
+        return user.public_dict()
+
+    def delete_admin_user(self, username: str) -> None:
+        name = validate_username(username)
+        if not self._admin_users.delete(name):
+            raise PanelNotFoundError("Usuário admin não encontrado.")

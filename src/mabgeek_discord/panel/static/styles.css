@@ -124,3 +124,5 @@ code { background: var(--fundo); padding: 0.1rem 0.35rem; border-radius: 4px; }
 @media (max-width: 640px) {
   .linha-par, .painel-reacao { grid-template-columns: 1fr; }
 }
+
+.visoes { display: flex; gap: 0.5rem; margin: 1rem 0; flex-wrap: wrap; }

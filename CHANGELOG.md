@@ -20,6 +20,16 @@ Todas as mudanças relevantes deste projeto são registradas aqui, seguindo
   definitiva). Índice de docs atualizado. Somente documentação.
 
 ### Adicionado
+- Área de administração do time no painel (visão privada): login
+  usuário/senha próprios de cada membro (hash PBKDF2 com salt, sem
+  texto puro, bloqueio por tentativas, CLI `panel-admin`) e/ou SSO
+  Discord por `SOPHIA_ADMIN_USER_IDS` (sem senha compartilhada), RBAC
+  usuário→perfil→permissões por funcionalidade
+  (`dashboard.view`/`events.view`/`users.manage`), dashboard de status
+  (painel/bot/bancos/métricas), visão geral de servidores/configurações
+  e registro de eventos/auditoria de tudo que acontece no painel
+  (quem fez o quê, quando), persistido no mesmo backend
+  (JSON/MongoDB/relacional/hybrid). Guia em `docs/admin-area.md`.
 - Monitoramento (Prometheus + Grafana): endpoint `GET /metrics` no painel
   em formato Prometheus só com a stdlib (requisições por método/rota/status
   com rota normalizada, duração, uptime; token opcional

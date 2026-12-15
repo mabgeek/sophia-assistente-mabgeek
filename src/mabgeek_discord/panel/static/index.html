@@ -26,6 +26,13 @@
       <a class="botao primario grande" href="/auth/discord/login">Entrar com o Discord</a>
     </section>
 
+    <nav id="visoes" class="visoes" hidden>
+      <button id="visao-publica" type="button" class="botao primario">
+        Meus servidores</button>
+      <button id="visao-admin" type="button" class="botao secundario">
+        🔒 Administração do time</button>
+    </nav>
+
     <section id="tela-servidores" hidden>
       <div class="linha-titulo">
         <h1>Seus servidores</h1>
@@ -180,6 +187,61 @@
             Cancelar edição</button>
           <span id="reacoes-status" role="status"></span>
         </form>
+      </section>
+    </section>
+
+    <section id="tela-admin" hidden>
+      <div class="linha-titulo">
+        <h1>Administração do time</h1>
+        <button id="admin-atualizar" type="button" class="botao primario">
+          Atualizar</button>
+      </div>
+      <p class="aviso">Visão privada da MabGeek: status dos serviços,
+         servidores/configurações e registro de eventos de tudo que
+         acontece no painel. Acesso com usuário e senha próprios de cada
+         membro do time (perfil/permissões por funcionalidade) ou login
+         Discord de ID autorizado.</p>
+      <form id="form-admin-login" class="cartao" hidden>
+        <h2>Entrar na administração do time</h2>
+        <label>Usuário <input id="admin-usuario" autocomplete="username" required></label>
+        <label>Senha <input id="admin-senha" type="password"
+          autocomplete="current-password" required></label>
+        <button class="botao primario" type="submit">Entrar</button>
+        <span id="admin-login-status" role="status"></span>
+      </form>
+      <p id="admin-quem" class="aviso" hidden></p>
+      <div id="admin-status" class="grade"></div>
+      <section class="cartao">
+        <h2>Servidores e configurações</h2>
+        <div id="admin-servidores"></div>
+      </section>
+      <section class="cartao" id="admin-usuarios-secao" hidden>
+        <h2>Usuários do time (perfil e permissões)</h2>
+        <div id="admin-usuarios"></div>
+        <form id="form-admin-usuario">
+          <label>Usuário <input id="novo-admin-usuario" required></label>
+          <label>Senha inicial (mín. 12) <input id="novo-admin-senha"
+            type="password" autocomplete="new-password" required></label>
+          <label>Perfil
+            <select id="novo-admin-perfil">
+              <option value="admin">admin — tudo</option>
+              <option value="operator" selected>operator — dashboard + eventos</option>
+              <option value="auditor">auditor — só eventos</option>
+              <option value="viewer">viewer — só dashboard</option>
+            </select>
+          </label>
+          <button class="botao primario" type="submit">Criar usuário</button>
+          <span id="admin-usuario-status" role="status"></span>
+        </form>
+      </section>
+      <section class="cartao" id="admin-eventos-secao">
+        <h2>Registro de eventos</h2>
+        <label>Filtrar por ação
+          <input id="admin-filtro-acao" placeholder="Ex.: guild.config_updated">
+        </label>
+        <button id="admin-filtrar" type="button" class="botao secundario">
+          Filtrar eventos</button>
+        <div id="admin-eventos"></div>
       </section>
     </section>
 

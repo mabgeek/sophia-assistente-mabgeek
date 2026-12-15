@@ -46,6 +46,19 @@ class MetricsRegistry:
             total, count = self._durations.get((method, route), (0.0, 0))
             self._durations[(method, route)] = (total + max(duration_seconds, 0.0), count + 1)
 
+    def snapshot(self) -> dict[str, object]:
+        """Resumo p/ dashboard do time (contagens, sem dado pessoal)."""
+        with self._lock:
+            requests = dict(self._requests)
+        total = sum(requests.values())
+        errors = sum(n for (_m, _r, status), n in requests.items() if status >= 500)
+        return {
+            "up": True,
+            "uptime_seconds": round(max(self._clock() - self._started_at, 0.0), 3),
+            "requests_total": total,
+            "errors_5xx_total": errors,
+        }
+
     def render(self) -> str:
         """Texto Prometheus (``text/plain; version=0.0.4``)."""
         uptime = max(self._clock() - self._started_at, 0.0)

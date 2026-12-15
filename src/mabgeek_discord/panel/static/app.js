@@ -31,7 +31,7 @@ async function api(caminho, opcoes = {}) {
 }
 
 function mostrarTela(id) {
-  for (const tela of ["tela-login", "tela-servidores", "tela-config"]) {
+  for (const tela of ["tela-login", "tela-servidores", "tela-config", "tela-admin"]) {
     $(tela).hidden = tela !== id;
   }
 }
@@ -42,10 +42,12 @@ async function iniciar() {
   try {
     me = await api("/api/me");
   } catch {
+    $("visoes").hidden = false;
     mostrarTela("tela-login");
     return;
   }
   csrfToken = me.csrf_token;
+  $("visoes").hidden = false;
   inviteUrl = me.invite_url;
   $("convite").href = inviteUrl;
   $("usuario").hidden = false;
@@ -498,6 +500,187 @@ $("form-eventos").addEventListener("submit", async (evento) => {
     preencherEventos();
     status.textContent = "✅ Salvo! Vale já para o bot online.";
     status.className = "ok";
+  } catch (erro) {
+    status.textContent = erro.message;
+    status.className = "erro";
+  }
+});
+
+
+function cartaoStatus(titulo, linhas) {
+  const cartao = document.createElement("article");
+  cartao.className = "cartao servidor";
+  const h = document.createElement("h2");
+  h.textContent = titulo;
+  cartao.appendChild(h);
+  for (const linha of linhas) {
+    const p = document.createElement("p");
+    p.textContent = linha;
+    cartao.appendChild(p);
+  }
+  return cartao;
+}
+
+function linhaEvento(evento) {
+  const p = document.createElement("p");
+  const quando = evento.occurred_at
+    ? new Date(evento.occurred_at).toLocaleString("pt-BR") : "";
+  const quem = evento.actor_name || evento.actor_id || "sistema";
+  const servidor = evento.guild_id ? ` · servidor ${evento.guild_id}` : "";
+  p.textContent = `${quando} — ${evento.action} — ${quem}${servidor}`;
+  return p;
+}
+
+async function desenharEventos(eventos) {
+  const lista = $("admin-eventos");
+  lista.textContent = "";
+  if (!eventos.length) {
+    lista.textContent = "Nenhum evento registrado ainda.";
+    return;
+  }
+  for (const evento of eventos) lista.appendChild(linhaEvento(evento));
+}
+
+let adminCsrf = "";
+let adminPermissoes = [];
+
+async function abrirAdmin() {
+  mostrarErro("");
+  mostrarTela("tela-admin");
+  let quem;
+  try {
+    quem = await api("/api/admin/me");
+  } catch {
+    $("form-admin-login").hidden = false;
+    $("admin-quem").hidden = true;
+    return;
+  }
+  $("form-admin-login").hidden = true;
+  adminCsrf = quem.csrf_token;
+  adminPermissoes = quem.permissions || [];
+  $("admin-quem").hidden = false;
+  $("admin-quem").textContent =
+    `Logado como ${quem.username} · perfil ${quem.profile} · permissões: ${adminPermissoes.join(", ")}`;
+  $("admin-usuarios-secao").hidden = !adminPermissoes.includes("users.manage");
+  $("admin-eventos-secao").hidden = !adminPermissoes.includes("events.view");
+  if (adminPermissoes.includes("users.manage")) await listarUsuariosAdmin();
+  if (!adminPermissoes.includes("dashboard.view")) {
+    $("admin-status").textContent = "";
+    $("admin-servidores").textContent = "";
+    if (adminPermissoes.includes("events.view")) {
+      const { events } = await api("/api/admin/events?limit=100");
+      await desenharEventos(events);
+    }
+    return;
+  }
+  const dados = await api("/api/admin/overview");
+  const status = $("admin-status");
+  status.textContent = "";
+  const painel = dados.services.panel;
+  const bot = dados.services.bot;
+  const storage = dados.services.storage;
+  status.appendChild(cartaoStatus("Painel", [
+    painel.up ? "🟢 No ar" : "🔴 Fora do ar",
+    `Tempo no ar: ${Math.round(painel.uptime_seconds || 0)}s`,
+    `Requisições: ${painel.requests_total || 0} · erros 5xx: ${painel.errors_5xx_total || 0}`,
+  ]));
+  status.appendChild(cartaoStatus("Bot (sonda REST)", [
+    bot.reachable ? "🟢 Discord respondeu" : "🔴 Sem resposta do Discord",
+    `Servidores com a Sophia: ${bot.guilds_total}`,
+    `Presença configurada: ${bot.presence}`,
+    ...(bot.error ? [bot.error] : []),
+  ]));
+  status.appendChild(cartaoStatus("Bancos / persistência", [
+    `Backend: ${storage.storage_backend}`,
+    `MongoDB configurado: ${storage.mongodb_configured ? "sim" : "não"}`,
+    `Relacional configurado: ${storage.database_configured ? "sim" : "não"}`,
+  ]));
+  status.appendChild(cartaoStatus("Totais", [
+    `Configurações de servidor: ${dados.totals.guild_configs}`,
+    `Painéis de cargos por reação: ${dados.totals.reaction_role_panels}`,
+    `Botões de cargo: ${dados.totals.button_role_bindings}`,
+    `Eventos registrados: ${dados.totals.audit_events}`,
+  ]));
+  const servidores = $("admin-servidores");
+  servidores.textContent = "";
+  for (const guild of dados.guilds) {
+    const p = document.createElement("p");
+    const cfg = guild.config;
+    p.textContent =
+      `${guild.sophia_present ? "🟢" : "⚪"} ${guild.name || guild.id} (${guild.id})` +
+      (cfg ? ` · prefixo "${cfg.prefix}" · comandos ${cfg.commands_enabled ? "ligados" : "desligados"}` : " · sem configuração") +
+      ` · ${guild.reaction_role_panels} painel(is) de reação · ${guild.button_role_bindings} botão(ões)`;
+    servidores.appendChild(p);
+  }
+  await desenharEventos(dados.recent_events);
+}
+
+$("visao-publica").addEventListener("click", () =>
+  listarServidores().catch((erro) => mostrarErro(erro.message)));
+$("visao-admin").addEventListener("click", () =>
+  abrirAdmin().catch((erro) => mostrarErro(erro.message)));
+$("admin-atualizar").addEventListener("click", () =>
+  abrirAdmin().catch((erro) => mostrarErro(erro.message)));
+$("admin-filtrar").addEventListener("click", async () => {
+  try {
+    const acao = $("admin-filtro-acao").value.trim();
+    const query = acao ? `?limit=100&action=${encodeURIComponent(acao)}` : "?limit=100";
+    const { events } = await api(`/api/admin/events${query}`);
+    await desenharEventos(events);
+  } catch (erro) {
+    mostrarErro(erro.message);
+  }
+});
+
+
+async function listarUsuariosAdmin() {
+  const { users } = await api("/api/admin/users");
+  const lista = $("admin-usuarios");
+  lista.textContent = "";
+  for (const user of users) {
+    const p = document.createElement("p");
+    p.textContent = `${user.username} · perfil ${user.profile}` +
+      `${user.disabled ? " · desativado" : ""} · permissões: ${(user.permissions || []).join(", ")}`;
+    lista.appendChild(p);
+  }
+}
+
+$("form-admin-login").addEventListener("submit", async (evento) => {
+  evento.preventDefault();
+  const status = $("admin-login-status");
+  try {
+    await api("/api/admin/login", {
+      method: "POST",
+      body: JSON.stringify({
+        username: $("admin-usuario").value.trim(),
+        password: $("admin-senha").value,
+      }),
+    });
+    $("admin-senha").value = "";
+    await abrirAdmin();
+  } catch (erro) {
+    status.textContent = erro.message;
+    status.className = "erro";
+  }
+});
+
+$("form-admin-usuario").addEventListener("submit", async (evento) => {
+  evento.preventDefault();
+  const status = $("admin-usuario-status");
+  try {
+    await api("/api/admin/users", {
+      method: "POST",
+      headers: { "X-CSRF-Token": adminCsrf || csrfToken },
+      body: JSON.stringify({
+        username: $("novo-admin-usuario").value.trim(),
+        password: $("novo-admin-senha").value,
+        profile: $("novo-admin-perfil").value,
+      }),
+    });
+    $("novo-admin-senha").value = "";
+    status.textContent = "✅ Usuário criado.";
+    status.className = "ok";
+    await listarUsuariosAdmin();
   } catch (erro) {
     status.textContent = erro.message;
     status.className = "erro";

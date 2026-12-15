@@ -33,6 +33,8 @@ def build_app(config: PanelConfig, *, transport: Transport | None = None) -> Pan
         guild_configs_file=config.guild_configs_file,
         reaction_roles_file=config.reaction_roles_file,
         button_roles_file=config.button_roles_file,
+        audit_events_file=config.audit_events_file,
+        admin_users_file=config.admin_users_file,
     )
     repositories = create_repositories(storage)
     logger.info("Persistência do painel: backend %s", repositories.backend)
@@ -43,6 +45,8 @@ def build_app(config: PanelConfig, *, transport: Transport | None = None) -> Pan
         guild_service=GuildConfigService(repositories.guild_configs),
         role_repository=repositories.button_roles,
         reaction_repository=repositories.reaction_roles,
+        audit_repository=repositories.audit_events,
+        admin_user_repository=repositories.admin_users,
     )
     return PanelApp(
         sso_service=sso_service,

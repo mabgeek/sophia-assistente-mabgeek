@@ -156,6 +156,8 @@ export interface PanelGuildsResponse {
 
 export interface PanelMeResponse {
   user: SsoUser;
+  /** Membro do time autorizado à visão privada (SOPHIA_ADMIN_USER_IDS). */
+  is_admin: boolean;
   csrf_token: string;
   invite_url: string;
 }
@@ -275,4 +277,64 @@ export interface PanelRole {
 export function formatReactionRolePanelSummary(panel: ReactionRolePanel): string {
   const state = panel.message_id ? "publicado" : "não publicado";
   return `${panel.title}: ${panel.pairs.length} par(es), modo ${panel.mode}, ${state}`;
+}
+
+/** Evento de auditoria do painel (quem fez o quê, quando). Só o time lê. */
+export interface AuditEvent {
+  id: string;
+  occurred_at: string;
+  actor_id: string;
+  actor_name: string;
+  action: string;
+  guild_id: string | null;
+  details: Record<string, unknown>;
+}
+
+export interface AdminGuildOverview {
+  id: string;
+  name: string;
+  sophia_present: boolean;
+  config: GuildConfig | null;
+  reaction_role_panels: number;
+  button_role_bindings: number;
+}
+
+/** Dashboard privado do time (GET /api/admin/overview). */
+export interface AdminOverview {
+  services: {
+    panel: { up: boolean; uptime_seconds?: number;
+             requests_total?: number; errors_5xx_total?: number };
+    bot: { reachable: boolean; guilds_total: number; presence: string;
+           error?: string };
+    storage: { storage_backend: string; mongodb_configured: boolean;
+               database_configured: boolean };
+  };
+  totals: Record<string, number>;
+  guilds: AdminGuildOverview[];
+  recent_events: AuditEvent[];
+}
+
+export interface AdminEventsResponse {
+  events: AuditEvent[];
+}
+
+/** RBAC da administração: usuário -> perfil -> permissões. */
+export type AdminProfile = "admin" | "operator" | "auditor" | "viewer";
+export type AdminPermission = "dashboard.view" | "events.view" | "users.manage";
+
+export interface AdminMe {
+  username: string;
+  actor_id?: string;
+  profile: AdminProfile;
+  permissions: AdminPermission[];
+  csrf_token: string;
+}
+
+export interface AdminUser {
+  username: string;
+  disabled: boolean;
+  profile: AdminProfile;
+  permissions: AdminPermission[];
+  created_at: string;
+  created_by: string;
 }

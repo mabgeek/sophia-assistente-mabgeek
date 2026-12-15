@@ -45,6 +45,17 @@ from .reaction_roles import (
     ReactionRolePanel,
     ReactionRoleRepository,
 )
+from .admin_users import (
+    AdminUser,
+    AdminUserRepository,
+    JsonFileAdminUserRepository,
+)
+from .audit import (
+    AuditEvent,
+    AuditEventRepository,
+    JsonFileAuditEventRepository,
+    _filter_recent,
+)
 from .roles import (
     JsonFileRoleBindingRepository,
     RoleBinding,
@@ -70,6 +81,8 @@ class StorageConfig:
     guild_configs_file: str = "guild_configs.json"
     reaction_roles_file: str = "reaction_roles.json"
     button_roles_file: str = "button_roles.json"
+    audit_events_file: str = "audit_events.json"
+    admin_users_file: str = "admin_users.json"
     button_role_bindings: str = ""
 
     @classmethod
@@ -119,6 +132,12 @@ class StorageConfig:
             button_roles_file=file_defaults.get(
                 "button_roles_file", "button_roles.json"
             ),
+            audit_events_file=file_defaults.get(
+                "audit_events_file", "audit_events.json"
+            ),
+            admin_users_file=file_defaults.get(
+                "admin_users_file", "admin_users.json"
+            ),
             button_role_bindings=file_defaults.get("button_role_bindings", ""),
         )
 
@@ -139,6 +158,8 @@ class Repositories:
     reaction_roles: ReactionRoleRepository
     button_roles: RoleBindingRepository
     backend: str
+    audit_events: AuditEventRepository | None = None
+    admin_users: AdminUserRepository | None = None
 
 
 # --- MongoDB -----------------------------------------------------------------
@@ -231,6 +252,38 @@ class MongoRoleBindingRepository(_MongoCollectionRepo):
         return sorted(bindings, key=lambda b: b.custom_id)
 
 
+class MongoAuditEventRepository(_MongoCollectionRepo):
+    """Evento de auditoria como documento ``{_id: event_id, ...event}``."""
+
+    def append(self, event: AuditEvent) -> None:
+        self._save_doc(event.id, event.to_dict())
+
+    def list_recent(self, *, limit=100, action=None, guild_id=None):
+        events = [AuditEvent.from_dict(doc) for doc in self._all_docs()]
+        return _filter_recent(events, limit=limit, action=action, guild_id=guild_id)
+
+    def count(self) -> int:
+        return len(self._all_docs())
+
+
+class MongoAdminUserRepository(_MongoCollectionRepo):
+    """Conta admin como documento ``{_id: username, ...user}`` (só hash)."""
+
+    def get(self, username):
+        doc = self._get_doc(username)
+        return AdminUser.from_dict(doc) if doc else None
+
+    def save(self, user):
+        self._save_doc(user.username, user.to_dict())
+
+    def delete(self, username):
+        return self._delete_doc(username)
+
+    def list_all(self):
+        users = [AdminUser.from_dict(doc) for doc in self._all_docs()]
+        return sorted(users, key=lambda u: u.username)
+
+
 def _binding_from_dict(data: Mapping[str, Any]) -> RoleBinding:
     return RoleBinding(
         custom_id=str(data["custom_id"]),
@@ -265,6 +318,8 @@ class _SqlStore:
                 ("guild_configs", "BIGINT"),
                 ("reaction_role_panels", "TEXT"),
                 ("button_role_bindings", "TEXT"),
+                ("audit_events", "TEXT"),
+                ("admin_users", "TEXT"),
             ):
                 self._execute(
                     f"CREATE TABLE IF NOT EXISTS {table} ("
@@ -392,6 +447,46 @@ class SqlRoleBindingRepository:
         return sorted(bindings, key=lambda b: b.custom_id)
 
 
+class SqlAuditEventRepository:
+    """Auditoria tabular (quem/quando/ação consultáveis no relacional)."""
+
+    def __init__(self, store: _SqlStore) -> None:
+        self._store = store
+
+    def append(self, event: AuditEvent) -> None:
+        self._store.save("audit_events", event.id, event.guild_id, event.to_dict())
+
+    def list_recent(self, *, limit=100, action=None, guild_id=None):
+        events = [
+            AuditEvent.from_dict(doc) for doc in self._store.list_all("audit_events")
+        ]
+        return _filter_recent(events, limit=limit, action=action, guild_id=guild_id)
+
+    def count(self) -> int:
+        return len(self._store.list_all("audit_events"))
+
+
+class SqlAdminUserRepository:
+    """Contas admin no relacional (só hash de senha, nunca texto puro)."""
+
+    def __init__(self, store: _SqlStore) -> None:
+        self._store = store
+
+    def get(self, username):
+        doc = self._store.get("admin_users", username)
+        return AdminUser.from_dict(doc) if doc else None
+
+    def save(self, user):
+        self._store.save("admin_users", user.username, None, user.to_dict())
+
+    def delete(self, username):
+        return self._store.delete("admin_users", username)
+
+    def list_all(self):
+        users = [AdminUser.from_dict(d) for d in self._store.list_all("admin_users")]
+        return sorted(users, key=lambda u: u.username)
+
+
 def _sql_store(database_url: str) -> _SqlStore:
     parsed = urlparse(database_url)
     scheme = parsed.scheme.lower()
@@ -439,6 +534,8 @@ def create_repositories(
                 config.button_roles_file, config.button_role_bindings
             ),
             backend=backend,
+            audit_events=JsonFileAuditEventRepository(config.audit_events_file),
+            admin_users=JsonFileAdminUserRepository(config.admin_users_file),
         )
     database = None
     if backend in ("mongodb", "hybrid"):
@@ -456,6 +553,8 @@ def create_repositories(
                 database["button_role_bindings"]
             ),
             backend=backend,
+            audit_events=MongoAuditEventRepository(database["audit_events"]),
+            admin_users=MongoAdminUserRepository(database["admin_users"]),
         )
     if backend == "sql":
         assert store is not None
@@ -464,6 +563,8 @@ def create_repositories(
             reaction_roles=SqlReactionRoleRepository(store),
             button_roles=SqlRoleBindingRepository(store),
             backend=backend,
+            audit_events=SqlAuditEventRepository(store),
+            admin_users=SqlAdminUserRepository(store),
         )
     # hybrid: documentos no MongoDB, botões tabulares no relacional.
     assert store is not None
@@ -472,4 +573,7 @@ def create_repositories(
         reaction_roles=MongoReactionRoleRepository(database["reaction_role_panels"]),
         button_roles=SqlRoleBindingRepository(store),
         backend=backend,
+        # Auditoria é tabular/consultável: vai para o relacional no hybrid.
+        audit_events=SqlAuditEventRepository(store),
+        admin_users=SqlAdminUserRepository(store),
     )

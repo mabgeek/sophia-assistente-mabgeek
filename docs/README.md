@@ -76,6 +76,7 @@ junto ao código.
 | [member-events.md](member-events.md) | Entrada/saída de membros: embeds de boas-vindas/despedida, canal de cada embed, variáveis, Server Members Intent e fallback |
 | [database.md](database.md) | Persistência: MongoDB + relacional (hybrid), JSON como fallback, qual dado vai para qual banco, como subir/configurar |
 | [vm-guide.md](vm-guide.md) | Guia completo de instalação na VM (VirtualBox + Ubuntu): rede, SSH, portal, bot + painel, troubleshooting |
+| [admin-area.md](admin-area.md) | Área privada do time: login usuário/senha próprio + RBAC, dashboard de status e auditoria |
 | [monitoring.md](monitoring.md) | Monitoramento: `/metrics` Prometheus no painel, Grafana com dashboard provisionado, healthchecks e alertas |
 | [docker.md](docker.md) | Docker: Dockerfile + Compose (bot, painel, MongoDB, PostgreSQL), subir/atualizar com um comando, logs e troubleshooting |
 | [ci-cd.md](ci-cd.md) | CI/CD: GitHub Actions (testes, varredura de segredos, artefato baseline) e atualização automática da VM via timer/systemd |

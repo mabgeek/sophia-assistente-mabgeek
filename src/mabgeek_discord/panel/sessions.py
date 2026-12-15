@@ -23,6 +23,7 @@ class PanelSession:
     user_id: str
     access_token: str = field(repr=False)
     expires_at: int = 0
+    profile: str = ""  # RBAC do login usuário/senha do time
     csrf_token: str = field(default_factory=lambda: secrets.token_urlsafe(32), repr=False)
 
     def is_expired(self, now: int) -> bool:
