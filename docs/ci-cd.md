@@ -229,6 +229,14 @@ card.
 | Sophia offline após atualizar | Serviço caiu ou token inválido | `journalctl -u sophia-bot -n 50 --no-pager`; conferir token no `sophia.env` |
 | Quero voltar uma versão | Merge problemático na `develop` | Reverter o merge no GitHub (PR de revert aprovado) — a VM pega a reversão no próximo ciclo; ou, na VM, `git reset --hard <sha-bom>` e desativar o timer até resolver |
 
+## Docker
+
+O CI também valida o **build da imagem Docker** (`docker build .`), para
+o `Dockerfile` nunca quebrar sem ninguém ver. Na VM, a atualização pode
+ser pelo timer/systemd (acima) ou por Docker
+(`git pull && docker compose up -d --build`) — guia em
+[docker.md](docker.md).
+
 ## Limitações
 
 - O CD atualiza código e dependências; **não** cria bancos nem muda

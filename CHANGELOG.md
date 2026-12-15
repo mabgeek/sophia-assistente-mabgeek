@@ -7,6 +7,14 @@ Todas as mudanças relevantes deste projeto são registradas aqui, seguindo
 ## [Não lançado]
 
 ### Adicionado
+- Docker: `Dockerfile` (Python 3.12, `.[bot,mongo,postgres]`, usuário
+  não-root, healthcheck em `/healthz`), `docker-compose.yml` com bot,
+  painel (porta 8000), MongoDB e PostgreSQL (volumes, healthchecks,
+  `restart: unless-stopped`), `.env.example` sem segredos e
+  `.dockerignore`. Sophia completa sobe/atualiza com
+  `docker compose up -d --build`, sem terminais abertos e voltando
+  sozinha após reinício da VM. Guia em `docs/docker.md`; CI valida o
+  build da imagem.
 - CI/CD: GitHub Actions (`.github/workflows/ci.yml`) em PR e push para
   `develop`/`main` — testes Python, gerador de embeds (JS + Python),
   `tsc --noEmit` e varredura de segredos; em push para `develop` gera

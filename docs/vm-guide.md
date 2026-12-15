@@ -245,6 +245,20 @@ E para **atualizar sozinho** a cada merge na `develop` (sem baixar zip
 nem abrir terminal), instale também o atualizador automático —
 passo a passo completo em [ci-cd.md](ci-cd.md).
 
+## 9. Alternativa recomendada: Docker (sem terminais)
+
+Em vez de dois terminais SSH (bot numa janela, painel na outra), a
+Sophia completa sobe com **um comando** e volta sozinha se a VM
+reiniciar:
+
+```bash
+docker compose up -d --build   # bot + painel + MongoDB + PostgreSQL
+```
+
+Instalação do Docker na VM, `.env`, atualização, logs e
+troubleshooting em [docker.md](docker.md). Ao migrar, pare antes bot e
+painel dos terminais (Ctrl+C) para não duplicar a Sophia online.
+
 ---
 
 ## Referências
@@ -254,4 +268,5 @@ passo a passo completo em [ci-cd.md](ci-cd.md).
 - [Sophia em qualquer servidor](multi-server.md) — link de convite e
   configuração por servidor.
 - [SSO com Discord](sso-discord.md) — fluxo OAuth2 em detalhes.
+- [Docker](docker.md) — Sophia completa com um comando, sem terminais.
 - [Operação](operations.md) — token, rotação e segurança.

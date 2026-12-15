@@ -1,0 +1,83 @@
+# Sophia completa com um comando: docker compose up -d
+# Guia: docs/docker.md — segredos só no arquivo .env (nunca no Git).
+name: sophia
+
+x-sophia-env: &sophia-env
+  env_file:
+    - .env
+  environment:
+    SOPHIA_STORAGE_BACKEND: ${SOPHIA_STORAGE_BACKEND:-hybrid}
+    SOPHIA_MONGODB_URI: ${SOPHIA_MONGODB_URI:-mongodb://sophia:troque-esta-senha@mongodb:27017/?authSource=admin}
+    SOPHIA_MONGODB_DATABASE: ${SOPHIA_MONGODB_DATABASE:-sophia}
+    SOPHIA_DATABASE_URL: ${SOPHIA_DATABASE_URL:-postgresql://sophia:troque-esta-senha@postgres:5432/sophia}
+
+services:
+  bot:
+    build: .
+    image: sophia-assistente-mabgeek:local
+    command: ["bot"]
+    restart: unless-stopped
+    <<: *sophia-env
+    depends_on:
+      mongodb:
+        condition: service_healthy
+      postgres:
+        condition: service_healthy
+    # Bot não escuta HTTP: saúde = processo vivo (sem healthcheck HTTP).
+    healthcheck:
+      disable: true
+
+  panel:
+    build: .
+    image: sophia-assistente-mabgeek:local
+    command: ["panel", "--host", "0.0.0.0", "--port", "8000"]
+    restart: unless-stopped
+    <<: *sophia-env
+    ports:
+      - "8000:8000"
+    depends_on:
+      mongodb:
+        condition: service_healthy
+      postgres:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8000/healthz', timeout=4).status==200 else 1)"]
+      interval: 30s
+      timeout: 5s
+      start_period: 20s
+      retries: 3
+
+  mongodb:
+    image: mongo:7
+    restart: unless-stopped
+    environment:
+      MONGO_INITDB_ROOT_USERNAME: ${MONGO_INITDB_ROOT_USERNAME:-sophia}
+      MONGO_INITDB_ROOT_PASSWORD: ${MONGO_INITDB_ROOT_PASSWORD:-troque-esta-senha}
+    volumes:
+      - sophia-mongodb-data:/data/db
+    healthcheck:
+      test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping').ok"]
+      interval: 10s
+      timeout: 5s
+      start_period: 20s
+      retries: 5
+
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-sophia}
+      POSTGRES_USER: ${POSTGRES_USER:-sophia}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-troque-esta-senha}
+    volumes:
+      - sophia-postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER:-sophia} -d $${POSTGRES_DB:-sophia}"]
+      interval: 10s
+      timeout: 5s
+      start_period: 10s
+      retries: 5
+
+volumes:
+  sophia-mongodb-data:
+  sophia-postgres-data:
