@@ -1,4 +1,8 @@
-"""Sophia — Assistente Mab Geek: cliente somente leitura da API REST do Discord (v10).
+"""Sophia — Assistente Mab Geek: cliente da API REST do Discord (v10).
+
+Leitura (guilds/canais/mensagens/anexos) + escrita mínima do painel:
+publicar a mensagem de um painel de cargos por reação e adicionar as
+reações dela, sempre com o token do bot só no back-end.
 
 Versão do pacote: 0.1.0 (versionamento semântico; ver CHANGELOG.md).
 O token do bot é lido somente da variável de ambiente DISCORD_BOT_TOKEN.
@@ -91,6 +95,26 @@ class Channel:
 
 
 @dataclass(frozen=True)
+class Role:
+    """Cargo de um servidor; ``position`` define a hierarquia (maior = acima)."""
+    id: str
+    name: str
+    position: int = 0
+    color: int = 0
+    managed: bool = False
+
+    @classmethod
+    def from_dict(cls, data: dict[str, Any]) -> Role:
+        return cls(
+            id=str(data["id"]),
+            name=data.get("name", ""),
+            position=int(data.get("position", 0)),
+            color=int(data.get("color", 0)),
+            managed=bool(data.get("managed", False)),
+        )
+
+
+@dataclass(frozen=True)
 class Attachment:
     """Arquivo anexado a uma mensagem (roteiro, pauta, imagem etc.)."""
     id: str
@@ -140,7 +164,7 @@ def _safe_filename(name: str) -> str:
 
 
 class DiscordClient:
-    """Somente leitura: guilds, canais, mensagens e download de anexos."""
+    """Guilds, canais, mensagens, anexos, cargos e publicação de painéis."""
 
     def __init__(
         self,
@@ -159,20 +183,33 @@ class DiscordClient:
         self._transport = transport or _urllib_transport
         self._api_base = api_base.rstrip("/")
 
-    def _get_json(self, path: str, params: dict[str, Any] | None = None) -> Any:
+    def _request_json(
+        self,
+        method: str,
+        path: str,
+        params: dict[str, Any] | None = None,
+        payload: dict[str, Any] | None = None,
+    ) -> Any:
         url = f"{self._api_base}{path}"
         if params:
             url = f"{url}?{urllib.parse.urlencode(params)}"
-        request = HttpRequest(
-            method="GET",
-            url=url,
-            headers={
-                "Authorization": f"Bot {self._token}",
-                "User-Agent": USER_AGENT,
-                "Accept": "application/json",
-            },
-        )
-        return json.loads(self._transport(request).decode("utf-8"))
+        headers = {
+            "Authorization": f"Bot {self._token}",
+            "User-Agent": USER_AGENT,
+            "Accept": "application/json",
+        }
+        body = None
+        if payload is not None:
+            headers["Content-Type"] = "application/json"
+            body = json.dumps(payload, ensure_ascii=False).encode("utf-8")
+        request = HttpRequest(method=method, url=url, headers=headers, body=body)
+        raw = self._transport(request)
+        if not raw:  # ex.: 204 ao adicionar reação
+            return None
+        return json.loads(raw.decode("utf-8"))
+
+    def _get_json(self, path: str, params: dict[str, Any] | None = None) -> Any:
+        return self._request_json("GET", path, params=params)
 
     def list_guilds(self) -> list[Guild]:
         """Guilds (servidores) das quais o bot participa."""
@@ -188,6 +225,45 @@ class DiscordClient:
         limit = max(1, min(limit, 100))
         data = self._get_json(f"/channels/{channel_id}/messages", {"limit": limit})
         return [Message.from_dict(m) for m in data]
+
+    def list_roles(self, guild_id: str) -> list[Role]:
+        """Cargos do servidor (para o painel escolher; somente leitura)."""
+        data = self._get_json(f"/guilds/{guild_id}/roles")
+        roles = [Role.from_dict(r) for r in data]
+        return sorted(roles, key=lambda r: r.position, reverse=True)
+
+    def get_message(self, channel_id: str, message_id: str) -> Message:
+        """Uma mensagem pelo ID (validar mensagem existente do painel)."""
+        data = self._get_json(f"/channels/{channel_id}/messages/{message_id}")
+        return Message.from_dict(data)
+
+    def create_message(
+        self,
+        channel_id: str,
+        *,
+        content: str | None = None,
+        embeds: list[dict[str, Any]] | None = None,
+    ) -> Message:
+        """Publica mensagem como a Sophia (painel de cargos por reação)."""
+        payload: dict[str, Any] = {}
+        if content:
+            payload["content"] = content
+        if embeds:
+            payload["embeds"] = embeds
+        if not payload:
+            raise ValueError("create_message exige content e/ou embeds.")
+        data = self._request_json(
+            "POST", f"/channels/{channel_id}/messages", payload=payload
+        )
+        return Message.from_dict(data)
+
+    def add_reaction(self, channel_id: str, message_id: str, emoji_api_value: str) -> None:
+        """A Sophia adiciona a própria reação (emoji Unicode ou ``nome:id``)."""
+        encoded = urllib.parse.quote(emoji_api_value, safe="")
+        self._request_json(
+            "PUT",
+            f"/channels/{channel_id}/messages/{message_id}/reactions/{encoded}/@me",
+        )
 
     def fetch_attachment_bytes(self, attachment: Attachment) -> bytes:
         """Bytes do anexo via CDN; o token do bot NÃO é enviado."""

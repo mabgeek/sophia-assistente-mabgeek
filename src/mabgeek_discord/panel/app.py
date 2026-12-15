@@ -14,6 +14,11 @@ Rotas:
 - ``GET  /api/guilds/<id>``             config + botões de cargo do servidor
 - ``PUT  /api/guilds/<id>/config``      edita config (admin + CSRF)
 - ``PUT  /api/guilds/<id>/button-roles`` substitui botões (admin + CSRF)
+- ``GET  /api/guilds/<id>/channels``    canais de texto (admin)
+- ``GET  /api/guilds/<id>/roles``       cargos do servidor (admin)
+- ``GET|POST /api/guilds/<id>/reaction-roles``            lista/cria painéis
+- ``PUT|DELETE /api/guilds/<id>/reaction-roles/<panel>``  edita/exclui painel
+- ``POST /api/guilds/<id>/reaction-roles/<panel>/publish`` publica no Discord
 - ``GET  /healthz``                     saúde do processo
 """
 
@@ -37,8 +42,9 @@ from .domain import (
     parse_guild_id,
     validate_bindings_update,
     validate_config_update,
+    validate_reaction_panel_payload,
 )
-from .service import PanelForbiddenError, PanelService
+from .service import PanelForbiddenError, PanelNotFoundError, PanelService
 from .sessions import PanelSession, PanelSessionStore
 
 _STATIC_DIR = Path(__file__).parent / "static"
@@ -109,6 +115,8 @@ class PanelApp:
             return _error(400, str(exc))
         except PanelForbiddenError as exc:
             return _error(403, str(exc))
+        except PanelNotFoundError as exc:
+            return _error(404, str(exc))
         except (DiscordAPIError, OAuthError):
             # Não vaza corpo da API do Discord nem credenciais.
             return _error(502, "O Discord não respondeu como esperado. Tente de novo.")
@@ -151,6 +159,16 @@ class PanelApp:
             return session
         if method == "GET" and len(parts) == 3:
             return _json(200, self._panel.get_guild(session.access_token, guild_id))
+        if method == "GET" and len(parts) == 4 and parts[3] in ("channels", "roles"):
+            if parts[3] == "channels":
+                return _json(200, {
+                    "channels": self._panel.list_channels(session.access_token, guild_id)
+                })
+            return _json(200, {
+                "roles": self._panel.list_roles(session.access_token, guild_id)
+            })
+        if len(parts) >= 4 and parts[3] == "reaction-roles":
+            return self._reaction_routes(method, parts, session, guild_id, headers, body)
         if method == "PUT" and len(parts) == 4 and parts[3] in ("config", "button-roles"):
             csrf_error = self._check_csrf(session, headers)
             if csrf_error:
@@ -165,6 +183,45 @@ class PanelApp:
             bindings = validate_bindings_update(payload, guild_id)
             saved = self._panel.replace_bindings(session.access_token, guild_id, bindings)
             return _json(200, {"button_role_bindings": [binding_to_dict(b) for b in saved]})
+        return _error(404, "Página não encontrada.")
+
+    def _reaction_routes(self, method, parts, session, guild_id, headers, body):
+        """CRUD + publicação de painéis de cargos por reação (admin; CSRF)."""
+        if method == "GET" and len(parts) == 4:
+            panels = self._panel.list_reaction_panels(session.access_token, guild_id)
+            return _json(200, {"reaction_role_panels": [p.to_dict() for p in panels]})
+        csrf_error = self._check_csrf(session, headers)
+        if csrf_error:
+            return csrf_error
+        if method == "POST" and len(parts) == 4:
+            payload = self._json_body(body)
+            if isinstance(payload, HttpResponse):
+                return payload
+            panel = validate_reaction_panel_payload(payload, guild_id)
+            saved = self._panel.create_reaction_panel(
+                session.access_token, guild_id, panel
+            )
+            return _json(201, {"reaction_role_panel": saved.to_dict()})
+        if len(parts) == 5 and method in ("PUT", "DELETE"):
+            panel_id = parts[4]
+            if method == "DELETE":
+                self._panel.delete_reaction_panel(
+                    session.access_token, guild_id, panel_id
+                )
+                return _json(200, {"ok": True})
+            payload = self._json_body(body)
+            if isinstance(payload, HttpResponse):
+                return payload
+            panel = validate_reaction_panel_payload(payload, guild_id, panel_id)
+            saved = self._panel.update_reaction_panel(
+                session.access_token, guild_id, panel
+            )
+            return _json(200, {"reaction_role_panel": saved.to_dict()})
+        if method == "POST" and len(parts) == 6 and parts[5] == "publish":
+            panel = self._panel.publish_reaction_panel(
+                session.access_token, guild_id, parts[4]
+            )
+            return _json(200, {"reaction_role_panel": panel.to_dict()})
         return _error(404, "Página não encontrada.")
 
     # --- autenticação ------------------------------------------------------

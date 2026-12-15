@@ -18,6 +18,8 @@ tags:
     description: SSO com Discord (OAuth2) e sessão
   - name: servidores
     description: Servidores administráveis e configuração por servidor
+  - name: cargos-por-reacao
+    description: Painéis de cargos por reação (estilo Carl-bot)
 paths:
   /:
     get:
@@ -293,6 +295,194 @@ paths:
           $ref: '#/components/responses/PayloadTooLarge'
         '502':
           $ref: '#/components/responses/DiscordUnavailable'
+  /api/guilds/{guild_id}/channels:
+    get:
+      tags: [cargos-por-reacao]
+      summary: Canais de texto/anúncios do servidor (seletor do painel de reação)
+      operationId: listGuildChannels
+      security:
+        - sessionCookie: []
+      parameters:
+        - $ref: '#/components/parameters/GuildId'
+      responses:
+        '200':
+          description: Canais type 0/5 ordenados por nome
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [channels]
+                properties:
+                  channels:
+                    type: array
+                    items: { $ref: '#/components/schemas/PanelChannel' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '502': { $ref: '#/components/responses/DiscordUnavailable' }
+  /api/guilds/{guild_id}/roles:
+    get:
+      tags: [cargos-por-reacao]
+      summary: Cargos do servidor sem o @everyone (seletor de pares)
+      operationId: listGuildRoles
+      security:
+        - sessionCookie: []
+      parameters:
+        - $ref: '#/components/parameters/GuildId'
+      responses:
+        '200':
+          description: Cargos do maior para o menor na hierarquia
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [roles]
+                properties:
+                  roles:
+                    type: array
+                    items: { $ref: '#/components/schemas/PanelRole' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '502': { $ref: '#/components/responses/DiscordUnavailable' }
+  /api/guilds/{guild_id}/reaction-roles:
+    get:
+      tags: [cargos-por-reacao]
+      summary: Lista os painéis de cargos por reação do servidor
+      operationId: listReactionRolePanels
+      security:
+        - sessionCookie: []
+      parameters:
+        - $ref: '#/components/parameters/GuildId'
+      responses:
+        '200':
+          description: Painéis deste servidor
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [reaction_role_panels]
+                properties:
+                  reaction_role_panels:
+                    type: array
+                    items: { $ref: '#/components/schemas/ReactionRolePanel' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '502': { $ref: '#/components/responses/DiscordUnavailable' }
+    post:
+      tags: [cargos-por-reacao]
+      summary: Cria um painel de cargos por reação (publicar é outra rota)
+      operationId: createReactionRolePanel
+      security:
+        - sessionCookie: []
+      parameters:
+        - $ref: '#/components/parameters/GuildId'
+        - $ref: '#/components/parameters/CsrfToken'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ReactionRolePanelInput' }
+      responses:
+        '201':
+          description: Painel criado
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [reaction_role_panel]
+                properties:
+                  reaction_role_panel: { $ref: '#/components/schemas/ReactionRolePanel' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '413': { $ref: '#/components/responses/PayloadTooLarge' }
+        '502': { $ref: '#/components/responses/DiscordUnavailable' }
+  /api/guilds/{guild_id}/reaction-roles/{panel_id}:
+    put:
+      tags: [cargos-por-reacao]
+      summary: Substitui um painel de cargos por reação
+      operationId: updateReactionRolePanel
+      security:
+        - sessionCookie: []
+      parameters:
+        - $ref: '#/components/parameters/GuildId'
+        - $ref: '#/components/parameters/PanelId'
+        - $ref: '#/components/parameters/CsrfToken'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ReactionRolePanelInput' }
+      responses:
+        '200':
+          description: Painel atualizado
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [reaction_role_panel]
+                properties:
+                  reaction_role_panel: { $ref: '#/components/schemas/ReactionRolePanel' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '413': { $ref: '#/components/responses/PayloadTooLarge' }
+        '502': { $ref: '#/components/responses/DiscordUnavailable' }
+    delete:
+      tags: [cargos-por-reacao]
+      summary: Exclui o cadastro do painel (a mensagem no Discord fica)
+      operationId: deleteReactionRolePanel
+      security:
+        - sessionCookie: []
+      parameters:
+        - $ref: '#/components/parameters/GuildId'
+        - $ref: '#/components/parameters/PanelId'
+        - $ref: '#/components/parameters/CsrfToken'
+      responses:
+        '200':
+          description: Painel excluído
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Ok' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '502': { $ref: '#/components/responses/DiscordUnavailable' }
+  /api/guilds/{guild_id}/reaction-roles/{panel_id}/publish:
+    post:
+      tags: [cargos-por-reacao]
+      summary: Publica o painel no Discord (embed novo ou mensagem existente) e adiciona as reações
+      operationId: publishReactionRolePanel
+      security:
+        - sessionCookie: []
+      parameters:
+        - $ref: '#/components/parameters/GuildId'
+        - $ref: '#/components/parameters/PanelId'
+        - $ref: '#/components/parameters/CsrfToken'
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: { type: object, description: 'Corpo ignorado; envie {}' }
+      responses:
+        '200':
+          description: Painel publicado, já com message_id
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [reaction_role_panel]
+                properties:
+                  reaction_role_panel: { $ref: '#/components/schemas/ReactionRolePanel' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '502': { $ref: '#/components/responses/DiscordUnavailable' }
 components:
   securitySchemes:
     sessionCookie:
@@ -311,6 +501,12 @@ components:
       required: true
       description: ID numérico positivo do servidor (snowflake); inválido retorna 400 antes da checagem de sessão
       schema: { type: string, pattern: '^[0-9]+$' }
+    PanelId:
+      name: panel_id
+      in: path
+      required: true
+      description: ID interno do painel de cargos por reação (12 hex, gerado pela Sophia)
+      schema: { type: string }
     CsrfToken:
       name: X-CSRF-Token
       in: header
@@ -335,6 +531,11 @@ components:
           schema: { $ref: '#/components/schemas/Error' }
     PayloadTooLarge:
       description: Corpo maior que 64 KiB (65536 bytes)
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+    NotFound:
+      description: Painel de cargos por reação inexistente ou de outro servidor
       content:
         application/json:
           schema: { $ref: '#/components/schemas/Error' }
@@ -372,7 +573,7 @@ components:
         invite_url: { type: string, format: uri }
     GuildConfig:
       type: object
-      required: [guild_id, guild_name, prefix, commands_enabled, mention_reply_enabled, button_roles_enabled, welcome_enabled, mention_message, active]
+      required: [guild_id, guild_name, prefix, commands_enabled, mention_reply_enabled, button_roles_enabled, reaction_roles_enabled, welcome_enabled, mention_message, active]
       properties:
         guild_id: { type: integer, format: int64, description: Número (exceção à regra de snowflake como texto) }
         guild_name: { type: string }
@@ -380,6 +581,7 @@ components:
         commands_enabled: { type: boolean }
         mention_reply_enabled: { type: boolean }
         button_roles_enabled: { type: boolean }
+        reaction_roles_enabled: { type: boolean }
         welcome_enabled: { type: boolean, description: Só preferência salva; boas-vindas automática não implementada }
         mention_message: { type: string, maxLength: 500, description: Vazio usa a ajuda padrão }
         active: { type: boolean, description: false quando a Sophia saiu do servidor (config preservada) }
@@ -394,6 +596,7 @@ components:
         commands_enabled: { type: boolean }
         mention_reply_enabled: { type: boolean }
         button_roles_enabled: { type: boolean }
+        reaction_roles_enabled: { type: boolean }
         welcome_enabled: { type: boolean }
     PanelGuild:
       type: object
@@ -435,11 +638,89 @@ components:
         label: { type: string, maxLength: 80 }
     PanelGuildDetail:
       type: object
-      required: [guild, config, button_role_bindings, presence]
+      required: [guild, config, button_role_bindings, reaction_role_panels, presence]
       properties:
         guild: { $ref: '#/components/schemas/PanelGuild' }
         config: { $ref: '#/components/schemas/GuildConfig' }
         button_role_bindings:
           type: array
           items: { $ref: '#/components/schemas/ButtonRoleBinding' }
+        reaction_role_panels:
+          type: array
+          items: { $ref: '#/components/schemas/ReactionRolePanel' }
         presence: { type: string, description: Presença global do bot (SOPHIA_BOT_PRESENCE), somente leitura }
+    PanelChannel:
+      type: object
+      required: [id, name, type]
+      properties:
+        id: { type: string, pattern: '^[0-9]+$' }
+        name: { type: string }
+        type: { type: integer, description: '0 = texto, 5 = anúncios' }
+    PanelRole:
+      type: object
+      required: [id, name, position, color, managed]
+      properties:
+        id: { type: string, pattern: '^[0-9]+$' }
+        name: { type: string }
+        position: { type: integer, description: Hierarquia; maior fica acima }
+        color: { type: integer }
+        managed: { type: boolean, description: Cargo de integração/bot; não atribuível à mão }
+    ReactionRolePair:
+      type: object
+      required: [emoji, emoji_key, emoji_name, emoji_id, animated, role_id, label]
+      properties:
+        emoji: { type: string, description: 'Emoji Unicode ou <:nome:id> / <a:nome:id>' }
+        emoji_key: { type: string, description: 'Chave canônica: emoji Unicode ou nome:id' }
+        emoji_name: { type: string }
+        emoji_id: { type: string, pattern: '^[0-9]+$', nullable: true }
+        animated: { type: boolean }
+        role_id: { type: string, pattern: '^[0-9]+$' }
+        label: { type: string, maxLength: 80 }
+    ReactionRolePanel:
+      type: object
+      required: [id, guild_id, channel_id, message_id, title, description, mode, pairs]
+      properties:
+        id: { type: string, description: ID interno da Sophia (12 hex) }
+        guild_id: { type: string, pattern: '^[0-9]+$' }
+        channel_id: { type: string, pattern: '^[0-9]+$' }
+        message_id: { type: string, pattern: '^[0-9]+$', nullable: true, description: null até publicar (ou mensagem existente informada) }
+        title: { type: string, maxLength: 256 }
+        description: { type: string, maxLength: 2000 }
+        mode: { type: string, enum: [normal, unique, binding, verify, drop, reversed] }
+        pairs:
+          type: array
+          minItems: 1
+          maxItems: 20
+          items: { $ref: '#/components/schemas/ReactionRolePair' }
+    ReactionRolePanelInput:
+      type: object
+      required: [channel_id, pairs]
+      additionalProperties: false
+      description: message_id ausente/vazio/null publica embed novo; preenchido usa a mensagem existente
+      properties:
+        channel_id:
+          oneOf:
+            - { type: string, pattern: '^[0-9]+$' }
+            - { type: integer, format: int64, minimum: 1 }
+        message_id:
+          nullable: true
+          oneOf:
+            - { type: string, pattern: '^[0-9]+$' }
+            - { type: integer, format: int64, minimum: 1 }
+        title: { type: string, maxLength: 256 }
+        description: { type: string, maxLength: 2000 }
+        mode: { type: string, enum: [normal, unique, binding, verify, drop, reversed], default: normal }
+        pairs:
+          type: array
+          minItems: 1
+          maxItems: 20
+          items:
+            type: object
+            required: [emoji, role_id]
+            properties:
+              emoji: { type: string, description: 'Emoji Unicode ou <:nome:id> / <a:nome:id> / nome:id' }
+              role_id:
+                oneOf:
+                  - { type: string, pattern: '^[0-9]+$' }
+                  - { type: integer, format: int64, minimum: 1 }
+              label: { type: string, maxLength: 80 }

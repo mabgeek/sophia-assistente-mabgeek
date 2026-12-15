@@ -4,13 +4,14 @@ from .app import PanelApp
 from .config import PanelConfig
 from .domain import PanelGuild, PanelValidationError
 from .server import build_app, run_panel
-from .service import PanelForbiddenError, PanelService
+from .service import PanelForbiddenError, PanelNotFoundError, PanelService
 from .sessions import PanelSession, PanelSessionStore
 
 __all__ = [
     "PanelApp",
     "PanelConfig",
     "PanelForbiddenError",
+    "PanelNotFoundError",
     "PanelGuild",
     "PanelService",
     "PanelSession",

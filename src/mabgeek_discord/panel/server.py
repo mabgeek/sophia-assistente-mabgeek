@@ -11,6 +11,7 @@ import logging
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 from ..bot.guilds import GuildConfigService, JsonFileGuildConfigRepository
+from ..bot.reaction_roles import JsonFileReactionRoleRepository
 from ..bot.roles import JsonFileRoleBindingRepository
 from ..client import DiscordClient, Transport
 from ..sso.service import SsoService
@@ -34,6 +35,7 @@ def build_app(config: PanelConfig, *, transport: Transport | None = None) -> Pan
             JsonFileGuildConfigRepository(config.guild_configs_file)
         ),
         role_repository=JsonFileRoleBindingRepository(config.button_roles_file),
+        reaction_repository=JsonFileReactionRoleRepository(config.reaction_roles_file),
     )
     return PanelApp(sso_service=sso_service, panel_service=panel_service)
 
@@ -68,6 +70,9 @@ def make_handler(app: PanelApp) -> type[BaseHTTPRequestHandler]:
 
         def do_PUT(self) -> None:
             self._handle("PUT")
+
+        def do_DELETE(self) -> None:
+            self._handle("DELETE")
 
         def log_message(self, format: str, *args: object) -> None:
             # Sem query string no log (o callback traz code/state).

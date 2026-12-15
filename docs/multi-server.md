@@ -52,18 +52,19 @@ processo dela esteja online (item 5).
 
 | Permissão | Para quê |
 |---|---|
+| `add_reactions` | adicionar as reações dos painéis de cargos por reação |
 | `view_channel` | enxergar os canais onde a Sophia vai atuar |
 | `send_messages` | responder comandos (`!ping`/`!status`/`!help`) e menções |
+| `manage_messages` | remover a reação do membro nos modos `verify`/`drop` de cargos por reação |
 | `embed_links` | enviar respostas e embeds formatados |
 | `read_message_history` | ler o contexto recente das conversas |
-| `manage_roles` | alternar cargos dos botões de cargo (button roles) |
+| `manage_roles` | dar/remover cargos (button roles e cargos por reação) |
 | `use_application_commands` | comandos de barra (slash commands, escopo `applications.commands`) |
 
-Deliberadamente **fora**: `Administrator` e qualquer permissão de moderação
-(expulsar/banir/apagar mensagens de outros). Se um servidor não quiser
-button roles, pode desmarcar `manage_roles` na tela de convite — comandos e
-menções continuam funcionando; só o clique em botão de cargo falha com
-mensagem amigável.
+Deliberadamente **fora**: `Administrator` e permissões de moderação como
+expulsar/banir. Se um servidor não quiser cargos por botão/reação, pode
+desmarcar `manage_roles` na tela de convite — comandos e menções continuam
+funcionando. Ver `docs/reaction-roles.md`.
 
 Atenção à **hierarquia de cargos**: para alternar um cargo, o cargo da
 Sophia precisa estar **acima** dele em Configurações do servidor → Cargos.

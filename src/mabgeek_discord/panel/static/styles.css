@@ -95,7 +95,7 @@ footer { text-align: center; color: var(--suave); padding: 2rem 1rem; font-size:
 form label { display: block; margin: 1rem 0; font-weight: 600; }
 form label small { display: block; color: var(--suave); font-weight: 400; margin-top: 0.25rem; }
 form label.check { font-weight: 400; display: flex; gap: 0.5rem; align-items: center; }
-input[type="text"], input:not([type]), textarea {
+input[type="text"], input:not([type]), textarea, select {
   width: 100%; margin-top: 0.35rem; padding: 0.6rem;
   border-radius: 8px; border: 1px solid var(--borda);
   background: var(--fundo); color: var(--texto); font: inherit;
@@ -110,3 +110,17 @@ input[type="checkbox"] { width: 1.1rem; height: 1.1rem; }
 @media (max-width: 640px) { .linha-botao { grid-template-columns: 1fr; } }
 
 code { background: var(--fundo); padding: 0.1rem 0.35rem; border-radius: 4px; }
+
+.linha-par, .painel-reacao {
+  display: grid; grid-template-columns: 1fr 1fr 1fr auto; gap: 0.75rem;
+  align-items: end; margin: 0.75rem 0;
+}
+.linha-par label { margin: 0; }
+.painel-reacao {
+  grid-template-columns: 1fr auto auto auto; align-items: center;
+  border: 1px solid var(--borda); border-radius: 8px; padding: 0.75rem;
+}
+.painel-reacao p { margin: 0.25rem 0; color: var(--suave); }
+@media (max-width: 640px) {
+  .linha-par, .painel-reacao { grid-template-columns: 1fr; }
+}

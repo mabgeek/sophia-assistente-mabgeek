@@ -63,6 +63,8 @@
           Responder quando mencionarem a Sophia</label>
         <label class="check"><input type="checkbox" id="cfg-button-roles">
           Botões de cargo ligados</label>
+        <label class="check"><input type="checkbox" id="cfg-reaction-roles">
+          Cargos por reação ligados</label>
         <label class="check"><input type="checkbox" id="cfg-welcome">
           Mensagem de boas-vindas (recurso em preparação)</label>
         <button class="botao primario" type="submit">Salvar configuração</button>
@@ -81,6 +83,55 @@
         <button class="botao primario" type="submit">Salvar botões</button>
         <span id="botoes-status" role="status"></span>
       </form>
+
+      <section class="cartao" id="secao-reacoes">
+        <h2>Cargos por reação</h2>
+        <p class="aviso">Como no Carl-bot: escolha o canal, monte os pares
+           emoji → cargo e publique. A Sophia posta o embed (ou usa uma
+           mensagem existente pelo ID), adiciona as reações e os membros
+           ganham/removem cargos ao reagir. Os cargos precisam já existir,
+           a Sophia precisa de <strong>Gerenciar cargos</strong> e o cargo
+           dela deve estar <strong>acima</strong> dos cargos do painel.</p>
+        <div id="lista-paineis-reacao"></div>
+
+        <form id="form-reacoes">
+          <h3 id="reacoes-titulo-form">Novo painel</h3>
+          <label>Canal
+            <select id="rr-canal" required></select>
+          </label>
+          <label>Título do embed
+            <input id="rr-titulo" maxlength="256" value="Cargos por reação">
+          </label>
+          <label>Descrição (opcional)
+            <textarea id="rr-descricao" maxlength="2000" rows="2"
+              placeholder="Reaja abaixo para escolher seu cargo"></textarea>
+          </label>
+          <label>Modo
+            <select id="rr-modo">
+              <option value="normal">Normal — reagir dá, remover a reação tira</option>
+              <option value="unique">Único (unique) — só um cargo do painel por vez</option>
+              <option value="binding">Binding — um só, sem remover livremente</option>
+              <option value="verify">Verify — dá o cargo e remove a reação</option>
+              <option value="drop">Drop — reagir remove o cargo</option>
+              <option value="reversed">Reversed — reagir remove, tirar a reação dá</option>
+            </select>
+          </label>
+          <label>ID de mensagem existente (opcional)
+            <input id="rr-mensagem" inputmode="numeric"
+              placeholder="Vazio = a Sophia publica um embed novo">
+            <small>Preencha para usar uma mensagem que já está no canal
+              (ative o Modo de desenvolvedor no Discord para copiar IDs).</small>
+          </label>
+          <div id="lista-pares-reacao"></div>
+          <button id="adicionar-par" type="button" class="botao secundario">
+            + Adicionar emoji → cargo</button>
+          <button class="botao primario" type="submit" id="rr-salvar">
+            Salvar painel</button>
+          <button class="botao secundario" type="button" id="rr-cancelar" hidden>
+            Cancelar edição</button>
+          <span id="reacoes-status" role="status"></span>
+        </form>
+      </section>
     </section>
 
     <p id="erro" class="erro" role="alert" hidden></p>

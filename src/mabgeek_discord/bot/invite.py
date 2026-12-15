@@ -24,8 +24,10 @@ INVITE_SCOPES = ("bot", "applications.commands")
 class BotPermission(IntFlag):
     """Bits oficiais de permissão do Discord usados pela Sophia."""
 
+    ADD_REACTIONS = 1 << 6
     VIEW_CHANNEL = 1 << 10
     SEND_MESSAGES = 1 << 11
+    MANAGE_MESSAGES = 1 << 13
     EMBED_LINKS = 1 << 14
     READ_MESSAGE_HISTORY = 1 << 16
     MANAGE_ROLES = 1 << 28
@@ -36,10 +38,12 @@ class BotPermission(IntFlag):
 ADMINISTRATOR = 1 << 3
 
 #: Conjunto mínimo para as funcionalidades atuais (comandos, menções,
-#: button roles) + comandos de barra futuros (escopo applications.commands).
+#: button roles, cargos por reação) + comandos de barra futuros.
 DEFAULT_PERMISSIONS = (
-    BotPermission.VIEW_CHANNEL
+    BotPermission.ADD_REACTIONS
+    | BotPermission.VIEW_CHANNEL
     | BotPermission.SEND_MESSAGES
+    | BotPermission.MANAGE_MESSAGES
     | BotPermission.EMBED_LINKS
     | BotPermission.READ_MESSAGE_HISTORY
     | BotPermission.MANAGE_ROLES
@@ -47,11 +51,13 @@ DEFAULT_PERMISSIONS = (
 )
 
 _PERMISSION_REASONS_PT_BR: dict[BotPermission, str] = {
+    BotPermission.ADD_REACTIONS: "adicionar as reações dos painéis de cargos por reação",
     BotPermission.VIEW_CHANNEL: "enxergar os canais onde a Sophia vai atuar",
     BotPermission.SEND_MESSAGES: "responder comandos (!ping/!status/!help) e menções",
+    BotPermission.MANAGE_MESSAGES: "remover a reação do membro nos modos verify/drop de cargos por reação",
     BotPermission.EMBED_LINKS: "enviar respostas e embeds formatados",
     BotPermission.READ_MESSAGE_HISTORY: "ler o contexto recente das conversas",
-    BotPermission.MANAGE_ROLES: "alternar cargos dos botões de cargo (button roles)",
+    BotPermission.MANAGE_ROLES: "dar/remover cargos (button roles e cargos por reação)",
     BotPermission.USE_APPLICATION_COMMANDS: "comandos de barra (slash commands)",
 }
 
