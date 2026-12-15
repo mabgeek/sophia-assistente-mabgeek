@@ -265,6 +265,10 @@ class GuildConfigService:
         self._repository = repository
         self._default_prefix = validate_prefix(default_prefix)
 
+    def list_all(self) -> list[GuildConfig]:
+        """Todas as configs conhecidas (dashboard do time, somente leitura)."""
+        return self._repository.list_all()
+
     def get_or_create(self, guild_id: int, guild_name: str = "") -> GuildConfig:
         """Config do servidor; cria com padrões seguros se ainda não existir.
 

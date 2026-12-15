@@ -19,6 +19,8 @@ Rotas:
 - ``GET|POST /api/guilds/<id>/reaction-roles``            lista/cria painéis
 - ``PUT|DELETE /api/guilds/<id>/reaction-roles/<panel>``  edita/exclui painel
 - ``POST /api/guilds/<id>/reaction-roles/<panel>/publish`` publica no Discord
+- ``GET  /api/admin/overview``          dashboard do time (só SOPHIA_ADMIN_USER_IDS)
+- ``GET  /api/admin/events``            registro de eventos/auditoria (só time)
 - ``GET  /healthz``                     saúde do processo
 - ``GET  /metrics``                     métricas Prometheus (token opcional)
 """
@@ -26,12 +28,20 @@ Rotas:
 from __future__ import annotations
 
 import hmac
+import secrets
 import json
 import time
 import urllib.parse
 from collections.abc import Callable
 from pathlib import Path
 
+from ..bot.admin_users import (
+    ADMIN_COOKIE_NAME,
+    AdminUserError,
+    permissions_for,
+    sign_admin_session,
+    verify_admin_session,
+)
 from ..client import DiscordAPIError
 from ..sso.config import SESSION_COOKIE_NAME, STATE_COOKIE_NAME
 from ..sso.handlers import HttpResponse, begin_login_handler, me_handler
@@ -105,6 +115,8 @@ class PanelApp:
         # Token opcional de coleta (SOPHIA_METRICS_TOKEN); vazio = sem token,
         # só para rede interna (docs/monitoring.md).
         self._metrics_token = (metrics_token or "").strip() or None
+        # Sessões do login usuário/senha do time (server-side, em memória).
+        self._admin_sessions = PanelSessionStore()
 
     # --- entrada -----------------------------------------------------------
     def handle(
@@ -128,8 +140,13 @@ class PanelApp:
 
     def _handle(self, method, path, query, headers, body) -> HttpResponse:
         try:
-            return self._dispatch(method, path, query, headers, body)
-        except PanelValidationError as exc:
+            response = self._dispatch(method, path, query, headers, body)
+            if response.status >= 500:
+                self._audit(headers, "panel.error",
+                            details={"method": method, "path": path,
+                                     "status": response.status})
+            return response
+        except (PanelValidationError, AdminUserError) as exc:
             return _error(400, str(exc))
         except PanelForbiddenError as exc:
             return _error(403, str(exc))
@@ -167,9 +184,207 @@ class PanelApp:
                 "guilds": [g.to_dict() for g in guilds],
                 "invite_url": self._panel.invite_url(),
             })
+        if path.startswith("/api/admin/"):
+            return self._admin_dispatch(method, path, query, headers, body)
         parts = [part for part in path.split("/") if part]
         if len(parts) >= 3 and parts[0] == "api" and parts[1] == "guilds":
             return self._guild_routes(method, parts, headers, body)
+        return _error(404, "Página não encontrada.")
+
+    # --- área privada do time ---------------------------------------------
+    def _actor(self, headers) -> tuple[str, str]:
+        user = self._sso.current_user_or_none(
+            read_cookie(headers.get("cookie"), SESSION_COOKIE_NAME)
+        )
+        return (user.id, user.username) if user else ("", "")
+
+    def _audit(self, headers, action, *, guild_id=None, details=None,
+               actor: tuple[str, str] | None = None) -> None:
+        actor_id, actor_name = actor or self._actor(headers)
+        self._panel.record_audit(
+            action, actor_id=actor_id, actor_name=actor_name,
+            guild_id=guild_id, details=details,
+        )
+
+    def _admin_session(self, headers) -> PanelSession | None:
+        token = read_cookie(headers.get("cookie"), ADMIN_COOKIE_NAME)
+        data = verify_admin_session(
+            self._sso.config.session_secret, token, now=int(self._clock()))
+        if not data:
+            return None
+        session = self._admin_sessions.get(str(data.get("sid") or ""),
+                                           now=int(self._clock()))
+        if session is None or session.user_id != f"admin:{data.get('u')}":
+            return None
+        return session
+
+    def _admin_actor(self, headers):
+        """(actor_id, actor_name, csrf_session) do time, ou None.
+
+        Aceita login usuário/senha próprio OU SSO Discord de ID do time.
+        """
+        admin_session = self._admin_session(headers)
+        if admin_session is not None:
+            username = admin_session.user_id.removeprefix("admin:")
+            profile = getattr(admin_session, "profile", "admin")
+            return (f"admin:{username}", username, admin_session,
+                    profile, permissions_for(profile))
+        session = self._require_session(headers)
+        if isinstance(session, HttpResponse):
+            return None
+        if not self._panel.is_admin(session.user_id):
+            return None
+        actor_id, actor_name = self._actor(headers)
+        # SSO de ID do time = perfil admin (todas as permissões).
+        return (actor_id, actor_name, session, "admin", permissions_for("admin"))
+
+    def _admin_dispatch(self, method, path, query, headers, body) -> HttpResponse:
+        if method == "POST" and path == "/api/admin/login":
+            return self._admin_login(headers, body)
+        if method == "GET" and path == "/api/admin/me":
+            actor = self._admin_actor(headers)
+            if actor is None:
+                return _error(401, "Faça login na administração do time.")
+            return _json(200, {"username": actor[1], "actor_id": actor[0],
+                               "profile": actor[3],
+                               "permissions": sorted(actor[4]),
+                               "csrf_token": actor[2].csrf_token})
+        if method == "POST" and path == "/api/admin/logout":
+            session = self._admin_session(headers)
+            if session is None:
+                return _json(200, {"ok": True},
+                             (self._admin_cookie("", clear=True),))
+            csrf_error = self._check_csrf(session, headers)
+            if csrf_error:
+                return csrf_error
+            username = session.user_id.removeprefix("admin:")
+            self._panel.record_audit("admin.logout", actor_id=f"admin:{username}",
+                                     actor_name=username)
+            self._admin_sessions.delete(session.session_id)
+            return _json(200, {"ok": True}, (self._admin_cookie("", clear=True),))
+        actor = self._admin_actor(headers)
+        if actor is None:
+            # Logado no Discord mas fora do time: 403; sem login nenhum: 401.
+            sso_session = self._require_session(headers)
+            if not isinstance(sso_session, HttpResponse):
+                self._audit(headers, "admin.access_denied", details={"path": path})
+                raise PanelForbiddenError(
+                    "Área restrita ao time da MabGeek. Entre com seu "
+                    "usuário/senha de administração ou peça acesso.")
+            return _error(401, "Faça login na administração do time.")
+        required = {"/api/admin/overview": "dashboard.view",
+                    "/api/admin/events": "events.view"}.get(path)
+        if path == "/api/admin/users" or path.startswith("/api/admin/users/"):
+            required = "users.manage"
+        if required and required not in actor[4]:
+            self._panel.record_audit(
+                "admin.permission_denied", actor_id=actor[0],
+                actor_name=actor[1],
+                details={"path": path, "permission": required,
+                         "profile": actor[3]})
+            raise PanelForbiddenError(
+                f"Seu perfil ({actor[3]}) não tem a permissão {required}.")
+        if method == "GET" and path == "/api/admin/overview":
+            return _json(200, self._panel.admin_overview(
+                actor[0], metrics=self._metrics.snapshot(), authorized=True))
+        if method == "GET" and path == "/api/admin/events":
+            limit_raw = (query.get("limit") or ["100"])[0]
+            try:
+                limit = int(limit_raw)
+            except ValueError:
+                return _error(400, "Parâmetro limit deve ser um número inteiro.")
+            guild_raw = (query.get("guild_id") or [None])[0]
+            events = self._panel.admin_events(
+                actor[0], limit=limit,
+                action=(query.get("action") or [None])[0] or None,
+                guild_id=parse_guild_id(guild_raw) if guild_raw else None,
+                authorized=True)
+            return _json(200, {"events": events})
+        if path == "/api/admin/users" or path.startswith("/api/admin/users/"):
+            return self._admin_users_routes(method, path, headers, body, actor)
+        return _error(404, "Página não encontrada.")
+
+    def _admin_cookie(self, value: str, *, clear: bool = False) -> str:
+        secure = "; Secure" if self._sso.config.cookie_secure else ""
+        max_age = 0 if clear else 12 * 3600
+        return (f"{ADMIN_COOKIE_NAME}={value}; Path=/; HttpOnly; "
+                f"SameSite=Lax; Max-Age={max_age}{secure}")
+
+    def _admin_login(self, headers, body) -> HttpResponse:
+        payload = self._json_body(body)
+        if isinstance(payload, HttpResponse):
+            return payload
+        if not isinstance(payload, dict):
+            return _error(400, "JSON inválido.")
+        username = str(payload.get("username") or "")
+        password = str(payload.get("password") or "")
+        user = self._panel.authenticate_admin(username, password)
+        if user is None:
+            locked = self._panel.admin_login_locked(username)
+            self._panel.record_audit(
+                "admin.login_failed", actor_id=f"admin:{username.strip().lower()}",
+                actor_name=username.strip().lower(),
+                details={"locked": locked})
+            if locked:
+                return _error(429, "Muitas tentativas. Aguarde alguns minutos.")
+            return _error(401, "Usuário ou senha inválidos.")
+        now = int(self._clock())
+        expires_at = now + 12 * 3600
+        session_id = secrets.token_urlsafe(32)
+        session = self._admin_sessions.create(
+            session_id=session_id, user_id=f"admin:{user.username}",
+            access_token="", expires_at=expires_at)
+        session.profile = user.profile  # RBAC da sessão (perfil do usuário)
+        token = sign_admin_session(self._sso.config.session_secret, session_id,
+                                   user.username, expires_at)
+        self._panel.record_audit("admin.login", actor_id=f"admin:{user.username}",
+                                 actor_name=user.username)
+        return _json(200, {"username": user.username, "profile": user.profile,
+                           "permissions": sorted(permissions_for(user.profile)),
+                           "csrf_token": session.csrf_token},
+                     (self._admin_cookie(token),))
+
+    def _admin_users_routes(self, method, path, headers, body, actor):
+        if method == "GET" and path == "/api/admin/users":
+            return _json(200, {"users": self._panel.list_admin_users()})
+        csrf_error = self._check_csrf(actor[2], headers)
+        if csrf_error:
+            return csrf_error
+        if method == "POST" and path == "/api/admin/users":
+            payload = self._json_body(body)
+            if isinstance(payload, HttpResponse):
+                return payload
+            created = self._panel.create_admin_user(
+                str(payload.get("username") or ""),
+                str(payload.get("password") or ""), created_by=actor[1],
+                profile=str(payload.get("profile") or "operator"))
+            self._panel.record_audit("admin.user_created", actor_id=actor[0],
+                                     actor_name=actor[1],
+                                     details={"username": created["username"]})
+            return _json(201, {"user": created})
+        username = path.removeprefix("/api/admin/users/")
+        if username and "/" not in username and method in ("PUT", "DELETE"):
+            if method == "DELETE":
+                self._panel.delete_admin_user(username)
+                self._panel.record_audit("admin.user_deleted", actor_id=actor[0],
+                                         actor_name=actor[1],
+                                         details={"username": username})
+                return _json(200, {"ok": True})
+            payload = self._json_body(body)
+            if isinstance(payload, HttpResponse):
+                return payload
+            updated = self._panel.update_admin_user(
+                username,
+                password=(str(payload["password"]) if payload.get("password") else None),
+                disabled=payload.get("disabled"),
+                profile=(str(payload["profile"]) if payload.get("profile") else None))
+            self._panel.record_audit("admin.user_updated", actor_id=actor[0],
+                                     actor_name=actor[1],
+                                     details={"username": username,
+                                              "password_changed": bool(payload.get("password")),
+                                              "disabled": updated["disabled"],
+                                              "profile": updated["profile"]})
+            return _json(200, {"user": updated})
         return _error(404, "Página não encontrada.")
 
     def _guild_routes(self, method, parts, headers, body) -> HttpResponse:
@@ -199,9 +414,13 @@ class PanelApp:
             if parts[3] == "config":
                 changes = validate_config_update(payload)
                 config = self._panel.update_config(session.access_token, guild_id, changes)
+                self._audit(headers, "guild.config_updated", guild_id=guild_id,
+                            details={"fields": sorted(changes)})
                 return _json(200, {"config": config.to_dict()})
             bindings = validate_bindings_update(payload, guild_id)
             saved = self._panel.replace_bindings(session.access_token, guild_id, bindings)
+            self._audit(headers, "guild.button_roles_updated", guild_id=guild_id,
+                        details={"bindings_total": len(saved)})
             return _json(200, {"button_role_bindings": [binding_to_dict(b) for b in saved]})
         return _error(404, "Página não encontrada.")
 
@@ -221,6 +440,9 @@ class PanelApp:
             saved = self._panel.create_reaction_panel(
                 session.access_token, guild_id, panel
             )
+            self._audit(headers, "reaction_panel.created", guild_id=guild_id,
+                        details={"panel_id": saved.id, "mode": getattr(saved.mode, "value", str(saved.mode)),
+                                 "pairs_total": len(saved.pairs)})
             return _json(201, {"reaction_role_panel": saved.to_dict()})
         if len(parts) == 5 and method in ("PUT", "DELETE"):
             panel_id = parts[4]
@@ -228,6 +450,8 @@ class PanelApp:
                 self._panel.delete_reaction_panel(
                     session.access_token, guild_id, panel_id
                 )
+                self._audit(headers, "reaction_panel.deleted", guild_id=guild_id,
+                            details={"panel_id": panel_id})
                 return _json(200, {"ok": True})
             payload = self._json_body(body)
             if isinstance(payload, HttpResponse):
@@ -236,11 +460,17 @@ class PanelApp:
             saved = self._panel.update_reaction_panel(
                 session.access_token, guild_id, panel
             )
+            self._audit(headers, "reaction_panel.updated", guild_id=guild_id,
+                        details={"panel_id": saved.id, "mode": getattr(saved.mode, "value", str(saved.mode))})
             return _json(200, {"reaction_role_panel": saved.to_dict()})
         if method == "POST" and len(parts) == 6 and parts[5] == "publish":
             panel = self._panel.publish_reaction_panel(
                 session.access_token, guild_id, parts[4]
             )
+            self._audit(headers, "reaction_panel.published", guild_id=guild_id,
+                        details={"panel_id": panel.id,
+                                 "channel_id": str(panel.channel_id),
+                                 "message_id": str(panel.message_id or "")})
             return _json(200, {"reaction_role_panel": panel.to_dict()})
         return _error(404, "Página não encontrada.")
 
@@ -274,6 +504,8 @@ class PanelApp:
                 expected_state=expected_state,
             )
         except OAuthError as exc:
+            self._panel.record_audit("auth.login_failed",
+                                     details={"error": str(exc)})
             return _json(400, {"error": str(exc)}, (self._sso.codec.clear_state_cookie(),))
         now = int(self._clock())
         expires_at = result.session.expires_at
@@ -284,6 +516,12 @@ class PanelApp:
             user_id=result.user.id,
             access_token=result.access_token,
             expires_at=expires_at,
+        )
+        self._panel.record_audit(
+            "auth.login", actor_id=result.user.id,
+            actor_name=result.user.username,
+            details={"is_admin": self._panel.is_admin(result.user.id),
+                     "profile": "admin" if self._panel.is_admin(result.user.id) else ""},
         )
         return HttpResponse(
             status=302,
@@ -315,6 +553,7 @@ class PanelApp:
         return _json(200, {
             "user": user.to_dict() if user else None,
             "csrf_token": session.csrf_token,
+            "is_admin": self._panel.is_admin(session.user_id),
             "invite_url": self._panel.invite_url(),
         })
 
@@ -326,6 +565,7 @@ class PanelApp:
         csrf_error = self._check_csrf(session, headers)
         if csrf_error:
             return csrf_error
+        self._audit(headers, "auth.logout")
         self._sessions.delete(session.session_id)
         return _json(200, {"ok": True}, (self._sso.codec.clear_session_cookie(),))
 

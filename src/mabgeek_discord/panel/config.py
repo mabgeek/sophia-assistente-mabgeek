@@ -15,6 +15,10 @@ Demais variáveis:
 - ``SOPHIA_METRICS_TOKEN``: token opcional do ``GET /metrics`` (Prometheus);
   sem ele, o endpoint responde sem autenticação — só em rede interna
   (``docs/monitoring.md``).
+- ``SOPHIA_ADMIN_USER_IDS``: IDs Discord do time (separados por vírgula)
+  com acesso à área privada de administração (``docs/admin-area.md``);
+  vazio = ninguém acessa a visão do time.
+- ``SOPHIA_AUDIT_EVENTS_FILE``: JSON de auditoria no backend local.
 - ``SOPHIA_STORAGE_BACKEND`` / ``SOPHIA_MONGODB_URI`` /
   ``SOPHIA_DATABASE_URL``: mesma persistência do bot (``docs/database.md``);
   bot e painel precisam apontar para o mesmo backend.
@@ -23,6 +27,7 @@ Demais variáveis:
 from __future__ import annotations
 
 import os
+import re
 from collections.abc import Mapping
 from dataclasses import dataclass, field, replace
 
@@ -38,6 +43,9 @@ BUTTON_ROLES_FILE_ENV = "SOPHIA_BUTTON_ROLES_FILE"
 REACTION_ROLES_FILE_ENV = "SOPHIA_REACTION_ROLES_FILE"
 PRESENCE_ENV = "SOPHIA_BOT_PRESENCE"
 METRICS_TOKEN_ENV = "SOPHIA_METRICS_TOKEN"
+ADMIN_USER_IDS_ENV = "SOPHIA_ADMIN_USER_IDS"
+AUDIT_EVENTS_FILE_ENV = "SOPHIA_AUDIT_EVENTS_FILE"
+ADMIN_USERS_FILE_ENV = "SOPHIA_ADMIN_USERS_FILE"
 
 #: Escopos mínimos do painel: quem é o usuário + servidores dele.
 REQUIRED_SCOPES = ("identify", "guilds")
@@ -56,6 +64,9 @@ class PanelConfig:
     reaction_roles_file: str = "reaction_roles.json"
     presence: str = DEFAULT_PRESENCE
     metrics_token: str | None = None
+    admin_user_ids: frozenset[str] = frozenset()
+    audit_events_file: str = "audit_events.json"
+    admin_users_file: str = "admin_users.json"
     # Persistência compartilhada com o bot (JSON/MongoDB/relacional/hybrid).
     storage: StorageConfig = field(default_factory=StorageConfig)
 
@@ -65,6 +76,10 @@ class PanelConfig:
         scopes = tuple(dict.fromkeys((*self.sso.scopes, *REQUIRED_SCOPES)))
         if scopes != self.sso.scopes:
             object.__setattr__(self, "sso", replace(self.sso, scopes=scopes))
+        object.__setattr__(
+            self, "admin_user_ids",
+            frozenset(str(uid).strip() for uid in self.admin_user_ids if str(uid).strip()),
+        )
         if not 1 <= self.port <= 65535:
             raise ValueError(f"porta do painel inválida: {self.port}")
 
@@ -90,11 +105,20 @@ class PanelConfig:
             reaction_roles_file=env.get(REACTION_ROLES_FILE_ENV) or "reaction_roles.json",
             presence=(env.get(PRESENCE_ENV) or DEFAULT_PRESENCE).strip() or DEFAULT_PRESENCE,
             metrics_token=(env.get(METRICS_TOKEN_ENV) or "").strip() or None,
+            admin_user_ids=frozenset(
+                part.strip()
+                for part in re.split(r"[,;\s]+", env.get(ADMIN_USER_IDS_ENV) or "")
+                if part.strip()
+            ),
+            audit_events_file=env.get(AUDIT_EVENTS_FILE_ENV) or "audit_events.json",
+            admin_users_file=env.get(ADMIN_USERS_FILE_ENV) or "admin_users.json",
             storage=StorageConfig.from_env(
                 env,
                 guild_configs_file=env.get(GUILD_CONFIGS_FILE_ENV) or "guild_configs.json",
                 reaction_roles_file=env.get(REACTION_ROLES_FILE_ENV) or "reaction_roles.json",
                 button_roles_file=env.get(BUTTON_ROLES_FILE_ENV) or "button_roles.json",
+                audit_events_file=env.get(AUDIT_EVENTS_FILE_ENV) or "audit_events.json",
+                admin_users_file=env.get(ADMIN_USERS_FILE_ENV) or "admin_users.json",
             ),
         )
 
@@ -112,6 +136,13 @@ class PanelConfig:
             "presence": self.presence,
             **self.storage.safe_summary(),
             "metrics_token_defined": bool(self.metrics_token),
+            "admin_users_configured": len(self.admin_user_ids),
+            "audit_events_file": self.audit_events_file,
             "bot_token_defined": bool(self.bot_token),
             "client_secret_defined": bool(self.sso.client_secret),
         }
+
+
+    def is_admin(self, user_id: str | int | None) -> bool:
+        """Usuário do time autorizado à área privada? (lista do ambiente)."""
+        return user_id is not None and str(user_id) in self.admin_user_ids

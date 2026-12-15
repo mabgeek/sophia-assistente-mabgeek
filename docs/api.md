@@ -136,6 +136,13 @@ Resumo:
 | `GET /api/me` | sessão do painel | — | `200 {user, csrf_token, invite_url}` |
 | `POST /auth/logout` | sessão do painel* | sim* | `200 {"ok": true}` |
 | `GET /api/guilds` | sessão do painel | — | `200 {guilds, invite_url}` |
+| `POST /api/admin/login` | usuário/senha próprios do time | — | `200 {username, profile, permissions, csrf_token}` + cookie admin |
+| `GET /api/admin/me` | sessão admin ou SSO do time | — | `200 {username, actor_id, profile, permissions, csrf_token}` |
+| `POST /api/admin/logout` | sessão admin | sim | `200 {"ok": true}` |
+| `GET /api/admin/overview` | `dashboard.view` | — | `200 {services, totals, guilds, recent_events}` |
+| `GET /api/admin/events?limit&action&guild_id` | `events.view` | — | `200 {events}` (auditoria) |
+| `GET|POST /api/admin/users` | `users.manage` | POST: sim | lista/cria usuários (sem hash/senha) |
+| `PUT|DELETE /api/admin/users/<usuario>` | `users.manage` | sim | senha/perfil/desativar/excluir |
 | `GET /api/guilds/<guild_id>` | sessão do painel | — | `200 {guild, config, button_role_bindings, presence}` |
 | `PUT /api/guilds/<guild_id>/config` | sessão do painel | sim | `200 {"config": …}` |
 | `PUT /api/guilds/<guild_id>/button-roles` | sessão do painel | sim | `200 {"button_role_bindings": […]}` |
@@ -247,6 +254,7 @@ Exige sessão do painel (cookie + estado server-side).
   "user": { "id": "…", "username": "…", "global_name": null,
             "display_name": "…", "avatar_url": null },
   "csrf_token": "<token da sessão>",
+  "is_admin": false,
   "invite_url": "https://discord.com/oauth2/authorize?client_id=…&permissions=2416012352&scope=bot%20applications.commands"
 }
 ```
@@ -262,6 +270,20 @@ Exige sessão do painel (cookie + estado server-side).
 Sem corpo. Com sessão válida exige `X-CSRF-Token` (senão `403`); apaga a
 sessão server-side e limpa o cookie. Sem sessão válida, `200` direto
 limpando o cookie (ver §2.3). Sucesso: `200 {"ok": true}`.
+
+### 3.8b Área do time: `GET /api/admin/overview` e `GET /api/admin/events`
+
+Visão privada da MabGeek ([admin-area.md](admin-area.md)): login
+**usuário/senha próprios** de cada membro (`POST /api/admin/login`,
+hash PBKDF2, bloqueio após 5 falhas → `429`) ou SSO Discord de ID em
+`SOPHIA_ADMIN_USER_IDS` (perfil `admin`). RBAC por funcionalidade:
+`dashboard.view` (overview), `events.view` (events), `users.manage`
+(users); perfis `admin`/`operator`/`auditor`/`viewer`. Sem permissão →
+`403` (evento `admin.permission_denied`), sem login → `401`. `overview` traz status de painel/bot (sonda REST)/bancos, totais,
+servidores/configurações e os 20 eventos recentes. `events` lista a
+auditoria (login/logout, mudanças de config/botões/painéis, publicação,
+acesso negado, erros 5xx) com filtros `limit` (1–500), `action` e
+`guild_id`; `limit` não numérico → `400`.
 
 ### 3.9 `GET /api/guilds`
 
@@ -998,6 +1020,9 @@ chat ou captura de tela.
 | `SOPHIA_BUTTON_ROLES_FILE` | — | `button_roles.json` | JSON de button roles (bot + painel + gerador). |
 | `SOPHIA_BUTTON_ROLE_BINDINGS` | — | vazio | JSON (lista, §6.2) semeado no arquivo ao subir o bot. |
 | `SOPHIA_REACTION_ROLES_FILE` | — | `reaction_roles.json` | JSON de painéis de cargos por reação (bot + painel, mesmo caminho). |
+| `SOPHIA_ADMIN_USER_IDS` | — | vazio | IDs Discord do time com acesso a `/api/admin/*` ([admin-area.md](admin-area.md)); vazio = ninguém. |
+| `SOPHIA_AUDIT_EVENTS_FILE` | — | `audit_events.json` | JSON de auditoria no backend local (nos bancos: coleção/tabela `audit_events`). |
+| `SOPHIA_ADMIN_USERS_FILE` | — | `admin_users.json` | JSON de contas admin no backend local, só hashes PBKDF2 (nos bancos: coleção/tabela `admin_users`). |
 | `DROPBOX_ACCESS_TOKEN` | `sync --dropbox` | — | Token da API do Dropbox (escrita de arquivos). |
 
 ## 8. Limites e validações

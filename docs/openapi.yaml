@@ -169,6 +169,221 @@ paths:
               schema: { $ref: '#/components/schemas/Ok' }
         '403':
           $ref: '#/components/responses/Forbidden'
+  /api/admin/login:
+    post:
+      tags: [administração do time]
+      summary: Login usuário/senha próprio do membro do time (hash PBKDF2)
+      operationId: adminLogin
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [username, password]
+              properties:
+                username: { type: string }
+                password: { type: string, format: password }
+      responses:
+        '200':
+          description: Sessão admin aberta (cookie HttpOnly)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AdminMe' }
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '429':
+          description: Muitas tentativas de login; aguarde alguns minutos
+  /api/admin/me:
+    get:
+      tags: [administração do time]
+      summary: Quem está logado na administração (perfil e permissões RBAC)
+      operationId: getAdminMe
+      responses:
+        '200':
+          description: Sessão admin ou SSO do time válida
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AdminMe' }
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+  /api/admin/logout:
+    post:
+      tags: [administração do time]
+      summary: Encerra a sessão admin usuário/senha (CSRF)
+      operationId: adminLogout
+      parameters:
+        - $ref: '#/components/parameters/CsrfToken'
+      responses:
+        '200':
+          description: Sessão encerrada
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Ok' }
+        '403':
+          $ref: '#/components/responses/Forbidden'
+  /api/admin/users:
+    get:
+      tags: [administração do time]
+      summary: Lista usuários do time (users.manage; sem hash/senha)
+      operationId: listAdminUsers
+      responses:
+        '200':
+          description: Usuários e perfis
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [users]
+                properties:
+                  users:
+                    type: array
+                    items: { $ref: '#/components/schemas/AdminUser' }
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+    post:
+      tags: [administração do time]
+      summary: Cria usuário do time com perfil RBAC (users.manage + CSRF)
+      operationId: createAdminUser
+      parameters:
+        - $ref: '#/components/parameters/CsrfToken'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [username, password]
+              properties:
+                username: { type: string }
+                password: { type: string, format: password, minLength: 12 }
+                profile: { type: string, enum: [admin, operator, auditor, viewer], default: operator }
+      responses:
+        '201':
+          description: Usuário criado
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [user]
+                properties:
+                  user: { $ref: '#/components/schemas/AdminUser' }
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+  /api/admin/users/{username}:
+    parameters:
+      - name: username
+        in: path
+        required: true
+        schema: { type: string }
+    put:
+      tags: [administração do time]
+      summary: Troca senha/perfil ou desativa usuário (users.manage + CSRF)
+      operationId: updateAdminUser
+      parameters:
+        - $ref: '#/components/parameters/CsrfToken'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                password: { type: string, format: password, minLength: 12 }
+                profile: { type: string, enum: [admin, operator, auditor, viewer] }
+                disabled: { type: boolean }
+      responses:
+        '200':
+          description: Usuário atualizado
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [user]
+                properties:
+                  user: { $ref: '#/components/schemas/AdminUser' }
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    delete:
+      tags: [administração do time]
+      summary: Exclui usuário do time (users.manage + CSRF)
+      operationId: deleteAdminUser
+      parameters:
+        - $ref: '#/components/parameters/CsrfToken'
+      responses:
+        '200':
+          description: Usuário excluído
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Ok' }
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /api/admin/overview:
+    get:
+      tags: [administração do time]
+      summary: Dashboard privado do time (status, servidores, eventos recentes)
+      operationId: getAdminOverview
+      security:
+        - sessionCookie: []
+      responses:
+        '200':
+          description: Visão geral da aplicação para o time
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AdminOverview' }
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+  /api/admin/events:
+    get:
+      tags: [administração do time]
+      summary: Registro de eventos/auditoria do painel (só time)
+      operationId: getAdminEvents
+      security:
+        - sessionCookie: []
+      parameters:
+        - name: limit
+          in: query
+          schema: { type: integer, minimum: 1, maximum: 500, default: 100 }
+        - name: action
+          in: query
+          schema: { type: string }
+          description: Filtra por ação (ex. guild.config_updated)
+        - name: guild_id
+          in: query
+          schema: { type: string }
+          description: Filtra por servidor (snowflake)
+      responses:
+        '200':
+          description: Eventos mais recentes primeiro
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [events]
+                properties:
+                  events:
+                    type: array
+                    items: { $ref: '#/components/schemas/AuditEvent' }
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
   /api/guilds:
     get:
       tags: [servidores]
@@ -566,11 +781,58 @@ components:
         avatar_url: { type: string, format: uri, nullable: true }
     PanelMe:
       type: object
-      required: [user, csrf_token, invite_url]
+      required: [user, csrf_token, invite_url, is_admin]
       properties:
         user: { $ref: '#/components/schemas/User' }
         csrf_token: { type: string, description: Enviar como X-CSRF-Token nas mutações }
         invite_url: { type: string, format: uri }
+        is_admin: { type: boolean, description: Usuário do time autorizado à área privada }
+    AdminMe:
+      type: object
+      required: [username, profile, permissions, csrf_token]
+      properties:
+        username: { type: string }
+        actor_id: { type: string }
+        profile: { type: string, enum: [admin, operator, auditor, viewer] }
+        permissions:
+          type: array
+          items: { type: string, enum: [dashboard.view, events.view, users.manage] }
+        csrf_token: { type: string }
+    AdminUser:
+      type: object
+      required: [username, disabled, profile, permissions, created_at, created_by]
+      properties:
+        username: { type: string }
+        disabled: { type: boolean }
+        profile: { type: string, enum: [admin, operator, auditor, viewer] }
+        permissions:
+          type: array
+          items: { type: string }
+        created_at: { type: string, format: date-time }
+        created_by: { type: string }
+    AuditEvent:
+      type: object
+      required: [id, occurred_at, actor_id, actor_name, action, guild_id, details]
+      properties:
+        id: { type: string }
+        occurred_at: { type: string, format: date-time }
+        actor_id: { type: string, description: ID Discord de quem fez a ação }
+        actor_name: { type: string }
+        action: { type: string, example: guild.config_updated }
+        guild_id: { type: string, nullable: true }
+        details: { type: object, additionalProperties: true }
+    AdminOverview:
+      type: object
+      required: [services, totals, guilds, recent_events]
+      properties:
+        services: { type: object, additionalProperties: true }
+        totals: { type: object, additionalProperties: true }
+        guilds:
+          type: array
+          items: { type: object, additionalProperties: true }
+        recent_events:
+          type: array
+          items: { $ref: '#/components/schemas/AuditEvent' }
     GuildConfig:
       type: object
       required: [guild_id, guild_name, prefix, commands_enabled, mention_reply_enabled, button_roles_enabled, reaction_roles_enabled, welcome_enabled, mention_message, welcome_channel_id, welcome_title, welcome_description, welcome_color, welcome_image_url, farewell_enabled, farewell_channel_id, farewell_title, farewell_description, farewell_color, farewell_image_url, active]
