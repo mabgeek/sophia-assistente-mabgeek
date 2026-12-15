@@ -30,6 +30,12 @@ qualidade e escalabilidade.
 Detalhes, gargalos e gatilhos de evolução: seção de escalabilidade do
 [DAS](https://github.com/mabgeek/sophia-assistente-mabgeek/blob/develop/docs/architecture.md).
 
+**Requisito de 1 milhão de usuários:** hoje a Sophia ainda não está apta
+para esse volume; o plano em etapas (10 mil → 100 mil → 1 milhão, com
+sharding, painel stateless, bancos gerenciados, cache/filas e nuvem)
+está em [Escalabilidade](Escalabilidade.md) e no documento completo
+[`docs/scalability.md`](https://github.com/mabgeek/sophia-assistente-mabgeek/blob/develop/docs/scalability.md).
+
 ## Veja também
 
 - [Padrão de desenvolvimento](https://github.com/mabgeek/sophia-assistente-mabgeek/blob/develop/docs/development-standard.md) —

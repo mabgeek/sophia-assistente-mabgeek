@@ -26,6 +26,17 @@ Todas as mudanças relevantes deste projeto são registradas aqui, seguindo
   definitiva). Índice de docs atualizado. Somente documentação.
 
 ### Adicionado
+- Plano de escala para 1 milhão de usuários em `docs/scalability.md`
+  (e resumo na wiki, `docs/wiki/Escalabilidade.md`; seção no DAS):
+  avaliação honesta de que hoje a Sophia não está apta para esse
+  volume (processo único sem sharding, sessões em memória, bancos
+  locais/VM, sem cache/filas, hospedagem local), arquitetura-alvo
+  (sharding do bot, painel stateless com sessões compartilhadas,
+  MongoDB replica set/sharding, PostgreSQL com pool/réplicas, cache,
+  filas, rate limits do Discord, hospedagem definitiva, observabilidade
+  e testes de carga) e etapas por faixa (~10 mil, ~100 mil, ~1 milhão)
+  com gatilhos medidos. Índice de docs e wiki atualizados. Somente
+  documentação.
 - Boas práticas de segurança documentadas em `docs/security.md` (e resumo
   na wiki, `docs/wiki/Seguranca.md`): segredos só por ambiente, rotação
   de token/segredos expostos, 2FA nas contas do time
