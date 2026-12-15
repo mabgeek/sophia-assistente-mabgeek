@@ -7,6 +7,13 @@ Todas as mudanças relevantes deste projeto são registradas aqui, seguindo
 ## [Não lançado]
 
 ### Adicionado
+- Guia completo de instalação na VM (`docs/vm-guide.md`): VirtualBox +
+  Ubuntu do zero até a Sophia online e o painel aberto — rede NAT e
+  redirecionamento de portas (SSH 2222, painel 8000), copiar/colar e SSH
+  pelo PowerShell, instalação, Developer Portal (token, Message Content
+  Intent, Bot público, redirect OAuth2), token sem aparecer na tela, bot
+  e painel em dois terminais e troubleshooting da instalação real de
+  14/12/2026. Índice de docs atualizado.
 - Painel web de administração (`panel` na CLI): servidor Python somente com
   a stdlib + telas pt-BR sem build; login SSO com Discord (escopos
   `identify` + `guilds`), lista dos servidores onde o usuário é
