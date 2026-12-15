@@ -591,6 +591,37 @@ Duas formas suportadas de rodar na VM: **systemd** (serviços
 | ADR-08 | CD por *pull* na VM (timer) | VM atrás de NAT, sem segredo no GitHub | Atualização em até 5 min, não instantânea |
 | ADR-09 | CI no GitHub Actions + Sonar opcional | Código já está no GitHub; qualidade sem travar | Workflow aguarda ativação por admin; Sonar exige token |
 | ADR-10 | Referências de UX (Loritta/Carl-bot), código próprio | Aprender com o mercado sem copiar | Funcionalidades equivalentes, implementação original |
+| ADR-11 | Não adotar CQRS agora | Sophia ainda é pequena e Ports & Adapters já separa bem leitura e escrita | Modelo único de leitura/escrita; CQRS reavaliado quando a leitura crescer muito mais que a escrita |
+
+### ADR-11 — CQRS: não agora, reavaliar com gatilhos claros
+
+**Decisão (15/12/2026):** não adotar CQRS (separação dos modelos de
+comando/escrita e consulta/leitura) neste momento.
+
+**Motivo:** a Sophia ainda é pequena — um monólito modular, poucos
+processos (bot e painel) e volume baixo de servidores/usuários. A
+arquitetura atual em camadas (Ports & Adapters, domínio puro, services e
+repositories) já separa bem as responsabilidades: quem escreve passa pelos
+services e repositories, e quem lê (painel, dashboard, API) consome os
+mesmos contratos sem acoplar regra de negócio à apresentação. Adicionar
+CQRS agora traria complexidade sem benefício proporcional: dois modelos
+para manter, projeções para sincronizar e consistência eventual para
+explicar e testar.
+
+**Consequência:** seguimos com um único modelo de dados por agregado
+(configuração por guild, painéis de reaction roles, RBAC, auditoria),
+persistido em MongoDB/relacional/JSON conforme o backend. Otimizações de
+leitura pontuais (índices, consultas agregadas, cache) vêm antes de uma
+mudança estrutural.
+
+**Quando reavaliar:** se a leitura crescer muito mais que a escrita — por
+exemplo, dashboard e registro de eventos/auditoria consultados com
+frequência por muitos servidores, relatórios pesados competindo com as
+escritas do bot, ou necessidade de escalar leitura de forma independente
+(réplicas/projeções). Nesse cenário, o caminho natural é começar pequeno:
+projeções de leitura só para dashboard/eventos (read models derivados da
+auditoria), mantendo o restante no modelo atual, e só então avaliar CQRS
+mais amplo.
 
 ## 8. Qualidade
 

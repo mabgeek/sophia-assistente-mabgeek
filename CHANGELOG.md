@@ -7,6 +7,12 @@ Todas as mudanças relevantes deste projeto são registradas aqui, seguindo
 ## [Não lançado]
 
 ### Alterado
+- Decisão sobre CQRS registrada no DAS (`docs/architecture.md`, ADR-11):
+  não adotar CQRS agora — a Sophia ainda é pequena e Ports & Adapters já
+  separa bem leitura e escrita; CQRS será reavaliado quando a leitura
+  crescer muito mais que a escrita (dashboard, eventos/auditoria, muitos
+  servidores), começando por projeções de leitura pontuais. Somente
+  documentação.
 - DAS (Documento de Arquitetura de Software) atualizado em
   `docs/architecture.md`: visão, contexto, requisitos arquiteturais,
   módulos atuais (bot Gateway, painel/SSO, embeds, reaction roles,
