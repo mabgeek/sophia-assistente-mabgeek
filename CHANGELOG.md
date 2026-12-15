@@ -7,6 +7,17 @@ Todas as mudanças relevantes deste projeto são registradas aqui, seguindo
 ## [Não lançado]
 
 ### Adicionado
+- Documentação de API completa (`docs/api.md` + `docs/openapi.yaml`):
+  referência fiel ao código das rotas HTTP do painel/SSO (autenticação,
+  sessão, CSRF, respostas e erros 400/401/403/404/413/500/501/502),
+  comandos da CLI (`guilds`, `channels`, `messages`, `download`, `sync`,
+  `bot`, `invite-url`, `panel`) com opções e saída JSON, comandos e
+  interações do bot, formatos JSON (config por servidor, button roles,
+  manifest do MVP, payload de embeds/Components V2, templates e
+  agendamentos locais), variáveis de ambiente, limites validados e seção
+  de teste de saúde/online (REST do Discord com token do bot via
+  curl/Postman/SoapUI e comando `guilds`, só com placeholder — nenhum
+  segredo). Índice de docs atualizado. Somente documentação.
 - Guia completo de instalação na VM (`docs/vm-guide.md`): VirtualBox +
   Ubuntu do zero até a Sophia online e o painel aberto — rede NAT e
   redirecionamento de portas (SSH 2222, painel 8000), copiar/colar e SSH
