@@ -39,11 +39,15 @@ junto ao código.
    configurar a Sophia por servidor.
 5. [Cargos por reação](reaction-roles.md) — painéis estilo Carl-bot:
    emoji → cargo, modos, publicação pelo painel.
-6. [Guia completo da VM](vm-guide.md) — do VirtualBox vazio até a Sophia
+6. [Entrada/saída de membros](member-events.md) — embeds de boas-vindas
+   e despedida, canal de cada embed, Server Members Intent.
+7. [Banco de dados](database.md) — MongoDB + relacional (hybrid), JSON
+   como fallback, variáveis de ambiente e como subir cada banco.
+8. [Guia completo da VM](vm-guide.md) — do VirtualBox vazio até a Sophia
    online e o painel aberto, passo a passo para iniciante.
-7. [Primeiros passos](getting-started.md) — rodar a CLI para consultar
+9. [Primeiros passos](getting-started.md) — rodar a CLI para consultar
    servidores, canais e mensagens.
-8. [API](api.md) — rotas HTTP, CLI, formatos JSON, ambiente, limites e
+10. [API](api.md) — rotas HTTP, CLI, formatos JSON, ambiente, limites e
    teste de saúde/online do bot.
 
 ## Mapa completo
@@ -63,6 +67,8 @@ junto ao código.
 | [multi-server.md](multi-server.md) | Sophia em qualquer servidor: bot público, link de convite, config por servidor |
 | [admin-panel.md](admin-panel.md) | Painel web de administração: SSO Discord, servidores do usuário, config e botões de cargo |
 | [reaction-roles.md](reaction-roles.md) | Cargos por reação estilo Carl-bot: painéis emoji → cargo, modos (normal/unique/binding/verify/drop/reversed), publicação e hierarquia |
+| [member-events.md](member-events.md) | Entrada/saída de membros: embeds de boas-vindas/despedida, canal de cada embed, variáveis, Server Members Intent e fallback |
+| [database.md](database.md) | Persistência: MongoDB + relacional (hybrid), JSON como fallback, qual dado vai para qual banco, como subir/configurar |
 | [vm-guide.md](vm-guide.md) | Guia completo de instalação na VM (VirtualBox + Ubuntu): rede, SSH, portal, bot + painel, troubleshooting |
 | [api.md](api.md) | Referência completa da API: rotas HTTP do painel/SSO, CLI, bot, formatos JSON, variáveis de ambiente, limites e teste de saúde/online |
 | [openapi.yaml](openapi.yaml) | Especificação OpenAPI 3.0.3 das rotas HTTP do painel/SSO |

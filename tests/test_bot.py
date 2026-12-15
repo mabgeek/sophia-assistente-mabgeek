@@ -119,6 +119,6 @@ def test_adapter_intents_are_minimal():
     config = BotConfig.from_env({"DISCORD_BOT_TOKEN": "fake"})
     intents = intents_for(config)
     assert intents.guilds and intents.guild_messages and intents.message_content
-    assert not intents.members and not intents.presences
+    assert intents.members and not intents.presences  # entrada/saída de membros
     client = build_client(config, service=make_service())  # constrói, não conecta
     assert isinstance(client, discord.Client)

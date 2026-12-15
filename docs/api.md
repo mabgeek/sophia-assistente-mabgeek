@@ -306,12 +306,18 @@ Corpo: objeto com **ao menos um** campo editável; campo desconhecido →
 | `mention_reply_enabled` | booleano | responde ou não a menções |
 | `button_roles_enabled` | booleano | botões de cargo funcionam ou não |
 | `reaction_roles_enabled` | booleano | cargos por reação funcionam ou não |
-| `welcome_enabled` | booleano | preferência salva; **envio automático de boas-vindas não implementado** |
+| `welcome_enabled` / `farewell_enabled` | booleano | liga/desliga o embed de boas-vindas/despedida |
+| `welcome_channel_id` / `farewell_channel_id` | texto (snowflake) ou `null` | **canal de destino de cada embed**; `null` = não postar |
+| `welcome_title` / `farewell_title` | texto ≤ 256 | título do embed, com variáveis `{usuario}`/`{nome}`/`{servidor}`/`{membros}` |
+| `welcome_description` / `farewell_description` | texto ≤ 2000 | descrição do embed, mesmas variáveis |
+| `welcome_color` / `farewell_color` | inteiro 0–16777215 ou `"#RRGGBB"` | cor do embed |
+| `welcome_image_url` / `farewell_image_url` | texto | URL http(s) da imagem do embed ou vazio |
 
 Booleanos precisam ser `true`/`false` JSON (não `0`/`1`/texto). Sucesso:
 `200 {"config": {…config completa atualizada…}}`. A gravação vai para o
-JSON compartilhado com o bot, que relê o arquivo a cada uso — vale sem
-reiniciar o bot.
+backend de persistência compartilhado com o bot (JSON/MongoDB/relacional,
+[database.md](database.md)), que relê a config a cada uso — vale sem
+reiniciar o bot. Guia dos eventos: [member-events.md](member-events.md).
 
 ### 3.12 `PUT /api/guilds/<guild_id>/button-roles`
 
@@ -558,8 +564,12 @@ Com `--check`: valida a configuração sem conectar e imprime:
   "prefix": "!",
   "presence": "MabGeek | !help",
   "message_content_intent": true,
+  "members_intent": true,
   "button_roles_file": "button_roles.json",
   "guild_configs_file": "guild_configs.json",
+  "storage_backend": "json",
+  "mongodb_configured": false,
+  "database_configured": false,
   "token_defined": true
 }
 ```
@@ -612,6 +622,9 @@ Com `--check`: valida a configuração sem subir o servidor:
   "guild_configs_file": "guild_configs.json",
   "button_roles_file": "button_roles.json",
   "presence": "MabGeek | !help",
+  "storage_backend": "json",
+  "mongodb_configured": false,
+  "database_configured": false,
   "bot_token_defined": true,
   "client_secret_defined": true
 }
@@ -622,10 +635,11 @@ Segredos nunca aparecem — só os booleanos `*_defined`.
 ## 5. Bot no Discord (Gateway)
 
 Processo do comando `bot`. Intents: `guilds` + `guild_messages` +
-`guild_reactions` (cargos por reação) e, opcionalmente, a privilegiada
-`message_content`
-(`SOPHIA_BOT_MESSAGE_CONTENT`, padrão ligada; precisa estar ativada no
-Developer Portal). Presença: online, atividade `SOPHIA_BOT_PRESENCE`
+`guild_reactions` (cargos por reação) e as privilegiadas `message_content`
+(`SOPHIA_BOT_MESSAGE_CONTENT`, padrão ligada) e `guild_members`
+(`SOPHIA_BOT_MEMBERS`, padrão ligada; entrada/saída de membros) — ambas
+precisam estar ativadas no Developer Portal. Se a intent de membros
+estiver desligada lá, o bot sobe sem ela (log de aviso), sem quebrar. Presença: online, atividade `SOPHIA_BOT_PRESENCE`
 (padrão `MabGeek | !help`), igual em todos os servidores.
 
 Comandos de prefixo (prefixo global `SOPHIA_BOT_PREFIX`, padrão `!`, ou o
@@ -663,6 +677,12 @@ Regras:
   Discord recusa e o bot só registra aviso no log. Nos modos que removem a
   reação do membro (`verify`/`drop`/`binding` recusado) é preciso também
   *Gerenciar mensagens* no canal.
+- **Entrada/saída de membros:** `on_member_join`/`on_member_remove` postam
+  o embed de boas-vindas/despedida no canal configurado por servidor
+  (`welcome_channel_id`/`farewell_channel_id`, §6.1), com variáveis
+  `{usuario}`/`{nome}`/`{servidor}`/`{membros}` e foto do membro como
+  miniatura. Toggle desligado, sem canal ou evento de bot: silêncio.
+  Guia: [member-events.md](member-events.md).
 - Ao entrar num servidor, cria a configuração com padrões seguros; ao
   sair, marca `active=false` sem apagar; ao voltar, reativa mantendo as
   preferências. Na inicialização, sincroniza a config dos servidores já
@@ -670,12 +690,15 @@ Regras:
 
 ## 6. Formatos JSON
 
-### 6.1 Configuração por servidor — `guild_configs.json`
+### 6.1 Configuração por servidor — `guild_configs.json` / banco
 
-Arquivo compartilhado por bot e painel (caminho:
-`SOPHIA_GUILD_CONFIGS_FILE`, padrão `guild_configs.json`, fora do Git).
-Objeto JSON indexado pelo `guild_id` como texto; escrita atômica;
-repositories relêem o disco a cada operação.
+Compartilhada por bot e painel no backend de persistência escolhido
+(JSON fallback, MongoDB ou relacional — [database.md](database.md)). No
+JSON (caminho: `SOPHIA_GUILD_CONFIGS_FILE`, padrão `guild_configs.json`,
+fora do Git): objeto indexado pelo `guild_id` como texto; escrita
+atômica; repositories relêem o disco a cada operação. No MongoDB é a
+coleção `guild_configs` e no relacional a tabela homônima, com os mesmos
+campos.
 
 ```json
 {
@@ -689,6 +712,17 @@ repositories relêem o disco a cada operação.
     "reaction_roles_enabled": true,
     "welcome_enabled": false,
     "mention_message": "",
+    "welcome_channel_id": null,
+    "welcome_title": "Bem-vindo(a), {usuario}! 👋",
+    "welcome_description": "{usuario} entrou no servidor **{servidor}**. Seja bem-vindo(a)!",
+    "welcome_color": 3066993,
+    "welcome_image_url": "",
+    "farewell_enabled": false,
+    "farewell_channel_id": null,
+    "farewell_title": "Até logo, {usuario} 👋",
+    "farewell_description": "{usuario} saiu do servidor **{servidor}**.",
+    "farewell_color": 15158332,
+    "farewell_image_url": "",
     "active": true
   }
 }
@@ -703,7 +737,12 @@ repositories relêem o disco a cada operação.
 | `mention_reply_enabled` | booleano | `true` | sim |
 | `button_roles_enabled` | booleano | `true` | sim |
 | `reaction_roles_enabled` | booleano | `true` | sim |
-| `welcome_enabled` | booleano | `false` | sim (só preferência) |
+| `welcome_enabled` / `farewell_enabled` | booleano | `false` | sim |
+| `welcome_channel_id` / `farewell_channel_id` | número ou `null` | `null` | sim (ID como texto na API) |
+| `welcome_title` / `farewell_title` | texto ≤ 256 | padrões pt-BR com `{usuario}` | sim |
+| `welcome_description` / `farewell_description` | texto ≤ 2000 | padrões pt-BR | sim |
+| `welcome_color` / `farewell_color` | inteiro 0–16777215 | verde / vermelho | sim (inteiro ou `#RRGGBB` na API) |
+| `welcome_image_url` / `farewell_image_url` | texto | `""` | sim |
 | `mention_message` | texto ≤ 500 | `""` | sim |
 | `active` | booleano | `true` | não (entrada/saída do bot) |
 
@@ -938,6 +977,11 @@ chat ou captura de tela.
 | `SOPHIA_BOT_PREFIX` | — | `!` | Prefixo global, 1–3 caracteres sem espaço. |
 | `SOPHIA_BOT_PRESENCE` | — | `MabGeek \| !help` | Presença global do bot; exibida (leitura) no painel. |
 | `SOPHIA_BOT_MESSAGE_CONTENT` | — | `1` | `0`/`false`/`no`/`off` desliga a intent privilegiada. |
+| `SOPHIA_BOT_MEMBERS` | — | `1` | `0`/`false`/`no`/`off` não pede a intent de membros (sem boas-vindas/despedida). |
+| `SOPHIA_STORAGE_BACKEND` | — | automático | `json`/`mongodb`/`sql`/`hybrid`; sem ela, as URIs decidem ([database.md](database.md)). |
+| `SOPHIA_MONGODB_URI` | backend `mongodb`/`hybrid` | — | URI do MongoDB (segredo: só no ambiente). |
+| `SOPHIA_MONGODB_DATABASE` | — | `sophia` | Nome do banco MongoDB. |
+| `SOPHIA_DATABASE_URL` | backend `sql`/`hybrid` | — | `sqlite:///arquivo.db` ou `postgresql://...` (segredo: só no ambiente). |
 | `SOPHIA_GUILD_CONFIGS_FILE` | — | `guild_configs.json` | JSON de config por servidor (bot + painel, mesmo caminho). |
 | `SOPHIA_BUTTON_ROLES_FILE` | — | `button_roles.json` | JSON de button roles (bot + painel + gerador). |
 | `SOPHIA_BUTTON_ROLE_BINDINGS` | — | vazio | JSON (lista, §6.2) semeado no arquivo ao subir o bot. |
@@ -954,6 +998,7 @@ chat ou captura de tela.
 | `custom_id` de button role | `sophia:role:<slug>` (máx. 100 no Discord; aqui ≤ 76 pelo slug) |
 | Prefixo (global e por servidor) | 1–3 caracteres, sem espaço |
 | `mention_message` | ≤ 500 caracteres |
+| Embed de entrada/saída | título ≤ 256; descrição ≤ 2000; cor 0–16777215; imagem URL http(s) ≤ 2048 |
 | Sessão / state OAuth | 7 dias (configurável) / 10 minutos |
 | Cache de servidores (painel) | 30 s (usuário e bot) |
 | `messages`/`download`/`sync --limit` | ajustado para 1–100 por canal |
@@ -1054,8 +1099,7 @@ sempre placeholder (`<DISCORD_BOT_TOKEN>`).
 ## 10. O que ainda não existe
 
 Para não confundir com a referência acima: slash commands, postar embed
-pelo painel/comando, boas-vindas automática, handler
-de menu de seleção, agendamento 24h no servidor, banco de dados (hoje JSON
-local compartilhado), refresh token/revogação de sessão, rate limiting
-próprio e API pública para terceiros. Itens planejados vivem nos cards do
+pelo painel/comando, handler de menu de seleção, agendamento 24h no
+servidor, refresh token/revogação de sessão, rate limiting próprio e API
+pública para terceiros. Itens planejados vivem nos cards do
 Trello e nos guias específicos, marcados como planejados.

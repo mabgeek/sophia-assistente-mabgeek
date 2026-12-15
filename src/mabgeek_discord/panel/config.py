@@ -12,6 +12,9 @@ Demais variáveis:
 - ``SOPHIA_GUILD_CONFIGS_FILE`` / ``SOPHIA_BUTTON_ROLES_FILE`` /
   ``SOPHIA_REACTION_ROLES_FILE``: mesmos JSON compartilhados com o bot.
 - ``SOPHIA_BOT_PRESENCE``: presença global exibida (somente leitura) no painel.
+- ``SOPHIA_STORAGE_BACKEND`` / ``SOPHIA_MONGODB_URI`` /
+  ``SOPHIA_DATABASE_URL``: mesma persistência do bot (``docs/database.md``);
+  bot e painel precisam apontar para o mesmo backend.
 """
 
 from __future__ import annotations
@@ -21,6 +24,7 @@ from collections.abc import Mapping
 from dataclasses import dataclass, field, replace
 
 from ..bot.config import DEFAULT_PRESENCE
+from ..bot.storage import StorageConfig
 from ..client import TOKEN_ENV, MissingTokenError
 from ..sso.config import SsoConfig
 
@@ -47,6 +51,8 @@ class PanelConfig:
     button_roles_file: str = "button_roles.json"
     reaction_roles_file: str = "reaction_roles.json"
     presence: str = DEFAULT_PRESENCE
+    # Persistência compartilhada com o bot (JSON/MongoDB/relacional/hybrid).
+    storage: StorageConfig = field(default_factory=StorageConfig)
 
     def __post_init__(self) -> None:
         # O painel sempre pede identify+guilds, mesmo se o ambiente
@@ -78,6 +84,12 @@ class PanelConfig:
             button_roles_file=env.get(BUTTON_ROLES_FILE_ENV) or "button_roles.json",
             reaction_roles_file=env.get(REACTION_ROLES_FILE_ENV) or "reaction_roles.json",
             presence=(env.get(PRESENCE_ENV) or DEFAULT_PRESENCE).strip() or DEFAULT_PRESENCE,
+            storage=StorageConfig.from_env(
+                env,
+                guild_configs_file=env.get(GUILD_CONFIGS_FILE_ENV) or "guild_configs.json",
+                reaction_roles_file=env.get(REACTION_ROLES_FILE_ENV) or "reaction_roles.json",
+                button_roles_file=env.get(BUTTON_ROLES_FILE_ENV) or "button_roles.json",
+            ),
         )
 
     def safe_summary(self) -> dict[str, object]:
@@ -92,6 +104,7 @@ class PanelConfig:
             "button_roles_file": self.button_roles_file,
             "reaction_roles_file": self.reaction_roles_file,
             "presence": self.presence,
+            **self.storage.safe_summary(),
             "bot_token_defined": bool(self.bot_token),
             "client_secret_defined": bool(self.sso.client_secret),
         }

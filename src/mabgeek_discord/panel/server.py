@@ -8,11 +8,11 @@ toda fica em ``PanelApp``; aqui só traduzimos socket ↔ ``handle()``.
 from __future__ import annotations
 
 import logging
+from dataclasses import replace
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
-from ..bot.guilds import GuildConfigService, JsonFileGuildConfigRepository
-from ..bot.reaction_roles import JsonFileReactionRoleRepository
-from ..bot.roles import JsonFileRoleBindingRepository
+from ..bot.guilds import GuildConfigService
+from ..bot.storage import create_repositories
 from ..client import DiscordClient, Transport
 from ..sso.service import SsoService
 from .app import PanelApp
@@ -27,15 +27,22 @@ _MAX_BODY_BYTES = 64 * 1024
 def build_app(config: PanelConfig, *, transport: Transport | None = None) -> PanelApp:
     """Monta o painel a partir da configuração (transporte injetável p/ testes)."""
     sso_service = SsoService(config.sso, transport=transport)
+    # Mesmo backend do bot (JSON/MongoDB/relacional/hybrid, docs/database.md).
+    storage = replace(
+        config.storage,
+        guild_configs_file=config.guild_configs_file,
+        reaction_roles_file=config.reaction_roles_file,
+        button_roles_file=config.button_roles_file,
+    )
+    repositories = create_repositories(storage)
+    logger.info("Persistência do painel: backend %s", repositories.backend)
     panel_service = PanelService(
         config,
         oauth_client=sso_service.oauth,
         bot_client=DiscordClient(config.bot_token, transport=transport),
-        guild_service=GuildConfigService(
-            JsonFileGuildConfigRepository(config.guild_configs_file)
-        ),
-        role_repository=JsonFileRoleBindingRepository(config.button_roles_file),
-        reaction_repository=JsonFileReactionRoleRepository(config.reaction_roles_file),
+        guild_service=GuildConfigService(repositories.guild_configs),
+        role_repository=repositories.button_roles,
+        reaction_repository=repositories.reaction_roles,
     )
     return PanelApp(sso_service=sso_service, panel_service=panel_service)
 
