@@ -7,5 +7,6 @@
 - [Banco de dados e MER](Banco-de-dados-MER.md)
 - [CI/CD e Docker](CI-CD-e-Docker.md)
 - [Monitoramento](Monitoramento.md)
+- [Segurança](Seguranca.md)
 - [Contribuindo e Git Flow](Contribuindo-Git-Flow.md)
 - [Publicar na wiki do GitHub](Publicar-na-wiki-do-GitHub.md)

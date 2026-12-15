@@ -20,6 +20,15 @@ Todas as mudanças relevantes deste projeto são registradas aqui, seguindo
   definitiva). Índice de docs atualizado. Somente documentação.
 
 ### Adicionado
+- Boas práticas de segurança documentadas em `docs/security.md` (e resumo
+  na wiki, `docs/wiki/Seguranca.md`): segredos só por ambiente, rotação
+  de token/segredos expostos, 2FA nas contas do time
+  (GitHub/Discord/Slack/Trello), proteção de branches `main`/`develop`,
+  HTTPS/reverse proxy do painel, permissões mínimas do bot, RBAC e
+  senhas com hash, auditoria, backup de MongoDB/PostgreSQL com
+  restauração testada, dependências atualizadas, SonarQube/CI, resposta
+  a incidente e checklist de segurança para produção. Índice de docs e
+  wiki atualizados. Somente documentação.
 - Wiki do projeto versionada em `docs/wiki/` (Home, Arquitetura/DAS,
   Instalação e VM, Painel e administração, Banco de dados/MER, CI/CD e
   Docker, Monitoramento, Contribuindo/Git Flow e barra lateral), em
