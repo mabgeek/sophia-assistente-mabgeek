@@ -54,9 +54,12 @@ junto ao código.
     painel, healthchecks e bancos, dashboard provisionado.
 12. [Segurança](security.md) — boas práticas: segredos, rotação, 2FA,
    proteção de branches, HTTPS, RBAC, backup e checklist de produção.
-13. [Primeiros passos](getting-started.md) — rodar a CLI para consultar
+13. [Escalabilidade](scalability.md) — plano para 1 milhão de usuários:
+   avaliação atual, sharding, painel stateless, bancos, cache/filas e
+   etapas com gatilhos.
+14. [Primeiros passos](getting-started.md) — rodar a CLI para consultar
    servidores, canais e mensagens.
-14. [API](api.md) — rotas HTTP, CLI, formatos JSON, ambiente, limites e
+15. [API](api.md) — rotas HTTP, CLI, formatos JSON, ambiente, limites e
    teste de saúde/online do bot.
 
 ## Mapa completo
@@ -82,6 +85,7 @@ junto ao código.
 | [data-model.md](data-model.md) | Modelo de dados (proposta p/ Cléo Gomes e Michel Piroutek): MER com UML/Mermaid, MongoDB (coleções, índices, validadores), RBAC usuário → perfis → permissões → funcionalidades, time de desenvolvimento e migração do JSON |
 | [vm-guide.md](vm-guide.md) | Guia completo de instalação na VM (VirtualBox + Ubuntu): rede, SSH, portal, bot + painel, troubleshooting |
 | [admin-area.md](admin-area.md) | Área privada do time: login usuário/senha próprio + RBAC, dashboard de status e auditoria |
+| [scalability.md](scalability.md) | Plano de escala para 1 milhão de usuários: avaliação honesta do estado atual, arquitetura-alvo (sharding do bot, painel stateless/sessões compartilhadas, MongoDB replica set/sharding, PostgreSQL pool/réplicas, cache, filas, rate limits, nuvem, observabilidade/testes de carga) e etapas 10k/100k/1M com gatilhos |
 | [monitoring.md](monitoring.md) | Monitoramento: `/metrics` Prometheus no painel, Grafana com dashboard provisionado, healthchecks e alertas |
 | [docker.md](docker.md) | Docker: Dockerfile + Compose (bot, painel, MongoDB, PostgreSQL), subir/atualizar com um comando, logs e troubleshooting |
 | [ci-cd.md](ci-cd.md) | CI/CD: GitHub Actions (testes, varredura de segredos, artefato baseline) e atualização automática da VM via timer/systemd |

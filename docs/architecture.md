@@ -685,6 +685,20 @@ Nenhum desses itens bloqueia o uso atual na MabGeek; eles definem a ordem
 natural de investimento quando o uso crescer — sem reescrita, graças às
 fronteiras de ports/adapters.
 
+### Requisito: 1 milhão de usuários (plano de escala)
+
+Dohko registrou em 15/12/2026 que a Sophia precisa atender clientes
+simultâneos em escala de **1 milhão de usuários**. Avaliação honesta:
+**hoje ela não está apta para esse volume** (processo único do bot sem
+sharding, sessões do painel em memória, bancos locais/VM, sem
+cache/filas e hospedagem local). O plano completo — arquitetura-alvo
+(sharding com AutoShardedClient, painel stateless com sessões em
+Redis/banco, MongoDB replica set/sharding por `guild_id`, PostgreSQL
+com pool e réplicas de leitura, cache, filas de eventos, rate limits do
+Discord, hospedagem definitiva em nuvem, observabilidade e testes de
+carga) e etapas por faixa (~10 mil, ~100 mil e ~1 milhão de usuários)
+com gatilhos medidos — está em [scalability.md](scalability.md).
+
 ## 10. Limites atuais e planejado
 
 **Limites atuais:** processo único; sessões em memória; agendamento de
@@ -709,3 +723,4 @@ quando a escala pedir (seção 9).
 - [embed-generator.md](embed-generator.md) · [mvp-readonly.md](mvp-readonly.md) — embeds e MVP
 - [docker.md](docker.md) · [ci-cd.md](ci-cd.md) · [monitoring.md](monitoring.md) · [vm-guide.md](vm-guide.md) — operação
 - [development-standard.md](development-standard.md) · [contributing.md](contributing.md) — padrão e processo
+- [scalability.md](scalability.md) — plano de escala para 1 milhão de usuários
