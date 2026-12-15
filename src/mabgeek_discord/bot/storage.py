@@ -45,9 +45,18 @@ from .reaction_roles import (
     ReactionRolePanel,
     ReactionRoleRepository,
 )
+from .admin_users import (
+    AdminUser,
+    AdminUserRepository,
+    JsonFileAdminUserRepository,
+)
+from .audit import (
+    AuditEvent,
+    AuditEventRepository,
+    JsonFileAuditEventRepository,
+    _filter_recent,
+)
 from .registry import (
-    JsonAdminUserRepository,
-    JsonAuditEventRepository,
     JsonDiscordUserRepository,
     JsonEmbedTemplateRepository,
     JsonFeatureRepository,
@@ -56,8 +65,6 @@ from .registry import (
     JsonProfileRepository,
     JsonScheduledMessageRepository,
     JsonTeamMemberRepository,
-    MongoAdminUserRepository,
-    MongoAuditEventRepository,
     MongoDiscordUserRepository,
     MongoEmbedTemplateRepository,
     MongoFeatureRepository,
@@ -66,8 +73,6 @@ from .registry import (
     MongoProfileRepository,
     MongoScheduledMessageRepository,
     MongoTeamMemberRepository,
-    SqlAdminUserRepository,
-    SqlAuditEventRepository,
     SqlDiscordUserRepository,
     SqlEmbedTemplateRepository,
     SqlFeatureRepository,
@@ -102,6 +107,8 @@ class StorageConfig:
     guild_configs_file: str = "guild_configs.json"
     reaction_roles_file: str = "reaction_roles.json"
     button_roles_file: str = "button_roles.json"
+    audit_events_file: str = "audit_events.json"
+    admin_users_file: str = "admin_users.json"
     registry_file: str = "registry.json"
     button_role_bindings: str = ""
 
@@ -152,6 +159,12 @@ class StorageConfig:
             button_roles_file=file_defaults.get(
                 "button_roles_file", "button_roles.json"
             ),
+            audit_events_file=file_defaults.get(
+                "audit_events_file", "audit_events.json"
+            ),
+            admin_users_file=file_defaults.get(
+                "admin_users_file", "admin_users.json"
+            ),
             registry_file=env.get("SOPHIA_REGISTRY_FILE", "").strip()
             or file_defaults.get("registry_file", "registry.json"),
             button_role_bindings=file_defaults.get("button_role_bindings", ""),
@@ -168,26 +181,21 @@ class StorageConfig:
 
 @dataclass(frozen=True)
 class Repositories:
-    """Repositories já ligados ao backend escolhido.
-
-    Além dos três agregados originais, os cadastros/RBAC de
-    ``bot/registry.py`` (time, usuários de administração, perfis,
-    permissões, funcionalidades, usuários Discord, sessões, auditoria,
-    templates e agendamentos) — ver docs/data-model.md.
-    """
+    """Os três repositories já ligados ao backend escolhido."""
 
     guild_configs: GuildConfigRepository
     reaction_roles: ReactionRoleRepository
     button_roles: RoleBindingRepository
     backend: str
+    audit_events: AuditEventRepository | None = None
+    admin_users: AdminUserRepository | None = None
+    # Cadastros/RBAC de bot/registry.py (docs/data-model.md).
     team_members: Any = None
-    admin_users: Any = None
     profiles: Any = None
     permissions: Any = None
     features: Any = None
     users: Any = None
     panel_sessions: Any = None
-    audit_events: Any = None
     embed_templates: Any = None
     scheduled_messages: Any = None
 
@@ -282,6 +290,38 @@ class MongoRoleBindingRepository(_MongoCollectionRepo):
         return sorted(bindings, key=lambda b: b.custom_id)
 
 
+class MongoAuditEventRepository(_MongoCollectionRepo):
+    """Evento de auditoria como documento ``{_id: event_id, ...event}``."""
+
+    def append(self, event: AuditEvent) -> None:
+        self._save_doc(event.id, event.to_dict())
+
+    def list_recent(self, *, limit=100, action=None, guild_id=None):
+        events = [AuditEvent.from_dict(doc) for doc in self._all_docs()]
+        return _filter_recent(events, limit=limit, action=action, guild_id=guild_id)
+
+    def count(self) -> int:
+        return len(self._all_docs())
+
+
+class MongoAdminUserRepository(_MongoCollectionRepo):
+    """Conta admin como documento ``{_id: username, ...user}`` (só hash)."""
+
+    def get(self, username):
+        doc = self._get_doc(username)
+        return AdminUser.from_dict(doc) if doc else None
+
+    def save(self, user):
+        self._save_doc(user.username, user.to_dict())
+
+    def delete(self, username):
+        return self._delete_doc(username)
+
+    def list_all(self):
+        users = [AdminUser.from_dict(doc) for doc in self._all_docs()]
+        return sorted(users, key=lambda u: u.username)
+
+
 def _binding_from_dict(data: Mapping[str, Any]) -> RoleBinding:
     return RoleBinding(
         custom_id=str(data["custom_id"]),
@@ -316,14 +356,14 @@ class _SqlStore:
                 ("guild_configs", "BIGINT"),
                 ("reaction_role_panels", "TEXT"),
                 ("button_role_bindings", "TEXT"),
-                ("team_members", "TEXT"),
+                ("audit_events", "TEXT"),
                 ("admin_users", "TEXT"),
+                ("team_members", "TEXT"),
                 ("profiles", "TEXT"),
                 ("permissions", "TEXT"),
                 ("features", "TEXT"),
                 ("users", "TEXT"),
                 ("panel_sessions", "TEXT"),
-                ("audit_events", "TEXT"),
                 ("embed_templates", "TEXT"),
                 ("scheduled_messages", "TEXT"),
             ):
@@ -453,6 +493,46 @@ class SqlRoleBindingRepository:
         return sorted(bindings, key=lambda b: b.custom_id)
 
 
+class SqlAuditEventRepository:
+    """Auditoria tabular (quem/quando/ação consultáveis no relacional)."""
+
+    def __init__(self, store: _SqlStore) -> None:
+        self._store = store
+
+    def append(self, event: AuditEvent) -> None:
+        self._store.save("audit_events", event.id, event.guild_id, event.to_dict())
+
+    def list_recent(self, *, limit=100, action=None, guild_id=None):
+        events = [
+            AuditEvent.from_dict(doc) for doc in self._store.list_all("audit_events")
+        ]
+        return _filter_recent(events, limit=limit, action=action, guild_id=guild_id)
+
+    def count(self) -> int:
+        return len(self._store.list_all("audit_events"))
+
+
+class SqlAdminUserRepository:
+    """Contas admin no relacional (só hash de senha, nunca texto puro)."""
+
+    def __init__(self, store: _SqlStore) -> None:
+        self._store = store
+
+    def get(self, username):
+        doc = self._store.get("admin_users", username)
+        return AdminUser.from_dict(doc) if doc else None
+
+    def save(self, user):
+        self._store.save("admin_users", user.username, None, user.to_dict())
+
+    def delete(self, username):
+        return self._store.delete("admin_users", username)
+
+    def list_all(self):
+        users = [AdminUser.from_dict(d) for d in self._store.list_all("admin_users")]
+        return sorted(users, key=lambda u: u.username)
+
+
 def _sql_store(database_url: str) -> _SqlStore:
     parsed = urlparse(database_url)
     scheme = parsed.scheme.lower()
@@ -500,6 +580,8 @@ def create_repositories(
                 config.button_roles_file, config.button_role_bindings
             ),
             backend=backend,
+            audit_events=JsonFileAuditEventRepository(config.audit_events_file),
+            admin_users=JsonFileAdminUserRepository(config.admin_users_file),
             **_json_registry(config.registry_file),
         )
     database = None
@@ -518,6 +600,8 @@ def create_repositories(
                 database["button_role_bindings"]
             ),
             backend=backend,
+            audit_events=MongoAuditEventRepository(database["audit_events"]),
+            admin_users=MongoAdminUserRepository(database["admin_users"]),
             **_mongo_registry(database),
         )
     if backend == "sql":
@@ -527,16 +611,21 @@ def create_repositories(
             reaction_roles=SqlReactionRoleRepository(store),
             button_roles=SqlRoleBindingRepository(store),
             backend=backend,
+            audit_events=SqlAuditEventRepository(store),
+            admin_users=SqlAdminUserRepository(store),
             **_sql_registry(store),
         )
     # hybrid: documentos no MongoDB, botões tabulares no relacional.
-    # Cadastros/RBAC são documentos: ficam no MongoDB.
     assert store is not None
     return Repositories(
         guild_configs=MongoGuildConfigRepository(database["guild_configs"]),
         reaction_roles=MongoReactionRoleRepository(database["reaction_role_panels"]),
         button_roles=SqlRoleBindingRepository(store),
         backend=backend,
+        # Auditoria é tabular/consultável: vai para o relacional no hybrid.
+        audit_events=SqlAuditEventRepository(store),
+        admin_users=SqlAdminUserRepository(store),
+        # Cadastros/RBAC são documentos: ficam no MongoDB.
         **_mongo_registry(database),
     )
 
@@ -544,13 +633,11 @@ def create_repositories(
 def _json_registry(path: str) -> dict[str, Any]:
     return {
         "team_members": JsonTeamMemberRepository(path),
-        "admin_users": JsonAdminUserRepository(path),
         "profiles": JsonProfileRepository(path),
         "permissions": JsonPermissionRepository(path),
         "features": JsonFeatureRepository(path),
         "users": JsonDiscordUserRepository(path),
         "panel_sessions": JsonPanelSessionRepository(path),
-        "audit_events": JsonAuditEventRepository(path),
         "embed_templates": JsonEmbedTemplateRepository(path),
         "scheduled_messages": JsonScheduledMessageRepository(path),
     }
@@ -559,13 +646,11 @@ def _json_registry(path: str) -> dict[str, Any]:
 def _mongo_registry(database: Any) -> dict[str, Any]:
     return {
         "team_members": MongoTeamMemberRepository(database["team_members"]),
-        "admin_users": MongoAdminUserRepository(database["admin_users"]),
         "profiles": MongoProfileRepository(database["profiles"]),
         "permissions": MongoPermissionRepository(database["permissions"]),
         "features": MongoFeatureRepository(database["features"]),
         "users": MongoDiscordUserRepository(database["users"]),
         "panel_sessions": MongoPanelSessionRepository(database["panel_sessions"]),
-        "audit_events": MongoAuditEventRepository(database["audit_events"]),
         "embed_templates": MongoEmbedTemplateRepository(
             database["embed_templates"]
         ),
@@ -578,13 +663,11 @@ def _mongo_registry(database: Any) -> dict[str, Any]:
 def _sql_registry(store: _SqlStore) -> dict[str, Any]:
     return {
         "team_members": SqlTeamMemberRepository(store),
-        "admin_users": SqlAdminUserRepository(store),
         "profiles": SqlProfileRepository(store),
         "permissions": SqlPermissionRepository(store),
         "features": SqlFeatureRepository(store),
         "users": SqlDiscordUserRepository(store),
         "panel_sessions": SqlPanelSessionRepository(store),
-        "audit_events": SqlAuditEventRepository(store),
         "embed_templates": SqlEmbedTemplateRepository(store),
         "scheduled_messages": SqlScheduledMessageRepository(store),
     }

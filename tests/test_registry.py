@@ -8,26 +8,22 @@ import copy
 
 import pytest
 
+from mabgeek_discord.bot.admin_users import AdminUser, hash_password, verify_password
+from mabgeek_discord.bot.audit import AuditEvent
 from mabgeek_discord.bot.registry import (
-    AdminAuthService,
-    AuditEvent,
     AuthorizationService,
     EmbedTemplate,
-    InMemoryAdminUserRepository,
     InMemoryFeatureRepository,
     InMemoryPermissionRepository,
     InMemoryProfileRepository,
     InMemoryTeamMemberRepository,
     JsonTeamMemberRepository,
-    MongoAdminUserRepository,
     MongoTeamMemberRepository,
     ScheduledMessage,
     TeamMember,
     TeamRole,
-    hash_password,
     seed_rbac,
     team_member_by_discord,
-    verify_password,
 )
 from mabgeek_discord.bot.storage import StorageConfig, create_repositories
 
@@ -75,49 +71,40 @@ def _seeded():
     return features, permissions, profiles, counts
 
 
-def test_password_hash_round_trip_and_rejects_short():
-    password_hash = hash_password(PASSWORD, iterations=1_000)
-    assert password_hash.startswith("pbkdf2_sha256$1000$")
+def test_admin_password_is_only_stored_as_hash():
+    password_hash = hash_password(PASSWORD)
+    assert password_hash.startswith("pbkdf2_sha256$")
     assert PASSWORD not in password_hash
     assert verify_password(PASSWORD, password_hash)
     assert not verify_password("outra-senha-qualquer", password_hash)
-    assert not verify_password(PASSWORD, "texto-puro")
-    with pytest.raises(ValueError):
-        hash_password("curta")
-
-
-def test_admin_auth_create_authenticate_and_unique_username():
-    users = InMemoryAdminUserRepository()
-    service = AdminAuthService(users)
-    user = service.create_admin("Dohko", PASSWORD, profile_ids=["admin"])
-    assert user.username == "dohko"
+    user = AdminUser(
+        username="admin.exemplo", password_hash=password_hash, profile="admin"
+    )
     assert "password_hash" not in user.public_dict()
-    with pytest.raises(ValueError):
-        service.create_admin("dohko", PASSWORD)
-    assert service.authenticate("dohko", "senha-errada-123") is None
-    logged = service.authenticate("DOHKO", PASSWORD)
-    assert logged is not None and logged.last_login_at
-    changed = service.change_password(user.id, "nova-senha-forte-456")
-    assert verify_password("nova-senha-forte-456", changed.password_hash)
 
 
 def test_rbac_user_profiles_permissions_features():
     features, permissions, profiles, counts = _seeded()
-    assert counts == {"features": 13, "permissions": 5, "profiles": 4}
+    assert counts == {"features": 13, "permissions": 6, "profiles": 6}
     # Seed é idempotente (upsert por código).
     seed_rbac(features, permissions, profiles)
-    assert len(profiles.list_all()) == 4
+    assert len(profiles.list_all()) == 6
 
-    users = InMemoryAdminUserRepository()
-    admin = AdminAuthService(users).create_admin(
-        "admin.exemplo", PASSWORD, profile_ids=["admin"]
+    # Usuário de administração existente (bot/admin_users.py): perfil único.
+    admin = AdminUser(
+        username="admin.exemplo",
+        password_hash=hash_password(PASSWORD),
+        profile="admin",
     )
-    viewer = AdminAuthService(users).create_admin(
-        "viewer.exemplo", PASSWORD, profile_ids=["viewer"]
+    viewer = AdminUser(
+        username="viewer.exemplo",
+        password_hash=hash_password(PASSWORD),
+        profile="viewer",
     )
     authz = AuthorizationService(profiles, permissions, features)
     assert authz.can(admin, "team.manage")
     assert authz.can(admin, "embeds.schedule")
+    assert authz.can(admin, "events.view")
     assert authz.can(viewer, "dashboard.view")
     assert not authz.can(viewer, "guild_config.edit")
     assert not authz.can(viewer, "admin_users.manage")
@@ -152,10 +139,6 @@ def test_mongo_repositories_round_trip_with_dates():
     assert not isinstance(doc["created_at"], str)
     assert members.get("tm-1").name == "Pessoa Exemplo"
 
-    users = MongoAdminUserRepository(database["admin_users"])
-    user = AdminAuthService(users).create_admin("admin.exemplo", PASSWORD)
-    assert users.get_by_username("admin.exemplo").id == user.id
-    assert PASSWORD not in str(database["admin_users"].docs)
 
 
 def test_json_and_sql_backends_via_factory(tmp_path):
@@ -176,13 +159,17 @@ def test_json_and_sql_backends_via_factory(tmp_path):
         )
     )
     seed_rbac(sql_repos.features, sql_repos.permissions, sql_repos.profiles)
-    user = AdminAuthService(sql_repos.admin_users).create_admin(
-        "admin.exemplo", PASSWORD
+    user = AdminUser(
+        username="admin.exemplo",
+        password_hash=hash_password(PASSWORD),
+        profile="admin",
     )
+    sql_repos.admin_users.save(user)
+    assert sql_repos.admin_users.get("admin.exemplo").profile == "admin"
     authz = AuthorizationService(
         sql_repos.profiles, sql_repos.permissions, sql_repos.features
     )
-    assert authz.can(user, "audit.view")
+    assert authz.can(user, "events.view")
 
 
 def test_mongodb_backend_via_factory_wires_registry():
@@ -193,10 +180,10 @@ def test_mongodb_backend_via_factory_wires_registry():
     )
     seed_rbac(repos.features, repos.permissions, repos.profiles)
     assert len(database["features"].docs) == 13
-    repos.audit_events.save(
-        AuditEvent(id="evt-1", type="config_update", guild_id="123456789012345678")
+    repos.audit_events.append(
+        AuditEvent(id="evt-1", action="config_update", guild_id=123456789012345678)
     )
-    assert repos.audit_events.get("evt-1").type == "config_update"
+    assert repos.audit_events.list_recent()[0].action == "config_update"
     repos.embed_templates.save(
         EmbedTemplate(id="tpl-1", name="Anúncio", payload={"embeds": []})
     )

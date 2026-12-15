@@ -189,37 +189,35 @@ const collections = {
     ],
   },
 
+  // Auditoria existente (bot/audit.py): occurred_at/actor/action.
   audit_events: {
     validator: {
       $jsonSchema: {
         bsonType: "object",
-        required: ["created_at", "type"],
+        required: ["id", "occurred_at", "action"],
         properties: {
-          created_at: { bsonType: "date" },
-          type: { bsonType: "string", pattern: "^[a-z][a-z0-9_]*$" },
-          actor_user_id: snowflakeTextOrNull,
-          team_member_id: stringOrNull,
-          guild_id: snowflakeTextOrNull,
+          id: { bsonType: "string", minLength: 1 },
+          occurred_at: { bsonType: ["date", "string"] },
+          actor_id: { bsonType: "string" },
+          actor_name: { bsonType: "string" },
+          action: { bsonType: "string", minLength: 1 },
+          guild_id: snowflakeOrNull,
           details: { bsonType: "object" },
         },
       },
     },
     indexes: [
       {
-        keys: { guild_id: 1, created_at: -1 },
-        options: { name: "guild_created_at" },
+        keys: { guild_id: 1, occurred_at: -1 },
+        options: { name: "guild_occurred_at" },
       },
       {
-        keys: { actor_user_id: 1, created_at: -1 },
-        options: { name: "actor_created_at" },
+        keys: { actor_id: 1, occurred_at: -1 },
+        options: { name: "actor_occurred_at" },
       },
       {
-        keys: { team_member_id: 1, created_at: -1 },
-        options: { name: "team_member_created_at" },
-      },
-      {
-        keys: { type: 1, created_at: -1 },
-        options: { name: "type_created_at" },
+        keys: { action: 1, occurred_at: -1 },
+        options: { name: "action_occurred_at" },
       },
     ],
   },
@@ -352,16 +350,16 @@ const collections = {
     ],
   },
 
-  // Usuário de administração: login usuário/senha, senha só como hash
-  // PBKDF2 (nunca texto puro). Sem usuário semeado: crie com
-  // `python -m mabgeek_discord admin-create <username>`.
+  // Usuário de administração existente (bot/admin_users.py): _id é o
+  // username, profile é único e a senha só existe como hash PBKDF2.
+  // Sem usuário semeado: crie com
+  // `python -m mabgeek_discord panel-admin create <username>`.
   admin_users: {
     validator: {
       $jsonSchema: {
         bsonType: "object",
-        required: ["id", "username", "password_hash", "profile_ids", "active"],
+        required: ["username", "password_hash", "profile"],
         properties: {
-          id: { bsonType: "string", minLength: 1 },
           username: {
             bsonType: "string",
             pattern: "^[a-z0-9][a-z0-9_.-]{2,63}$",
@@ -370,26 +368,23 @@ const collections = {
             bsonType: "string",
             pattern: "^pbkdf2_sha256\\$[0-9]+\\$[^$]+\\$[^$]+$",
           },
-          profile_ids: {
-            bsonType: "array",
-            items: { bsonType: "string", pattern: "^[a-z][a-z0-9_.-]*$" },
+          disabled: { bsonType: "bool" },
+          profile: {
+            enum: ["admin", "operator", "auditor", "viewer",
+                   "developer", "project_manager"],
           },
-          team_member_id: stringOrNull,
-          active: { bsonType: "bool" },
-          created_at: { bsonType: "date" },
-          updated_at: { bsonType: "date" },
-          last_login_at: { bsonType: ["date", "null"] },
+          permissions: {
+            bsonType: "array",
+            items: { bsonType: "string" },
+          },
+          created_at: { bsonType: ["date", "string"] },
+          created_by: { bsonType: "string" },
         },
       },
     },
     indexes: [
-      {
-        keys: { username: 1 },
-        options: { name: "username_unique", unique: true },
-      },
-      { keys: { profile_ids: 1 }, options: { name: "profile_ids_1" } },
-      { keys: { team_member_id: 1 }, options: { name: "team_member_id_1" } },
-      { keys: { active: 1 }, options: { name: "active_1" } },
+      { keys: { profile: 1 }, options: { name: "profile_1" } },
+      { keys: { disabled: 1 }, options: { name: "disabled_1" } },
     ],
   },
 
@@ -503,7 +498,7 @@ const now = new Date();
 const featureCatalog = [
   ["dashboard.view", "Ver dashboard de status"],
   ["monitoring.view", "Ver monitoramento"],
-  ["audit.view", "Ver registro de eventos/auditoria"],
+  ["events.view", "Ver registro de eventos/auditoria"],
   ["team.view", "Ver time de desenvolvimento"],
   ["team.manage", "Gerenciar time de desenvolvimento"],
   ["admin_users.manage", "Gerenciar usuários de administração"],
@@ -535,7 +530,8 @@ const permissionCatalog = [
   ["team.view", "Visualizar time", ["team.view"]],
   ["team.manage", "Gerenciar time e acessos",
     ["team.view", "team.manage", "admin_users.manage"]],
-  ["audit.view", "Visualizar auditoria", ["audit.view"]],
+  ["events.view", "Visualizar auditoria", ["events.view"]],
+  ["users.manage", "Gerenciar usuários", ["users.manage"]],
 ];
 for (const [id, name, featureIds] of permissionCatalog) {
   sophiaDb.getCollection("permissions").updateOne(
@@ -552,10 +548,13 @@ for (const [id, name, featureIds] of permissionCatalog) {
 }
 const profileCatalog = [
   ["admin", "Administrador",
-    ["panel.view", "panel.edit", "team.manage", "audit.view"]],
-  ["developer", "Desenvolvedor", ["panel.view", "panel.edit", "audit.view"]],
+    ["panel.view", "panel.edit", "team.manage", "events.view",
+     "users.manage"]],
+  ["operator", "Operador", ["panel.view", "events.view"]],
+  ["auditor", "Auditor", ["events.view"]],
+  ["developer", "Desenvolvedor", ["panel.view", "panel.edit", "events.view"]],
   ["project_manager", "Gerente de projetos",
-    ["panel.view", "team.view", "audit.view"]],
+    ["panel.view", "team.view", "events.view"]],
   ["viewer", "Somente leitura", ["panel.view"]],
 ];
 for (const [id, name, permissionIds] of profileCatalog) {

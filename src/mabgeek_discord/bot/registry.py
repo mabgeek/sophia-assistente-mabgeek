@@ -1,13 +1,14 @@
 """Cadastros e controle de acesso (RBAC) da Sophia — entidades e repositories.
 
 Modelo (docs/data-model.md): **Usuário** de administração (login
-usuário/senha, senha só como hash PBKDF2) tem **perfis**; **perfil** tem
-**permissões**; **permissão** libera **funcionalidades**. O usuário de
-administração pode estar ligado a um **membro do time de desenvolvimento**
-(cadastro organizacional: nome, papel/função, contatos de trabalho e IDs
-Discord/GitHub/Slack/Trello). Também ficam aqui as entidades propostas no
-MER: usuário Discord do painel, sessão, evento/auditoria, template e
-agendamento de embed.
+usuário/senha em ``bot/admin_users.py``, senha só como hash PBKDF2) tem
+**perfil**; **perfil** tem **permissões**; **permissão** libera
+**funcionalidades**. Aqui ficam o catálogo RBAC (perfis/permissões/
+funcionalidades como entidades persistidas), o **membro do time de
+desenvolvimento** (cadastro organizacional: nome, papel/função, contatos
+de trabalho e IDs Discord/GitHub/Slack/Trello) e as demais entidades do
+MER: usuário Discord do painel, sessão, template e agendamento de embed.
+Evento/auditoria é ``bot/audit.py``.
 
 Camadas (Ports & Adapters): entidades puras + repositories em memória,
 JSON local (fallback), MongoDB e relacional — a fábrica em
@@ -17,16 +18,12 @@ Nenhum segredo aqui: senha só como hash, token só criptografado/hash.
 
 from __future__ import annotations
 
-import base64
-import hashlib
-import hmac
 import json
 import re
-import secrets
 import threading
 import uuid
 from collections.abc import Iterable
-from dataclasses import dataclass, field, replace
+from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from enum import Enum
 from pathlib import Path
@@ -289,110 +286,6 @@ class Profile:
         )
 
 
-# --- Senha de administração (hash PBKDF2, stdlib) ------------------------------
-
-_PBKDF2_ITERATIONS = 600_000
-MIN_PASSWORD_LENGTH = 12
-
-
-def hash_password(password: str, *, iterations: int = _PBKDF2_ITERATIONS) -> str:
-    """Hash de senha ``pbkdf2_sha256$iterações$salt$hash`` (base64).
-
-    A senha em texto puro nunca é guardada nem logada.
-    """
-    if not isinstance(password, str) or len(password) < MIN_PASSWORD_LENGTH:
-        raise ValueError(
-            f"senha de administração deve ter pelo menos {MIN_PASSWORD_LENGTH} caracteres."
-        )
-    salt = secrets.token_bytes(16)
-    digest = hashlib.pbkdf2_hmac(
-        "sha256", password.encode("utf-8"), salt, iterations
-    )
-    return "pbkdf2_sha256${}${}${}".format(
-        iterations,
-        base64.b64encode(salt).decode("ascii"),
-        base64.b64encode(digest).decode("ascii"),
-    )
-
-
-def verify_password(password: str, password_hash: str) -> bool:
-    """Confere a senha contra o hash guardado (tempo constante)."""
-    try:
-        scheme, iterations, salt_b64, digest_b64 = password_hash.split("$", 3)
-        if scheme != "pbkdf2_sha256":
-            return False
-        salt = base64.b64decode(salt_b64)
-        expected = base64.b64decode(digest_b64)
-        digest = hashlib.pbkdf2_hmac(
-            "sha256", password.encode("utf-8"), salt, int(iterations)
-        )
-    except (ValueError, TypeError):
-        return False
-    return hmac.compare_digest(digest, expected)
-
-
-@dataclass(frozen=True)
-class AdminUser:
-    """Usuário de administração (login usuário/senha da área do time).
-
-    Tem **perfis** (RBAC) e pode estar ligado a um membro do time.
-    ``password_hash`` é só o hash PBKDF2; nunca exponha em API/log
-    (use :meth:`public_dict`).
-    """
-
-    id: str
-    username: str
-    password_hash: str
-    profile_ids: tuple[str, ...] = ()
-    team_member_id: str | None = None
-    active: bool = True
-    created_at: str = field(default_factory=now_iso)
-    updated_at: str = field(default_factory=now_iso)
-    last_login_at: str | None = None
-
-    def __post_init__(self) -> None:
-        if not self.id.strip():
-            raise ValueError("usuário de administração precisa de id.")
-        if not _USERNAME_RE.match(self.username):
-            raise ValueError(
-                f"username inválido: {self.username!r} "
-                "(3–64, minúsculas/dígitos/._-)"
-            )
-        if not self.password_hash.startswith("pbkdf2_sha256$"):
-            raise ValueError("password_hash deve ser hash PBKDF2 (nunca senha pura).")
-        _codes(self.profile_ids, "perfil")
-
-    def public_dict(self) -> dict[str, Any]:
-        """Visão segura para API/log: sem o hash da senha."""
-        data = self.to_dict()
-        data.pop("password_hash", None)
-        return data
-
-    def to_dict(self) -> dict[str, Any]:
-        return {
-            "id": self.id, "username": self.username,
-            "password_hash": self.password_hash,
-            "profile_ids": list(self.profile_ids),
-            "team_member_id": self.team_member_id, "active": self.active,
-            "created_at": self.created_at, "updated_at": self.updated_at,
-            "last_login_at": self.last_login_at,
-        }
-
-    @classmethod
-    def from_dict(cls, data: dict[str, Any]) -> AdminUser:
-        return cls(
-            id=str(data["id"]),
-            username=str(data["username"]).strip().lower(),
-            password_hash=str(data["password_hash"]),
-            profile_ids=_codes(data.get("profile_ids"), "perfil"),
-            team_member_id=_optional_text(data.get("team_member_id")),
-            active=bool(data.get("active", True)),
-            created_at=_iso(data.get("created_at")) or now_iso(),
-            updated_at=_iso(data.get("updated_at")) or now_iso(),
-            last_login_at=_iso(data.get("last_login_at")),
-        )
-
-
 @dataclass(frozen=True)
 class DiscordUserRecord:
     """Identidade Discord que fez login no painel (SSO identify/guilds)."""
@@ -475,44 +368,6 @@ class PanelSessionRecord:
             access_token_ciphertext=_optional_text(
                 data.get("access_token_ciphertext")
             ),
-        )
-
-
-@dataclass(frozen=True)
-class AuditEvent:
-    """Registro de evento/auditoria (append-only): quem fez o quê, quando."""
-
-    id: str
-    type: str
-    created_at: str = field(default_factory=now_iso)
-    actor_user_id: str | None = None
-    team_member_id: str | None = None
-    guild_id: str | None = None
-    details: dict[str, Any] = field(default_factory=dict)
-
-    def __post_init__(self) -> None:
-        if not self.id.strip() or not _EVENT_TYPE_RE.match(self.type):
-            raise ValueError(f"evento inválido: id={self.id!r} type={self.type!r}")
-        _snowflake_text(self.actor_user_id, "actor_user_id", required=False)
-        _snowflake_text(self.guild_id, "guild_id", required=False)
-
-    def to_dict(self) -> dict[str, Any]:
-        return {
-            "id": self.id, "type": self.type, "created_at": self.created_at,
-            "actor_user_id": self.actor_user_id,
-            "team_member_id": self.team_member_id, "guild_id": self.guild_id,
-            "details": dict(self.details),
-        }
-
-    @classmethod
-    def from_dict(cls, data: dict[str, Any]) -> AuditEvent:
-        return cls(
-            id=str(data["id"]), type=str(data["type"]),
-            created_at=_iso(data.get("created_at")) or now_iso(),
-            actor_user_id=_optional_text(data.get("actor_user_id")),
-            team_member_id=_optional_text(data.get("team_member_id")),
-            guild_id=_optional_text(data.get("guild_id")),
-            details=dict(data.get("details") or {}),
         )
 
 
@@ -619,7 +474,7 @@ class ScheduledMessage:
 FEATURE_CATALOG: tuple[Feature, ...] = (
     Feature("dashboard.view", "Ver dashboard de status"),
     Feature("monitoring.view", "Ver monitoramento"),
-    Feature("audit.view", "Ver registro de eventos/auditoria"),
+    Feature("events.view", "Ver registro de eventos/auditoria"),
     Feature("team.view", "Ver time de desenvolvimento"),
     Feature("team.manage", "Gerenciar time de desenvolvimento"),
     Feature("admin_users.manage", "Gerenciar usuários de administração"),
@@ -648,22 +503,32 @@ PERMISSION_CATALOG: tuple[Permission, ...] = (
         "team.manage", "Gerenciar time e acessos",
         ("team.view", "team.manage", "admin_users.manage"),
     ),
-    Permission("audit.view", "Visualizar auditoria", ("audit.view",)),
+    Permission("events.view", "Visualizar auditoria", ("events.view",)),
+    Permission("users.manage", "Gerenciar usuários", ("users.manage",)),
 )
 
 PROFILE_CATALOG: tuple[Profile, ...] = (
     Profile(
         "admin", "Administrador",
-        ("panel.view", "panel.edit", "team.manage", "audit.view"),
+        ("panel.view", "panel.edit", "team.manage", "events.view",
+         "users.manage"),
         "Acesso total à área do time.",
     ),
     Profile(
+        "operator", "Operador", ("panel.view", "events.view"),
+        "Perfil já usado pela área de administração (bot/admin_users.py).",
+    ),
+    Profile(
+        "auditor", "Auditor", ("events.view",),
+        "Perfil já usado pela área de administração (bot/admin_users.py).",
+    ),
+    Profile(
         "developer", "Desenvolvedor",
-        ("panel.view", "panel.edit", "audit.view"),
+        ("panel.view", "panel.edit", "events.view"),
     ),
     Profile(
         "project_manager", "Gerente de projetos",
-        ("panel.view", "team.view", "audit.view"),
+        ("panel.view", "team.view", "events.view"),
     ),
     Profile("viewer", "Somente leitura", ("panel.view",)),
 )
@@ -691,56 +556,6 @@ def seed_rbac(features: Any, permissions: Any, profiles: Any) -> dict[str, int]:
 # --- Serviços -------------------------------------------------------------------
 
 
-class AdminAuthService:
-    """Cadastro/autenticação de usuários de administração (usuário/senha)."""
-
-    def __init__(self, admin_users: Any) -> None:
-        self._users = admin_users
-
-    def create_admin(
-        self,
-        username: str,
-        password: str,
-        *,
-        profile_ids: Iterable[str] = ("admin",),
-        team_member_id: str | None = None,
-    ) -> AdminUser:
-        """Cria usuário com senha em hash. Username é único (minúsculas)."""
-        normalized = str(username or "").strip().lower()
-        if self._users.get_by_username(normalized) is not None:
-            raise ValueError(f"username já existe: {normalized!r}")
-        user = AdminUser(
-            id=new_id("adm"),
-            username=normalized,
-            password_hash=hash_password(password),
-            profile_ids=_codes(profile_ids, "perfil"),
-            team_member_id=team_member_id,
-        )
-        self._users.save(user)
-        return user
-
-    def authenticate(self, username: str, password: str) -> AdminUser | None:
-        """Confere usuário/senha; None se inválido ou usuário inativo."""
-        user = self._users.get_by_username(str(username or "").strip().lower())
-        if user is None or not user.active:
-            return None
-        if not verify_password(password, user.password_hash):
-            return None
-        updated = replace(user, last_login_at=now_iso(), updated_at=now_iso())
-        self._users.save(updated)
-        return updated
-
-    def change_password(self, user_id: str, new_password: str) -> AdminUser:
-        user = self._users.get(user_id)
-        if user is None:
-            raise ValueError(f"usuário de administração não encontrado: {user_id!r}")
-        updated = replace(
-            user, password_hash=hash_password(new_password), updated_at=now_iso()
-        )
-        self._users.save(updated)
-        return updated
-
-
 class AuthorizationService:
     """RBAC: usuário → perfis → permissões → funcionalidades."""
 
@@ -749,12 +564,20 @@ class AuthorizationService:
         self._permissions = permissions
         self._features = features
 
-    def effective_feature_ids(self, user: AdminUser) -> frozenset[str]:
-        """Funcionalidades liberadas para o usuário (só itens ativos)."""
-        if not user.active:
+    def effective_feature_ids(self, user: Any) -> frozenset[str]:
+        """Funcionalidades liberadas para o usuário (só itens ativos).
+
+        Aceita o ``AdminUser`` de ``bot/admin_users.py`` (``profile``
+        único + ``disabled``) e qualquer objeto com ``profile_ids``.
+        """
+        if getattr(user, "disabled", False) or not getattr(user, "active", True):
             return frozenset()
+        profile_ids = getattr(user, "profile_ids", None)
+        if not profile_ids:
+            single = getattr(user, "profile", "")
+            profile_ids = (single,) if single else ()
         feature_ids: set[str] = set()
-        for profile_id in user.profile_ids:
+        for profile_id in profile_ids:
             profile = self._profiles.get(profile_id)
             if profile is None or not profile.active:
                 continue
@@ -768,7 +591,7 @@ class AuthorizationService:
                         feature_ids.add(feature_id)
         return frozenset(feature_ids)
 
-    def can(self, user: AdminUser, feature_id: str) -> bool:
+    def can(self, user: Any, feature_id: str) -> bool:
         """True se algum perfil do usuário libera a funcionalidade."""
         return _code(feature_id, "funcionalidade") in self.effective_feature_ids(user)
 
@@ -962,13 +785,11 @@ def _concrete(base: type, entity: type, collection: str, name: str) -> type:
 
 _ENTITIES = (
     ("TeamMember", TeamMember, "team_members"),
-    ("AdminUser", AdminUser, "admin_users"),
     ("Profile", Profile, "profiles"),
     ("Permission", Permission, "permissions"),
     ("Feature", Feature, "features"),
     ("DiscordUser", DiscordUserRecord, "users"),
     ("PanelSession", PanelSessionRecord, "panel_sessions"),
-    ("AuditEvent", AuditEvent, "audit_events"),
     ("EmbedTemplate", EmbedTemplate, "embed_templates"),
     ("ScheduledMessage", ScheduledMessage, "scheduled_messages"),
 )
@@ -998,15 +819,3 @@ def _find_by(repository: Any, attr: str, value: Any) -> Any | None:
 def team_member_by_discord(repository: Any, discord_user_id: str) -> TeamMember | None:
     """Membro do time ligado a um usuário Discord (ou None)."""
     return _find_by(repository, "discord_user_id", str(discord_user_id))
-
-
-# Busca por username nos repositories de AdminUser (interface do serviço).
-def _admin_get_by_username(self: Any, username: str) -> AdminUser | None:
-    return _find_by(self, "username", str(username).strip().lower())
-
-
-for _cls_name in (
-    "InMemoryAdminUserRepository", "JsonAdminUserRepository",
-    "MongoAdminUserRepository", "SqlAdminUserRepository",
-):
-    globals()[_cls_name].get_by_username = _admin_get_by_username

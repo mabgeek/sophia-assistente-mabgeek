@@ -22,17 +22,25 @@ Todas as mudanças relevantes deste projeto são registradas aqui, seguindo
 ### Adicionado
 - Modelo de dados e RBAC: proposta de MER + MongoDB em
   `docs/data-model.md` (para Cléo Gomes e Michel Piroutek definirem
-  MER/SGBD) e entidades/repositories implementados em
-  `bot/registry.py` — time de desenvolvimento, usuários de administração
-  (usuário/senha só como hash PBKDF2), perfis, permissões e
-  funcionalidades (usuário tem perfis, perfil tem permissões, permissão
-  libera funcionalidade), usuários Discord, sessões, auditoria,
-  templates e agendamentos de embed — ligados ao MongoDB pela fábrica de
-  `bot/storage.py` (fallback JSON/SQL). Scripts idempotentes em
-  `deploy/mongodb/` (coleções, validadores JSON Schema, índices e seed do
-  catálogo RBAC, sem criar usuário/senha) e comandos de CLI `rbac-seed` e
-  `admin-create` (senha pedida sem aparecer). Testes com fakes, sem banco
-  real.
+  MER/SGBD) e entidades/repositories em `bot/registry.py` — time de
+  desenvolvimento, perfis, permissões e funcionalidades (usuário tem
+  perfil, perfil tem permissões, permissão libera funcionalidade),
+  usuários Discord, sessões, templates e agendamentos de embed — ligados
+  ao MongoDB pela fábrica de `bot/storage.py` (fallback JSON/SQL),
+  complementando usuários de administração/auditoria da área do time.
+  Scripts idempotentes em `deploy/mongodb/` (coleções, validadores JSON
+  Schema, índices e seed do catálogo RBAC, sem criar usuário/senha) e
+  comando de CLI `rbac-seed`. Testes com fakes, sem banco real.
+- Área de administração do time no painel (visão privada): login
+  usuário/senha próprios de cada membro (hash PBKDF2 com salt, sem
+  texto puro, bloqueio por tentativas, CLI `panel-admin`) e/ou SSO
+  Discord por `SOPHIA_ADMIN_USER_IDS` (sem senha compartilhada), RBAC
+  usuário→perfil→permissões por funcionalidade
+  (`dashboard.view`/`events.view`/`users.manage`), dashboard de status
+  (painel/bot/bancos/métricas), visão geral de servidores/configurações
+  e registro de eventos/auditoria de tudo que acontece no painel
+  (quem fez o quê, quando), persistido no mesmo backend
+  (JSON/MongoDB/relacional/hybrid). Guia em `docs/admin-area.md`.
 - Monitoramento (Prometheus + Grafana): endpoint `GET /metrics` no painel
   em formato Prometheus só com a stdlib (requisições por método/rota/status
   com rota normalizada, duração, uptime; token opcional

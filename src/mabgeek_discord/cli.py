@@ -1,6 +1,6 @@
 """CLI da Sophia — Assistente Mab Geek (saída JSON).
 
-Uso: python -m mabgeek_discord <guilds|channels|messages|download|sync|bot|invite-url|panel|rbac-seed|admin-create>
+Uso: python -m mabgeek_discord <guilds|channels|messages|download|sync|bot|invite-url|panel|panel-admin|rbac-seed>
 """
 
 from __future__ import annotations
@@ -52,19 +52,19 @@ def build_parser() -> argparse.ArgumentParser:
                    help="Porta (padrão: SOPHIA_PANEL_PORT ou 8000)")
     p.add_argument("--check", action="store_true",
                    help="Só valida a configuração (sem subir o servidor) e sai")
+    p = sub.add_parser(
+        "panel-admin",
+        help="Gerencia usuários próprios da administração do time (usuário/senha)",
+    )
+    p.add_argument("action", choices=["create", "list", "reset-password", "disable", "enable", "delete"])
+    p.add_argument("username", nargs="?", default=None)
+    p.add_argument("--profile", default="admin",
+                   choices=["admin", "operator", "auditor", "viewer"],
+                   help="Perfil RBAC ao criar (padrão: admin)")
     sub.add_parser(
         "rbac-seed",
         help="Semeia perfis/permissões/funcionalidades padrão (sem criar usuário)",
     )
-    p = sub.add_parser(
-        "admin-create",
-        help="Cria usuário de administração (senha pedida sem aparecer)",
-    )
-    p.add_argument("username")
-    p.add_argument("--profile", action="append", dest="profiles", default=None,
-                   help="Perfil RBAC (repetível; padrão: admin)")
-    p.add_argument("--team-member-id", default=None,
-                   help="ID do membro do time ligado a este usuário")
     return parser
 
 
@@ -75,16 +75,12 @@ def main(argv: list[str] | None = None, client: DiscordClient | None = None) -> 
             return _run_bot_command(check=args.check)
         if args.command == "invite-url":
             return _run_invite_url_command(client_id=args.client_id)
-        if args.command == "panel":
-            return _run_panel_command(host=args.host, port=args.port, check=args.check)
+        if args.command == "panel-admin":
+            return _run_panel_admin_command(args.action, args.username, profile=args.profile)
         if args.command == "rbac-seed":
             return _run_rbac_seed_command()
-        if args.command == "admin-create":
-            return _run_admin_create_command(
-                username=args.username,
-                profiles=args.profiles or ["admin"],
-                team_member_id=args.team_member_id,
-            )
+        if args.command == "panel":
+            return _run_panel_command(host=args.host, port=args.port, check=args.check)
         bot = client or DiscordClient()
         if args.command == "guilds":
             result = [asdict(g) for g in bot.list_guilds()]
@@ -193,18 +189,79 @@ if __name__ == "__main__":
     raise SystemExit(main())
 
 
-def _registry_repositories():
-    """Repositories dos cadastros/RBAC no backend do ambiente."""
+def _run_panel_admin_command(action: str, username: str | None, profile: str = "admin") -> int:
+    """Cria/gere contas admin do time; senha via prompt oculto (getpass).
+
+    Alternativa p/ automação: SOPHIA_ADMIN_NEW_PASSWORD no ambiente
+    (nunca como argumento, que apareceria no histórico/processos).
+    Só o hash PBKDF2 é gravado — senha em texto puro em nenhum lugar.
+    """
+    import getpass
+
+    from .bot.admin_users import AdminUser, hash_password, validate_username
     from .bot.storage import StorageConfig, create_repositories
 
-    return create_repositories(StorageConfig.from_env())
+    storage = StorageConfig.from_env(
+        admin_users_file=os.environ.get("SOPHIA_ADMIN_USERS_FILE") or "admin_users.json",
+        audit_events_file=os.environ.get("SOPHIA_AUDIT_EVENTS_FILE") or "audit_events.json",
+    )
+    repositories = create_repositories(storage)
+    users = repositories.admin_users
+    assert users is not None
+    if action == "list":
+        print(json.dumps({"users": [u.public_dict() for u in users.list_all()]},
+                         ensure_ascii=False, indent=2))
+        return 0
+    if not username:
+        print(json.dumps({"error": "Informe o usuário."}, ensure_ascii=False),
+              file=sys.stderr)
+        return 1
+    name = validate_username(username)
+    existing = users.get(name)
+    if action == "create" and existing is not None:
+        print(json.dumps({"error": f"Usuário admin já existe: {name}"},
+                         ensure_ascii=False), file=sys.stderr)
+        return 1
+    if action != "create" and existing is None:
+        print(json.dumps({"error": f"Usuário admin não encontrado: {name}"},
+                         ensure_ascii=False), file=sys.stderr)
+        return 1
+    if action in ("create", "reset-password"):
+        password = os.environ.get("SOPHIA_ADMIN_NEW_PASSWORD") or ""
+        if not password:
+            password = getpass.getpass(f"Senha para {name} (mín. 12 caracteres): ")
+            confirm = getpass.getpass("Repita a senha: ")
+            if password != confirm:
+                print(json.dumps({"error": "As senhas não conferem."},
+                                 ensure_ascii=False), file=sys.stderr)
+                return 1
+        if action == "create":
+            users.save(AdminUser(username=name,
+                                 password_hash=hash_password(password),
+                                 created_by="cli", profile=profile))
+        else:
+            from dataclasses import replace
+            users.save(replace(existing, password_hash=hash_password(password)))
+    elif action in ("disable", "enable"):
+        from dataclasses import replace
+        users.save(replace(existing, disabled=action == "disable"))
+    elif action == "delete":
+        users.delete(name)
+    print(json.dumps({"ok": True, "action": action, "username": name},
+                     ensure_ascii=False))
+    return 0
 
 
 def _run_rbac_seed_command() -> int:
-    """Comando ``rbac-seed``: catálogo RBAC padrão, idempotente, sem usuário."""
-    from .bot.registry import seed_rbac
+    """Comando ``rbac-seed``: catálogo RBAC padrão, idempotente, sem usuário.
 
-    repositories = _registry_repositories()
+    Usuário de administração continua sendo criado pelo ``panel-admin``
+    (senha via prompt oculto, só hash gravado).
+    """
+    from .bot.registry import seed_rbac
+    from .bot.storage import StorageConfig, create_repositories
+
+    repositories = create_repositories(StorageConfig.from_env())
     result = {
         "rbac_seed": seed_rbac(
             repositories.features, repositories.permissions, repositories.profiles
@@ -212,32 +269,4 @@ def _run_rbac_seed_command() -> int:
         "storage_backend": repositories.backend,
     }
     print(json.dumps(result, ensure_ascii=False, indent=2))
-    return 0
-
-
-def _run_admin_create_command(username: str, profiles: list[str],
-                              team_member_id: str | None = None) -> int:
-    """Comando ``admin-create``: senha via prompt oculto, guardada só em hash."""
-    import getpass
-
-    from .bot.registry import AdminAuthService, seed_rbac
-
-    repositories = _registry_repositories()
-    seed_rbac(
-        repositories.features, repositories.permissions, repositories.profiles
-    )
-    password = getpass.getpass("Senha do usuário de administração: ")
-    confirmation = getpass.getpass("Repita a senha: ")
-    if password != confirmation:
-        print(json.dumps({"error": "As senhas não conferem."},
-                         ensure_ascii=False), file=sys.stderr)
-        return 1
-    user = AdminAuthService(repositories.admin_users).create_admin(
-        username, password, profile_ids=profiles,
-        team_member_id=team_member_id,
-    )
-    print(json.dumps(
-        {"admin_user": user.public_dict(),
-         "storage_backend": repositories.backend},
-        ensure_ascii=False, indent=2))
     return 0

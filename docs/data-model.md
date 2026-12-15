@@ -168,10 +168,10 @@ erDiagram
     }
     EVENTO_AUDITORIA {
         string id PK
-        datetime created_at
-        string type "login|config_update|panel_publish|member_join|..."
-        string actor_user_id FK "quem fez (opcional)"
-        string team_member_id FK "membro do time (opcional)"
+        datetime occurred_at
+        string action "login|config_update|panel_publish|member_join|..."
+        string actor_id "quem fez (opcional)"
+        string actor_name
         string guild_id FK "contexto (opcional)"
         object details "sem segredos"
     }
@@ -198,13 +198,11 @@ erDiagram
         object payload "sem webhook"
     }
     USUARIO_ADMIN {
-        string id PK "id interno da Sophia"
-        string username UK "login, minúsculas"
+        string username PK "login, minúsculas (_id)"
         string password_hash "PBKDF2, nunca senha pura"
-        array profile_ids FK "perfis RBAC"
-        string team_member_id FK "opcional"
-        boolean active
-        datetime last_login_at
+        string profile FK "perfil RBAC"
+        boolean disabled
+        string created_by
     }
     PERFIL {
         string id PK "código: admin|developer|..."
@@ -380,10 +378,11 @@ IDs abaixo são fictícios (formato snowflake), só para ilustrar a forma.
 ```json
 {
   "_id": "evt-exemplo-0001",
-  "created_at": { "$date": "2026-12-15T00:00:00Z" },
-  "type": "config_update",
-  "actor_user_id": "123456789012345690",
-  "team_member_id": "tm-exemplo-0001",
+  "id": "evt-exemplo-0001",
+  "occurred_at": "2026-12-15T00:00:00+00:00",
+  "actor_id": "123456789012345690",
+  "actor_name": "pessoa.exemplo",
+  "action": "config_update",
   "guild_id": "123456789012345678",
   "details": { "fields": ["prefix", "welcome_enabled"] }
 }
@@ -458,19 +457,19 @@ pelo `init.js`/`rbac-seed` e sem nenhum usuário criado:
 { "_id": "admin", "id": "admin", "name": "Administrador",
   "permission_ids": ["panel.view", "panel.edit", "team.manage", "audit.view"],
   "active": true }
-{ "_id": "adm-exemplo-0001", "id": "adm-exemplo-0001",
-  "username": "pessoa.exemplo",
+{ "_id": "pessoa.exemplo", "username": "pessoa.exemplo",
   "password_hash": "pbkdf2_sha256$600000$<salt-base64>$<hash-base64>",
-  "profile_ids": ["admin"], "team_member_id": "tm-exemplo-0001",
-  "active": true }
+  "disabled": false, "profile": "admin",
+  "permissions": ["dashboard.view", "events.view", "users.manage"],
+  "created_at": "2026-12-15T00:00:00+00:00", "created_by": "" }
 ```
 
 Criar o primeiro usuário de administração (senha pedida sem aparecer,
 guardada só em hash; o comando semeia o RBAC antes):
 
 ```bash
-PYTHONPATH=src python3 -m mabgeek_discord admin-create <username>
-PYTHONPATH=src python3 -m mabgeek_discord rbac-seed   # só o catálogo
+PYTHONPATH=src python3 -m mabgeek_discord panel-admin create <username>
+PYTHONPATH=src python3 -m mabgeek_discord rbac-seed   # só o catálogo RBAC
 ```
 
 Regras do cadastro do time:
@@ -497,10 +496,9 @@ Regras do cadastro do time:
 | `users` | `{ last_login_at: -1 }` | Logins recentes na área do time |
 | `panel_sessions` | TTL `{ expires_at: 1 }` (`expireAfterSeconds: 0`) | Sessão expira sozinha |
 | `panel_sessions` | `{ user_id: 1 }` | Sessões de um usuário (revogar todas) |
-| `audit_events` | `{ guild_id: 1, created_at: -1 }` | Histórico de um servidor |
-| `audit_events` | `{ actor_user_id: 1, created_at: -1 }` | Histórico de um ator |
-| `audit_events` | `{ team_member_id: 1, created_at: -1 }` | Histórico de um membro do time |
-| `audit_events` | `{ type: 1, created_at: -1 }` | Filtrar por tipo de evento |
+| `audit_events` | `{ guild_id: 1, occurred_at: -1 }` | Histórico de um servidor |
+| `audit_events` | `{ actor_id: 1, occurred_at: -1 }` | Histórico de um ator |
+| `audit_events` | `{ action: 1, occurred_at: -1 }` | Filtrar por ação |
 | `embed_templates` | `{ guild_id: 1, name: 1 }`, `{ owner_user_id: 1 }` | Templates do servidor/dono |
 | `scheduled_messages` | `{ enabled: 1, run_at: 1 }` | Próximos disparos do agendador |
 | `scheduled_messages` | `{ guild_id: 1, run_at: 1 }` | Agendamentos de um servidor |

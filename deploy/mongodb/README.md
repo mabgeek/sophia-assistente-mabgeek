@@ -52,7 +52,7 @@ usuário com senha pedida sem aparecer na tela — guardada só como hash
 PBKDF2:
 
 ```bash
-PYTHONPATH=src python3 -m mabgeek_discord admin-create <username>
+PYTHONPATH=src python3 -m mabgeek_discord panel-admin create <username>
 # opções: --profile admin|developer|project_manager|viewer (repetível)
 #         --team-member-id <id do membro do time>
 ```

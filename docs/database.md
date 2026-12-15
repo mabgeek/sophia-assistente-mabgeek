@@ -24,7 +24,7 @@ criação idempotentes do MongoDB ficam em
 [`deploy/mongodb/`](../deploy/mongodb/) (`init.js` cria coleções,
 validadores e índices e semeia o catálogo RBAC, sem criar usuário/senha).
 Primeiro usuário de administração:
-`python -m mabgeek_discord admin-create <username>` (senha pedida sem
+`python -m mabgeek_discord panel-admin create <username>` (senha pedida sem
 aparecer, guardada só como hash PBKDF2).
 
 No modo **`hybrid`** (recomendado em produção, e o escolhido
