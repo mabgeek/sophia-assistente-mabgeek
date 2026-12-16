@@ -79,3 +79,46 @@ test("menu sem catálogo mantém filtro de acesso; catálogo vazio esconde módu
   );
   assert.deepEqual(visibleModuleIds(["conta"], [], true), []);
 });
+
+import {
+  contractScopes, guildAccess, loginAction, visibleSubfunctions,
+} from "../dist/app/panels.js";
+
+test("login: OAuth real same-origin, demo simula, escopos só do contrato", () => {
+  assert.deepEqual(contractScopes(["identify", "guilds", "email", "bot"]),
+    ["identify", "guilds"]);
+  assert.deepEqual(loginAction("public", null),
+    { kind: "oauth", url: "/auth/discord/login", scopes: ["identify", "guilds"] });
+  assert.equal(loginAction("public", { login_url: "https://evil.example/x" }).url,
+    "/auth/discord/login");
+  assert.equal(loginAction("demo", null).kind, "demo-authorize");
+  assert.equal(loginAction("loading", null).kind, "wait");
+});
+
+test("perfil/permissões por servidor (dono, admin, gerenciar, membro)", () => {
+  assert.equal(guildAccess({ owner: true, permissions: "0", can_manage: true }).profile, "Dono");
+  assert.equal(guildAccess({ owner: false, permissions: "8", can_manage: true }).profile, "Administrador");
+  assert.equal(guildAccess({ owner: false, permissions: "32", can_manage: true }).canManage, true);
+  const member = guildAccess({ owner: false, permissions: "0", can_manage: false });
+  assert.equal(member.profile, "Membro");
+  assert.equal(member.canManage, false);
+});
+
+test("subfuncionalidades: escrita exige gestão, módulo pronto e sessão", () => {
+  const ok = visibleSubfunctions("comunidade",
+    { canManage: true, readOnly: false, demo: false, status: "implemented" });
+  assert.ok(ok.every((s) => s.enabled));
+  const member = visibleSubfunctions("comunidade",
+    { canManage: false, readOnly: false, demo: false, status: "implemented" });
+  assert.ok(member.filter((s) => s.write).every((s) => !s.enabled));
+  const soon = visibleSubfunctions("moderacao",
+    { canManage: true, readOnly: false, demo: false, status: "not_implemented" });
+  assert.ok(soon.filter((s) => s.write).every((s) => !s.enabled && s.reason));
+  assert.ok(soon.filter((s) => !s.write).every((s) => s.enabled));
+  const ro = visibleSubfunctions("engajamento",
+    { canManage: true, readOnly: true, demo: false, status: "implemented" });
+  assert.ok(ro.filter((s) => s.write).every((s) => !s.enabled));
+  const demo = visibleSubfunctions("moderacao",
+    { canManage: false, readOnly: true, demo: true, status: "not_implemented" });
+  assert.ok(demo.every((s) => s.enabled));
+});

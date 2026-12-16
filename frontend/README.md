@@ -75,3 +75,15 @@ contraste reforçado e layout sem overflow no celular; idiomas PT-BR/EN/ES
 e tema claro/escuro cobrem as telas novas. A matriz comparativa de funcionalidades
 (referência Loritta × Sophia) e as prioridades estão em
 [`../docs/frontend-telas-sophia.md`](../docs/frontend-telas-sophia.md).
+
+Autorização e sessão: com back-end, **Entrar com Discord** navega para
+`GET /auth/discord/login` e o Discord mostra a tela oficial de
+autorização (escopos do contrato: só `identify guilds` — `email`/`bot`
+são recusados pelo back-end); o callback abre a sessão do portal. No
+modo demonstração, uma tela simulada equivalente (Cancelar/Autorizar)
+abre a sessão de exemplo. O chip do usuário no topo mostra nome e
+perfil no servidor e abre a sessão (escopos, validade, permissões).
+Menu × funcionalidade × subfuncionalidade segue o perfil por
+`guild_id`: escrita só com gestão, módulo implementado e fora de
+somente leitura. **Sair** chama `POST /auth/logout` com CSRF, limpa
+sessão/perfil/permissões/CSRF em memória e exige toda a jornada de novo.

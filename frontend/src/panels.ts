@@ -182,3 +182,166 @@ export function toggleFavoriteGuildId(
     ? normalized.filter((id) => id !== guildId)
     : normalizeFavoriteGuildIds([...normalized, guildId]);
 }
+
+/* ---------------- Sessão OAuth e Menu × Funcionalidade × Subfuncionalidade ---------------- */
+
+/**
+ * Escopos do contrato (docs/backend-frontend.md): só identify + guilds.
+ * `email` aparece em referências de terceiros, mas o back-end recusa
+ * qualquer outro escopo — o front nunca pede email nem bot no login.
+ */
+export const OAUTH_SCOPES = ["identify", "guilds"] as const;
+export type OAuthScope = (typeof OAUTH_SCOPES)[number];
+
+export const OAUTH_SCOPE_LABELS: Record<OAuthScope, string> = {
+  identify: "Acessar seu nome de usuário e avatar",
+  guilds: "Saber em que servidores você está e onde é administrador",
+};
+
+/** Só aceita escopos do contrato, na ordem do contrato. */
+export function contractScopes(scopes: readonly string[] | null | undefined): OAuthScope[] {
+  const requested = new Set(scopes ?? OAUTH_SCOPES);
+  return OAUTH_SCOPES.filter((scope) => requested.has(scope));
+}
+
+export type LoginAction =
+  | { kind: "oauth"; url: string; scopes: OAuthScope[] }
+  | { kind: "demo-authorize"; scopes: OAuthScope[] }
+  | { kind: "wait" };
+
+/**
+ * Decide o clique em "Entrar com Discord": com back-end, navega para a
+ * rota same-origin que redireciona à tela oficial de autorização do
+ * Discord; no protótipo estático, simula essa autorização (demo
+ * sinalizado). URL externa/fora do contrato nunca é aceita.
+ */
+export function loginAction(
+  mode: "loading" | "public" | "demo" | "auth",
+  auth?: { login_url?: string; scopes?: string[] } | null,
+): LoginAction {
+  if (mode === "loading" || mode === "auth") return { kind: "wait" };
+  const scopes = contractScopes(auth?.scopes);
+  if (mode === "demo") return { kind: "demo-authorize", scopes };
+  const url = auth?.login_url;
+  return {
+    kind: "oauth",
+    url: url === "/auth/discord/login" ? url : "/auth/discord/login",
+    scopes,
+  };
+}
+
+export interface GuildAccess {
+  profile: "Dono" | "Administrador" | "Gerenciar servidor" | "Membro";
+  canManage: boolean;
+  permissions: string[];
+}
+
+/** Perfil/permissões do usuário no servidor (bits do Discord, RBAC). */
+export function guildAccess(guild: {
+  owner: boolean;
+  permissions: string;
+  can_manage: boolean;
+}): GuildAccess {
+  let bits = 0n;
+  try { bits = BigInt(guild.permissions || "0"); } catch { bits = 0n; }
+  const administrator = (bits & 8n) !== 0n;
+  const manageGuild = (bits & 32n) !== 0n;
+  const permissions = [
+    ...(guild.owner ? ["Dono do servidor"] : []),
+    ...(administrator ? ["Administrador"] : []),
+    ...(manageGuild ? ["Gerenciar servidor"] : []),
+  ];
+  return {
+    profile: guild.owner ? "Dono"
+      : administrator ? "Administrador"
+      : manageGuild ? "Gerenciar servidor" : "Membro",
+    canManage: guild.can_manage && (guild.owner || administrator || manageGuild),
+    permissions: permissions.length ? permissions : ["Sem permissão de gestão"],
+  };
+}
+
+export interface Subfunction {
+  id: string;
+  label: string;
+  /** Escrita exige can_manage, módulo implementado e sessão não somente leitura. */
+  write: boolean;
+}
+
+/** Subfuncionalidades por funcionalidade (menu lateral do painel). */
+export const MODULE_SUBFUNCTIONS: Record<string, Subfunction[]> = {
+  "visao-geral": [
+    { id: "resumo", label: "Resumo do servidor", write: false },
+    { id: "totais", label: "Totais de painéis e botões", write: false },
+  ],
+  comunidade: [
+    { id: "cargos-reacao", label: "Cargos por reação", write: true },
+    { id: "cargos-botao", label: "Cargos por botão", write: true },
+    { id: "publicar-painel", label: "Publicar painel", write: true },
+  ],
+  moderacao: [
+    { id: "antispam", label: "Filtro antispam", write: true },
+    { id: "palavras", label: "Palavras bloqueadas", write: true },
+    { id: "acoes", label: "Ações recentes", write: false },
+  ],
+  seguranca: [
+    { id: "acesso", label: "Quem pode administrar", write: false },
+    { id: "csrf", label: "Proteção CSRF", write: false },
+  ],
+  suporte: [
+    { id: "tickets", label: "Tickets", write: false },
+    { id: "abrir-ticket", label: "Abrir ticket", write: true },
+  ],
+  conteudo: [
+    { id: "programadas", label: "Mensagens programadas", write: true },
+    { id: "previa", label: "Prévia", write: false },
+  ],
+  engajamento: [
+    { id: "boas-vindas", label: "Boas-vindas", write: true },
+    { id: "despedida", label: "Despedida", write: true },
+    { id: "niveis", label: "Sistema de níveis", write: true },
+  ],
+  voz: [
+    { id: "salas", label: "Salas temporárias", write: true },
+    { id: "estatisticas", label: "Estatísticas de voz", write: false },
+  ],
+  registros: [{ id: "auditoria", label: "Auditoria do servidor", write: false }],
+  conta: [
+    { id: "perfil", label: "Perfil e sessão", write: false },
+    { id: "permissoes", label: "Permissões neste servidor", write: false },
+  ],
+  plano: [
+    { id: "assinatura", label: "Assinatura", write: false },
+    { id: "catalogo", label: "Planos disponíveis", write: false },
+  ],
+};
+
+export interface VisibleSubfunction extends Subfunction {
+  enabled: boolean;
+  reason: string | null;
+}
+
+/**
+ * Matriz Menu × Funcionalidade × Subfuncionalidade: leitura acompanha a
+ * visibilidade do módulo; escrita só com perfil de gestão no guild_id,
+ * módulo implementado e fora de somente leitura (401/403). No demo
+ * sinalizado, tudo interage só em memória.
+ */
+export function visibleSubfunctions(
+  moduleId: string,
+  access: { canManage: boolean; readOnly: boolean; demo: boolean; status?: string },
+): VisibleSubfunction[] {
+  return (MODULE_SUBFUNCTIONS[moduleId] ?? []).map((sub) => {
+    if (access.demo) return { ...sub, enabled: true, reason: null };
+    if (!sub.write) return { ...sub, enabled: true, reason: null };
+    if (access.status === "not_implemented") {
+      return { ...sub, enabled: false, reason: "Aguardando back-end" };
+    }
+    if (!access.canManage) {
+      return { ...sub, enabled: false, reason: "Sem permissão de gestão neste servidor" };
+    }
+    if (access.readOnly) {
+      return { ...sub, enabled: false, reason: "Somente leitura" };
+    }
+    return { ...sub, enabled: true, reason: null };
+  });
+}

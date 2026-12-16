@@ -367,3 +367,46 @@ pelo Paulo no Slack).
 - Pendências: back-end de `moderacao`/`suporte`/`conteudo`/`voz` e das
   seções da conta (núcleo vendável de janeiro); artes finais da mascote;
   validação do Sr. Cléo/Dohko e merge do PR nº 31.
+
+### Leva de 2026-12-16 — autorização Discord, sessão/perfil e subfuncionalidades
+
+Pedido da Rebeca a partir das telas de referência (autorização oficial do
+Discord e escolha de servidores):
+
+- **Entrar com Discord = autorização + sessão do portal.** Com back-end,
+  o botão navega para `GET /auth/discord/login` (same-origin; URL fora
+  do contrato é recusada e cai na rota oficial). O Discord mostra a tela
+  oficial — aplicativo, conta conectada, escopos, redirecionamento,
+  política/termos, Cancelar/Autorizar — e o callback abre a sessão
+  persistente; o front nunca cria sessão de `?code=` nem guarda token.
+- **Divergência de escopo documentada:** a referência de terceiros pede
+  `identify guilds email`, mas o contrato (`docs/backend-frontend.md`,
+  `docs/api.md`) aceita só **`identify guilds`** e recusa `email`/`bot`.
+  O front não pede escopo extra sem necessidade: `identify` = usuário/
+  avatar; `guilds` = servidores e RBAC por `guild_id`.
+- **Demo sinalizado simula a autorização** no mesmo espírito da tela
+  oficial (quem pede, conta conectada `voce#0001`, escopos do contrato,
+  destino Painel de controle, política/termos, Cancelar/Autorizar), sem
+  pedir senha e sem acesso real. Cancelar mantém deslogado; autorizar
+  abre a sessão de demonstração e vai à escolha de servidores.
+- **Sessão no topo com perfil/permissões:** chip do usuário mostra nome
+  e perfil no servidor selecionado; clicar abre a sessão do portal
+  (usuário, escopos autorizados, validade da sessão, servidor, perfil
+  Dono/Administrador/Gerenciar servidor/Membro e permissões pelos bits
+  do Discord cruzados com `can_manage`).
+- **Menu × Funcionalidade × Subfuncionalidade:** cada módulo lista suas
+  subfuncionalidades (leitura 👁️ / escrita ✏️) no menu lateral e no topo
+  da área de trabalho. Leitura acompanha a visibilidade do módulo;
+  escrita só com perfil de gestão no `guild_id`, módulo implementado e
+  fora de somente leitura (`401`/`403` desabilitam com o motivo). Módulo
+  fora do perfil não chama a API e abre somente leitura explicando o
+  RBAC. Seções da conta sem endpoint ganham selo "em breve" com back-end.
+- **Sair desconecta de verdade e exige a jornada de novo:**
+  `POST /auth/logout` com CSRF revoga a sessão no servidor (`401` = já
+  sem sessão, limpa localmente); em seguida o front limpa usuário,
+  perfil, permissões, CSRF, favoritos, servidor/módulo/subfuncionalidade
+  e workspace em memória. Voltar exige Entrar com Discord → autorização
+  → sessão → escolha de servidores → janela do cliente. O mesmo
+  `clearSession` vale para sessão perdida (`401`).
+- Lógica pura testável em `panels.ts` (`loginAction`, `contractScopes`,
+  `guildAccess`, `visibleSubfunctions`); testes `npm test` 19/19.

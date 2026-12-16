@@ -35,10 +35,11 @@ import {
 } from "./api.js";
 import type { PanelGuild, ReactionRoleMode } from "./index.js";
 import {
-  DAILY_REWARD, NOTIFICATION_OPTIONS, SHOP_ITEMS, buyItem, claimDaily,
-  nextOnboardingStep, normalizeFavoriteGuildIds, onboardingCanFinish,
-  shipScore, sortFavoritesFirst, toggleFavoriteGuildId,
-  visibleModuleIds, type OnboardingStep,
+  DAILY_REWARD, NOTIFICATION_OPTIONS, OAUTH_SCOPE_LABELS, SHOP_ITEMS,
+  buyItem, claimDaily, guildAccess, loginAction, nextOnboardingStep,
+  normalizeFavoriteGuildIds, onboardingCanFinish, shipScore,
+  sortFavoritesFirst, toggleFavoriteGuildId, visibleModuleIds,
+  visibleSubfunctions, type OnboardingStep,
 } from "./panels.js";
 import { translate } from "./i18n.js";
 
@@ -135,6 +136,7 @@ const state = {
   guilds: [] as PanelGuild[],
   selectedGuildId: null as string | null,
   currentModule: "visao-geral" as ModuleId,
+  currentSubId: null as string | null,
   currentExtraId: null as string | null,
   favoriteGuildIds: [] as string[],
   readOnly: false,
@@ -251,11 +253,15 @@ function refreshAuthChrome(): void {
   $("#logoutBtn").hidden = !loggedIn;
   $("#loginBtn").hidden = loggedIn;
   if (state.mode === "auth" && user) {
+    const guild = state.guilds.find((g) => g.id === state.selectedGuildId);
+    const profile = guild ? ` · ${t(guildAccess(guild).profile)}` : "";
     chip.innerHTML = user.avatar_url
-      ? `<img class="chip-avatar" src="${esc(user.avatar_url)}" alt=""> ${esc(user.display_name)}`
-      : `👋 ${esc(user.display_name)}`;
+      ? `<img class="chip-avatar" src="${esc(user.avatar_url)}" alt=""> ${esc(user.display_name)}${esc(profile)}`
+      : `👋 ${esc(user.display_name)}${esc(profile)}`;
+    chip.setAttribute("aria-label", `${t("Sessão do portal")}: ${user.display_name} (@${user.username})${profile}`);
   } else if (loggedIn) {
     chip.textContent = "👋 Rebeca (demonstração)";
+    chip.setAttribute("aria-label", t("Sessão do portal (demonstração)"));
   }
   $("#demoBanner").hidden = state.mode !== "demo";
 }
@@ -263,15 +269,115 @@ function refreshAuthChrome(): void {
 /* ---------------- Login, convite e escolha do servidor ---------------- */
 
 function login(): void {
-  if (state.mode === "demo") {
-    state.demo.loggedIn = true;
-    refreshAuthChrome();
-    chooseServer();
-    toast("Login de demonstração — sem acesso real ao Discord.");
+  const action = loginAction(state.mode, state.bootstrap?.auth);
+  if (action.kind === "wait") {
+    if (state.mode === "auth") chooseServer();
     return;
   }
-  // Só autenticação (identify guilds); o back-end cuida do OAuth2.
-  window.location.href = LOGIN_PATH;
+  if (action.kind === "demo-authorize") {
+    openAuthModal(action.scopes);
+    return;
+  }
+  // Back-end presente: navega para a rota same-origin; o Discord mostra a
+  // tela oficial de autorização (app, conta conectada, escopos, destino,
+  // política/termos, Cancelar/Autorizar) e o callback abre a sessão.
+  window.location.href = action.url || LOGIN_PATH;
+}
+
+/**
+ * Autorização simulada do protótipo estático (demo sinalizado), no mesmo
+ * espírito da tela oficial do Discord: quem pede, conta conectada,
+ * escopos do contrato (identify guilds — nunca email/bot), destino do
+ * redirecionamento, política/termos e Cancelar/Autorizar. Nenhuma senha
+ * é pedida e nenhum dado real é acessado.
+ */
+function openAuthModal(scopes: readonly string[]): void {
+  const labels = scopes
+    .map((scope) => OAUTH_SCOPE_LABELS[scope as keyof typeof OAUTH_SCOPE_LABELS])
+    .filter(Boolean);
+  $("#authBody").innerHTML = `
+    <p class="auth-brand">💬 Discord <span class="badge-soon">${t("demonstração")}</span></p>
+    <h2 id="authTitle">🦉 ${t("Sophia quer acessar sua conta Discord")}</h2>
+    <p class="subtitle">${t("Conectado como")} <strong>voce#0001</strong> · ${t("Não é você?")}</p>
+    <article class="card"><h3>${t("Isso permitirá à Sophia:")}</h3>
+      <ul>${labels.map((label) => `<li>✅ ${esc(t(label))}</li>`).join("")}
+      <li>🚫 ${t("Não lê suas mensagens nem envia mensagens em seu nome")}</li></ul>
+      <p><small>${t("Depois de autorizar, você volta ao Painel de controle da Sophia para escolher o servidor. Entrar com Discord é só autenticação: não convida nem instala a Sophia.")}</small></p>
+      <p><small>${t("A política de privacidade e os termos da Sophia se aplicam a este aplicativo.")}</small></p>
+    </article>
+    <div class="onboarding-actions">
+      <button class="btn btn-ghost" id="authCancel">${t("Cancelar")}</button>
+      <button class="btn btn-discord" id="authAuthorize">${t("Autorizar e escolher servidor →")}</button>
+    </div>`;
+  openModal("#authModal");
+  $("#authCancel").addEventListener("click", () => closeModal("#authModal"));
+  $("#authAuthorize").addEventListener("click", () => {
+    state.demo.loggedIn = true;
+    $("#authModal").hidden = true;
+    refreshAuthChrome();
+    chooseServer();
+    toast(t("Sessão de demonstração aberta — sem acesso real ao Discord."));
+  });
+}
+
+/** Sessão do portal: usuário, perfil e permissões por servidor. */
+function openSessionModal(): void {
+  const user = state.bootstrap?.user;
+  const guild = state.guilds.find((g) => g.id === state.selectedGuildId);
+  const access = guild ? guildAccess(guild) : null;
+  const scopes = state.bootstrap?.auth.scopes ?? ["identify", "guilds"];
+  $("#authBody").innerHTML = state.mode === "auth" && user ? `
+    <h2 id="authTitle">👤 ${t("Sessão do portal")}</h2>
+    <article class="card">
+      <p><strong>${esc(user.display_name)}</strong> (@${esc(user.username)})</p>
+      <p>${t("Escopos autorizados")}: ${esc(scopes.join(" "))}</p>
+      <p>${t("Sessão válida até")}: ${esc(new Date(state.bootstrap?.session.expires_at ?? "").toLocaleString(currentLocale))}</p>
+      ${guild && access ? `<p>${t("Servidor")}: <strong>${esc(guild.name)}</strong><br>
+        ${t("Perfil")}: <strong>${esc(t(access.profile))}</strong><br>
+        ${t("Permissões")}: ${esc(access.permissions.map((p) => t(p)).join(", "))}</p>`
+        : `<p>${t("Escolha um servidor para ver seu perfil e permissões nele.")}</p>`}
+      <p><small>${t("Menu, funcionalidades e subfuncionalidades seguem este perfil por servidor; escrita exige gestão, CSRF e módulo implementado.")}</small></p>
+    </article>
+    <div class="onboarding-actions"><span></span>
+      <button class="btn btn-pink" id="authClose">${t("Fechar")}</button></div>`
+    : `
+    <h2 id="authTitle">👤 ${t("Sessão do portal (demonstração)")}</h2>
+    <article class="card"><p><strong>Rebeca</strong> (voce#0001)</p>
+      ${guild && access ? `<p>${t("Servidor")}: <strong>${esc(guild.name)}</strong><br>
+        ${t("Perfil")}: <strong>${esc(t(access.profile))}</strong><br>
+        ${t("Permissões")}: ${esc(access.permissions.map((p) => t(p)).join(", "))}</p>` : ""}
+      <p><small>${t("Demonstração — nenhum dado real.")}</small></p></article>
+    <div class="onboarding-actions"><span></span>
+      <button class="btn btn-pink" id="authClose">${t("Fechar")}</button></div>`;
+  openModal("#authModal");
+  $("#authClose").addEventListener("click", () => closeModal("#authModal"));
+}
+
+/**
+ * Limpa toda a sessão em memória (usuário/perfil/permissões/CSRF/estado):
+ * depois de Sair, a jornada recomeça — Entrar com Discord → autorização
+ * → sessão → escolha de servidores → janela do cliente.
+ */
+function clearSession(nextMode: Mode): void {
+  api.setCsrfToken(null);
+  state.mode = nextMode;
+  state.bootstrap = null;
+  state.guilds = nextMode === "demo" ? DEMO_GUILDS : [];
+  state.selectedGuildId = null;
+  state.currentModule = "visao-geral";
+  state.currentSubId = null;
+  state.currentExtraId = null;
+  state.favoriteGuildIds = [];
+  state.readOnly = nextMode !== "demo";
+  state.demo.loggedIn = false;
+  state.demo.onboardingDone = false;
+  $("#authModal").hidden = true;
+  $("#serverModal").hidden = true;
+  $("#onboardingModal").hidden = true;
+  $("#workspace").innerHTML = "";
+  $("#breadcrumb").innerHTML = "";
+  renderSideMenu();
+  showHome();
 }
 
 function invite(): void {
@@ -318,7 +424,7 @@ function chooseServer(): void {
             aria-label="${esc(t(favorite ? "Desfavoritar {name}" : "Favoritar {name}", { name: guild.name }))}" aria-pressed="${favorite}">${favorite ? "★" : "☆"}</button>
           ${guild.icon_url ? `<img class="server-icon" src="${esc(guild.icon_url)}" alt="">` : `<span class="server-icon" aria-hidden="true">🦉</span>`}
           <strong>${esc(guild.name)}</strong>
-          <small>${t(guild.owner ? "Dono" : "Administrador")} · ${t(guild.sophia_present ? "Sophia ativa" : "Sophia ainda não está aqui")}</small>
+          <small>${t(guildAccess(guild).profile)} · ${t(guild.sophia_present ? "Sophia ativa" : "Sophia ainda não está aqui")}</small>
           ${guild.sophia_present
             ? `<button class="btn btn-pink" data-enter-guild="${esc(guild.id)}">${t("Configurar")}</button>`
             : `<button class="btn btn-ghost" data-invite-guild="${esc(guild.id)}">${t("Convidar a Sophia")}</button>`}
@@ -369,6 +475,7 @@ async function enterGuild(guildId: string): Promise<void> {
     return;
   }
   state.selectedGuildId = guildId;
+  refreshAuthChrome();
   $("#serverModal").hidden = true;
   $("#homeView").hidden = true;
   $("#panelView").hidden = false;
@@ -410,12 +517,8 @@ function renderBreadcrumb(items: BreadcrumbItem[]): void {
 function handleApiError(error: unknown, fallback: string): void {
   if (error instanceof ApiError) {
     if (error.status === 401) {
-      // Sessão perdida: descartar edição não salva e voltar ao público.
-      state.mode = "public";
-      state.bootstrap = null;
-      state.favoriteGuildIds = [];
-      state.readOnly = true;
-      showHome();
+      // Sessão perdida: limpar perfil/permissões/CSRF e exigir a jornada.
+      clearSession("public");
       toast("Sessão encerrada. Alterações não salvas foram descartadas; entre de novo com o Discord.");
       return;
     }
@@ -469,12 +572,25 @@ function renderSideMenu(): void {
   const modules = visible.map(({ id, comingSoon }) => {
     const m = MODULES.find((x) => x.id === id);
     if (!m) return "";
-    return `<button data-module="${m.id}" class="${m.id === state.currentModule && !state.currentExtraId ? "active" : ""}" ${m.id === state.currentModule && !state.currentExtraId ? 'aria-current="page"' : ""}>${m.icon} ${esc(t(m.label))}${comingSoon ? ` <span class="badge-soon">${t("em breve")}</span>` : ""}</button>`;
+    const active = m.id === state.currentModule && !state.currentExtraId;
+    const head = `<button data-module="${m.id}" class="${active ? "active" : ""}" ${active ? 'aria-current="page"' : ""}>${m.icon} ${esc(t(m.label))}${comingSoon ? ` <span class="badge-soon">${t("em breve")}</span>` : ""}</button>`;
+    if (!active) return head;
+    // Menu × Funcionalidade × Subfuncionalidade, filtrado pelo perfil.
+    const subs = visibleSubfunctions(m.id, {
+      canManage, readOnly: state.readOnly, demo: state.mode === "demo",
+      status: comingSoon ? "not_implemented" : "implemented",
+    }).map((sub) => `<button data-subfunction="${esc(sub.id)}" data-sub-module="${m.id}"
+        class="subfunction ${sub.id === state.currentSubId ? "active" : ""}"
+        ${sub.id === state.currentSubId ? 'aria-current="true"' : ""}
+        ${sub.enabled ? "" : "disabled"} title="${esc(sub.reason ? t(sub.reason) : t(sub.label))}">
+        ${sub.write ? "✏️" : "👁️"} ${esc(t(sub.label))}${sub.enabled ? "" : ` <span class="badge-soon">${esc(t(sub.reason ?? "Somente leitura"))}</span>`}
+      </button>`).join("");
+    return head + subs;
   }).join("");
   const extras = EXTRA_SECTIONS.map((section) => `
     <p class="side-section">${esc(t(section.title))}</p>
     ${section.items.map(([id, icon, label]) =>
-      `<button data-extra="${id}" class="${id === state.currentExtraId ? "active" : ""}" ${id === state.currentExtraId ? 'aria-current="page"' : ""}>${icon} ${esc(t(label))}${["notificacoes", "insignias", "colecoes"].includes(id) ? ` <span class="badge-new">${t("NOVO!")}</span>` : ""}</button>`).join("")}`).join("");
+      `<button data-extra="${id}" class="${id === state.currentExtraId ? "active" : ""}" ${id === state.currentExtraId ? 'aria-current="page"' : ""}>${icon} ${esc(t(label))}${["notificacoes", "insignias", "colecoes"].includes(id) ? ` <span class="badge-new">${t("NOVO!")}</span>` : ""}${state.mode === "auth" && !["seus-servidores", "premium-pessoal"].includes(id) ? ` <span class="badge-soon">${t("em breve")}</span>` : ""}</button>`).join("")}`).join("");
   $("#sideMenu").innerHTML = modules + extras;
 }
 
@@ -768,12 +884,30 @@ function renderOnboarding(): void {
   });
 }
 
-async function openModule(moduleId: ModuleId): Promise<void> {
+async function openModule(moduleId: ModuleId, subId: string | null = null): Promise<void> {
   state.currentModule = moduleId;
+  state.currentSubId = subId;
   state.currentExtraId = null;
   renderSideMenu();
   const workspace = $("#workspace");
   const label = MODULES.find((m) => m.id === moduleId)?.label ?? moduleId;
+
+  if (state.mode === "auth") {
+    const guild = state.guilds.find((g) => g.id === state.selectedGuildId);
+    const visible = visibleModuleIds(
+      MODULES.map((m) => m.id), state.bootstrap?.modules ?? null,
+      guild ? guildAccess(guild).canManage : false,
+    );
+    if (state.selectedGuildId && !visible.some((m) => m.id === moduleId)) {
+      state.readOnly = true;
+      renderSideMenu();
+      workspace.innerHTML = `<h2>${esc(t(label))}</h2>
+        <article class="card"><h3>${t("Somente leitura")}</h3>
+        <p>${t("Seu perfil neste servidor não libera esta funcionalidade. É preciso ser dono, Administrador ou ter Gerenciar servidor, com a Sophia presente.")}</p></article>`;
+      enhanceAccessibility(workspace);
+      return;
+    }
+  }
 
   if (state.mode === "demo") {
     renderBreadcrumb([
@@ -783,6 +917,7 @@ async function openModule(moduleId: ModuleId): Promise<void> {
       { id: moduleId, label, path: "/painel", current: true },
     ]);
     workspace.innerHTML = demoView(moduleId);
+    prependSubfunctionBar(moduleId);
     enhanceAccessibility(workspace);
     bindDemo(moduleId);
     return;
@@ -798,6 +933,7 @@ async function openModule(moduleId: ModuleId): Promise<void> {
     state.readOnly = envelope.data === null;
     renderBreadcrumb(envelope.breadcrumb);
     workspace.innerHTML = realView(moduleId, envelope);
+    prependSubfunctionBar(moduleId);
     enhanceAccessibility(workspace);
     bindReal(moduleId, envelope);
   } catch (error) {
@@ -814,6 +950,24 @@ async function openModule(moduleId: ModuleId): Promise<void> {
       workspace.innerHTML = `<h2>${esc(label)}</h2><article class="card"><p>Não foi possível carregar agora. Tente de novo em instantes.</p></article>`;
     }
   }
+}
+
+function prependSubfunctionBar(moduleId: ModuleId): void {
+  const guild = state.guilds.find((g) => g.id === state.selectedGuildId);
+  const subs = visibleSubfunctions(moduleId, {
+    canManage: state.mode === "demo" || (guild ? guildAccess(guild).canManage : false),
+    readOnly: state.readOnly, demo: state.mode === "demo",
+    status: state.bootstrap?.modules.find((m) => m.id === moduleId)?.status,
+  });
+  if (!subs.length) return;
+  $("#workspace").insertAdjacentHTML("afterbegin", `
+    <nav class="subfunctions" aria-label="${esc(t("Subfuncionalidades"))}">
+      ${subs.map((sub) => `<button data-subfunction="${esc(sub.id)}" data-sub-module="${moduleId}"
+        class="btn ${sub.id === state.currentSubId ? "btn-pink" : "btn-ghost"}"
+        ${sub.id === state.currentSubId ? 'aria-current="true"' : ""}
+        ${sub.enabled ? "" : "disabled"} title="${esc(sub.reason ? t(sub.reason) : t(sub.label))}">
+        ${sub.write ? "✏️" : "👁️"} ${esc(t(sub.label))}</button>`).join("")}
+    </nav>`);
 }
 
 function selectedGuildName(): string {
@@ -1302,6 +1456,11 @@ function applyLocale(locale: LocalePreference): void {
   renderHome();
   renderSideMenu();
   refreshAuthChrome();
+  if (!$("#authModal").hidden && state.mode === "demo" && !state.demo.loggedIn) {
+    openAuthModal(["identify", "guilds"]);
+  } else if (!$("#authModal").hidden) {
+    openSessionModal();
+  }
   if (!$("#serverModal").hidden) chooseServer();
   if (!$("#onboardingModal").hidden) renderOnboarding();
   if (!$("#panelView").hidden && state.mode !== "loading") {
@@ -1325,21 +1484,22 @@ async function savePreferences(update: { theme?: ThemePreference; locale?: Local
 async function logout(): Promise<void> {
   if (state.mode === "auth") {
     try {
+      // POST /auth/logout com CSRF: revoga a sessão no servidor.
       await api.logout();
     } catch (error) {
-      handleApiError(error, "Não foi possível sair.");
-      return;
+      if (!(error instanceof ApiError && error.status === 401)) {
+        handleApiError(error, "Não foi possível sair.");
+        return;
+      }
+      // 401: sessão já não existe no servidor; limpar localmente também.
     }
-    state.mode = "public";
-    state.bootstrap = null;
-    state.guilds = [];
-    state.selectedGuildId = null;
-    state.favoriteGuildIds = [];
+    clearSession("public");
   } else if (state.mode === "demo") {
-    state.demo.loggedIn = false;
+    clearSession("demo");
+  } else {
+    return;
   }
-  showHome();
-  toast("Você saiu do painel.");
+  toast(t("Você saiu. Para voltar: Entrar com Discord → autorização → escolha de servidores."));
 }
 
 /* ---------------- Ligação dos controles e início ---------------- */
@@ -1360,7 +1520,8 @@ function bindChrome(): void {
   });
   $("#loginBtn").addEventListener("click", login);
   $("#panelBtn").addEventListener("click", openControlPanel);
-  $("#userChip").addEventListener("click", openControlPanel);
+  $("#userChip").addEventListener("click", openSessionModal);
+  $("#closeAuthModal").addEventListener("click", () => closeModal("#authModal"));
   $("#logoutBtn").addEventListener("click", () => void logout());
   $("#addBtn").addEventListener("click", invite);
   $("#learnBtn").addEventListener("click", () =>
@@ -1368,11 +1529,12 @@ function bindChrome(): void {
   $("#closeServerModal").addEventListener("click", () => closeModal("#serverModal"));
   $("#closeOnboarding").addEventListener("click", () => closeModal("#onboardingModal"));
   document.addEventListener("keydown", (e) => {
-    const modal = !$("#serverModal").hidden ? $("#serverModal")
+    const modal = !$("#authModal").hidden ? $("#authModal")
+      : !$("#serverModal").hidden ? $("#serverModal")
       : !$("#onboardingModal").hidden ? $("#onboardingModal") : null;
     if (!modal) return;
     if (e.key === "Escape") {
-      closeModal(modal.id === "serverModal" ? "#serverModal" : "#onboardingModal");
+      closeModal(`#${modal.id}`);
       return;
     }
     if (e.key !== "Tab") return;
@@ -1394,6 +1556,12 @@ function bindChrome(): void {
     else if (inviteBtn) invite();
     else if (fav?.dataset.favoriteGuild) {
       void toggleFavorite(fav.dataset.favoriteGuild);
+    }
+  });
+  document.addEventListener("click", (e) => {
+    const sub = (e.target as HTMLElement).closest<HTMLElement>("[data-subfunction]");
+    if (sub?.dataset.subModule && !(sub as HTMLButtonElement).disabled) {
+      void openModule(sub.dataset.subModule as ModuleId, sub.dataset.subfunction ?? null);
     }
   });
   $("#sideMenu").addEventListener("click", (e) => {

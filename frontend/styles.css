@@ -119,3 +119,10 @@ img{max-width:100%}
 @media(prefers-reduced-motion:reduce){
  *,*::before,*::after{transition:none!important;animation:none!important;scroll-behavior:auto!important}
 }
+
+/* Autorização Discord (demo) e subfuncionalidades por perfil */
+.auth-brand{font-weight:800;margin:0 0 8px}
+#sideMenu button.subfunction{margin-left:22px;padding:8px 12px;font-size:14px;opacity:.92}
+#sideMenu button.subfunction:disabled{opacity:.45;cursor:not-allowed}
+.subfunctions{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 18px}
+.subfunctions button:disabled{opacity:.45;cursor:not-allowed}
