@@ -86,6 +86,12 @@ cliente existente), testes em `tests/test_patch_notes.py`.
 
 ## Não lançado (`develop`)
 
+### 2026-12-16 — DAS v2.3: as 3 peças da Sophia (Interno)
+
+- DAS atualizado com as 3 peças definidas pelo Sr. Cléo: client/bot
+  Discord, server/SaaS e portal e-commerce, com mapa mental, UML e
+  status honesto de cada peça. Bot fora da máquina local, tudo na AWS.
+
 ### 2026-12-16 — Back-end dos módulos Moderação, Suporte, Conteúdo e Voz
 
 - Os quatro módulos do painel ganharam back-end real por servidor:

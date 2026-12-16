@@ -10,6 +10,10 @@ Todas as mudanças relevantes deste projeto são registradas aqui, seguindo
 - Front-end 0.8.1 (PATCH): tela do cliente sem dados internos; rodapé público enxuto `Sophia v0.8.1 · build sophia-assistente-alpha-build-0.8.1` (código injetado pela pipeline na meta `sophia-build`). Breadcrumb, patch notes e detalhes de pipeline ficam só nos documentos internos. Banner de demonstração removido da tela do cliente, com teste de regressão `frontend/tests/client-screen.test.mjs`.
 
 ### Adicionado
+- DAS v2.3 (`docs/architecture.md` §1.1): as 3 peças da Sophia definidas
+  pelo Sr. Cléo — client/bot Discord, server/SaaS e portal e-commerce —
+  com mapa mental, diagramas UML (componentes, classes, sequência) e
+  status honesto por peça; bot fora da máquina local, tudo na AWS.
 - `docs/patch-notes-dev.md` (pedido do Sr. Cléo em 2026-12-16):
   patch notes DEV da baseline `develop` até o PR nº 49 (commit
   `5b2fab1`), consolidando front/UX (Rebeca), back-end/bot (Dohko) e
