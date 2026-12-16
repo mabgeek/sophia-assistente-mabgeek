@@ -189,6 +189,7 @@ class DiscordClient:
         path: str,
         params: dict[str, Any] | None = None,
         payload: dict[str, Any] | None = None,
+        audit_reason: str = "",
     ) -> Any:
         url = f"{self._api_base}{path}"
         if params:
@@ -198,6 +199,11 @@ class DiscordClient:
             "User-Agent": USER_AGENT,
             "Accept": "application/json",
         }
+        if audit_reason:
+            # Motivo no log de auditoria do próprio Discord (URL-encoded).
+            headers["X-Audit-Log-Reason"] = urllib.parse.quote(
+                audit_reason[:512], safe=""
+            )
         body = None
         if payload is not None:
             headers["Content-Type"] = "application/json"
@@ -263,6 +269,38 @@ class DiscordClient:
         self._request_json(
             "PUT",
             f"/channels/{channel_id}/messages/{message_id}/reactions/{encoded}/@me",
+        )
+
+    # --- moderação (painel; token do bot só no back-end) -------------------
+    def timeout_member(
+        self, guild_id: str, user_id: str, *, until_iso: str | None,
+        reason: str = "",
+    ) -> None:
+        """Silencia (timeout) ou libera (``until_iso=None``) um membro."""
+        payload: dict[str, Any] = {"communication_disabled_until": until_iso}
+        self._request_json(
+            "PATCH", f"/guilds/{guild_id}/members/{user_id}",
+            payload=payload, audit_reason=reason,
+        )
+
+    def kick_member(self, guild_id: str, user_id: str, *, reason: str = "") -> None:
+        """Remove um membro do servidor (ele pode voltar por convite)."""
+        self._request_json(
+            "DELETE", f"/guilds/{guild_id}/members/{user_id}",
+            audit_reason=reason,
+        )
+
+    def ban_member(
+        self, guild_id: str, user_id: str, *, reason: str = "",
+        delete_message_seconds: int = 0,
+    ) -> None:
+        """Bane um usuário do servidor (sem apagar histórico por padrão)."""
+        payload = {
+            "delete_message_seconds": max(0, min(int(delete_message_seconds), 604800))
+        }
+        self._request_json(
+            "PUT", f"/guilds/{guild_id}/bans/{user_id}",
+            payload=payload, audit_reason=reason,
         )
 
     def fetch_attachment_bytes(self, attachment: Attachment) -> bytes:

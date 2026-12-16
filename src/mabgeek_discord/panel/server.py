@@ -53,6 +53,10 @@ def build_app(config: PanelConfig, *, transport: Transport | None = None) -> Pan
         permission_repository=repositories.permissions,
         feature_repository=repositories.features,
         state_repository=repositories.panel_states,
+        module_config_repository=repositories.module_configs,
+        support_ticket_repository=repositories.support_tickets,
+        announcement_repository=repositories.announcements,
+        moderation_case_repository=repositories.moderation_cases,
     )
     # Sessão do usuário persistente no mesmo backend (panel_sessions):
     # reiniciar o painel não desloga ninguém; validade rolante de 7 dias.

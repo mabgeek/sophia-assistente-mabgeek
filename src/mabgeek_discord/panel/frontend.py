@@ -49,12 +49,12 @@ _MODULE = "/api/guilds/{guild_id}/modules/"
 FRONTEND_MODULES: tuple[FrontendModule, ...] = (
     FrontendModule("visao-geral", "Visão geral", "implemented", _MODULE + "visao-geral"),
     FrontendModule("comunidade", "Comunidade", "implemented", _MODULE + "comunidade"),
-    FrontendModule("moderacao", "Moderação", "not_implemented", _MODULE + "moderacao"),
+    FrontendModule("moderacao", "Moderação", "implemented", _MODULE + "moderacao"),
     FrontendModule("seguranca", "Segurança", "implemented", _MODULE + "seguranca"),
-    FrontendModule("suporte", "Suporte", "not_implemented", _MODULE + "suporte"),
-    FrontendModule("conteudo", "Conteúdo", "not_implemented", _MODULE + "conteudo"),
+    FrontendModule("suporte", "Suporte", "implemented", _MODULE + "suporte"),
+    FrontendModule("conteudo", "Conteúdo", "implemented", _MODULE + "conteudo"),
     FrontendModule("engajamento", "Engajamento", "implemented", _MODULE + "engajamento"),
-    FrontendModule("voz", "Voz", "not_implemented", _MODULE + "voz"),
+    FrontendModule("voz", "Voz", "implemented", _MODULE + "voz"),
     FrontendModule("registros", "Registros", "implemented", _MODULE + "registros"),
     FrontendModule("conta", "Conta", "implemented", _MODULE + "conta"),
     FrontendModule("plano", "Plano", "not_implemented", _MODULE + "plano"),
@@ -62,13 +62,13 @@ FRONTEND_MODULES: tuple[FrontendModule, ...] = (
 
 MODULES_BY_ID = {module.id: module for module in FRONTEND_MODULES}
 
-# Preços aprovados pelo Sr. Cléo (2026-12-15): catálogo público, não é
+# Tabela oficial do Sr. Cléo (2026-12-16): catálogo público, não é
 # assinatura ativa de nenhum servidor — por isso vão separados de `data`.
 PLAN_CATALOG = (
-    {"id": "premium-mensal", "label": "Premium mensal", "price_brl": "29.90",
+    {"id": "premium-basico", "label": "Premium Básico", "price_brl": "34.99",
      "period": "month"},
-    {"id": "premium-anual", "label": "Premium anual", "price_brl": "25.90",
-     "period": "month", "installments": 12},
+    {"id": "premium-completo", "label": "Premium Completo", "price_brl": "59.99",
+     "period": "month"},
 )
 
 

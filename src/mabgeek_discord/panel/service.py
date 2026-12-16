@@ -11,7 +11,7 @@ from __future__ import annotations
 import time
 from collections.abc import Callable
 from dataclasses import replace
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 
 from ..bot.admin_users import (
     _DUMMY_HASH,
@@ -26,6 +26,26 @@ from ..bot.admin_users import (
 )
 from ..bot.audit import AuditEvent, AuditEventRepository, InMemoryAuditEventRepository
 from ..bot.commands import COMMANDS_BY_ID, command_catalog_payload
+from ..bot.guild_modules import (
+    ANNOUNCEMENT_STATUSES,
+    GUILD_MODULE_IDS,
+    TICKET_PRIORITIES,
+    TICKET_STATUSES,
+    Announcement,
+    GuildModuleConfig,
+    InMemoryAnnouncementRepository,
+    InMemoryGuildModuleConfigRepository,
+    InMemoryModerationCaseRepository,
+    InMemorySupportTicketRepository,
+    ModerationCase,
+    ModuleValidationError,
+    SupportTicket,
+    default_module_config,
+    new_announcement_id,
+    new_case_id,
+    new_ticket_id,
+    validate_settings,
+)
 from ..bot.guilds import GuildConfig, GuildConfigService
 from ..bot.invite import create_invite_link
 from ..bot.reaction_roles import (
@@ -92,6 +112,10 @@ class PanelService:
         permission_repository=None,
         feature_repository=None,
         state_repository=None,
+        module_config_repository=None,
+        support_ticket_repository=None,
+        announcement_repository=None,
+        moderation_case_repository=None,
         clock: Callable[[], float] = time.time,
     ) -> None:
         self._config = config
@@ -114,6 +138,18 @@ class PanelService:
         # Estado do usuário (servidor/módulo/breadcrumb/tema/idioma),
         # separado da sessão: sobrevive a expiração/logout/reinício.
         self._states = state_repository or InMemoryPanelStateRepository()
+        # Módulos por servidor (moderação/suporte/conteúdo/voz), mesmo
+        # backend dos demais cadastros (JSON/MongoDB/relacional).
+        self._module_configs = (
+            module_config_repository or InMemoryGuildModuleConfigRepository()
+        )
+        self._tickets = support_ticket_repository or InMemorySupportTicketRepository()
+        self._announcements = (
+            announcement_repository or InMemoryAnnouncementRepository()
+        )
+        self._moderation_cases = (
+            moderation_case_repository or InMemoryModerationCaseRepository()
+        )
         self._login_failures: dict[str, list[float]] = {}
         self._clock = clock
         self._bot_guilds_cache: tuple[float, set[int]] | None = None
@@ -604,6 +640,8 @@ class PanelService:
                 "farewell_image_url",
             )}
             data["config_endpoint"] = f"/api/guilds/{guild_id}/config"
+        elif module.id in GUILD_MODULE_IDS:
+            data = self._module_data(guild_id, module.id)
         elif module.id == "registros":
             data = {"events": [
                 event.to_dict() for event in self._audit.list_recent(
@@ -617,6 +655,471 @@ class PanelService:
             guild_name=guild.name, state=state,
         )
 
+
+
+    # --- módulos por servidor: moderação/suporte/conteúdo/voz -------------
+    # Configuração persistida por guild_id + fila de tickets, anúncios
+    # (rascunho/agendado/aprovado/publicado) e casos de moderação. Voz é
+    # configuração nesta etapa (criação automática de canais é a seguinte)
+    # e o payload diz isso em ``capabilities``, sem fingir execução.
+    def _module_config(self, guild_id: int, module_id: str) -> GuildModuleConfig:
+        stored = self._module_configs.get(f"{guild_id}:{module_id}")
+        return stored or default_module_config(guild_id, module_id)
+
+    def _for_guild(self, repository, guild_id: int) -> list:
+        items = [
+            item for item in repository.list_all()
+            if str(item.guild_id) == str(guild_id)
+        ]
+        return sorted(items, key=lambda item: item.created_at, reverse=True)
+
+    def _module_data(self, guild_id: int, module_id: str) -> dict[str, object]:
+        config = self._module_config(guild_id, module_id)
+        base: dict[str, object] = {
+            "config": {
+                "enabled": config.enabled,
+                "settings": dict(config.settings),
+                "updated_by": config.updated_by,
+                "updated_at": config.updated_at,
+            },
+            "config_endpoint": f"/api/guilds/{guild_id}/modules/{module_id}/config",
+        }
+        if module_id == "moderacao":
+            cases = self._for_guild(self._moderation_cases, guild_id)
+            base["cases"] = [case.to_dict() for case in cases[:50]]
+            base["totals"] = {
+                "cases": len(cases),
+                "automod_blocks": sum(
+                    1 for case in cases if case.action == "automod_block"
+                ),
+            }
+            base["cases_endpoint"] = (
+                f"/api/guilds/{guild_id}/modules/moderacao/cases"
+            )
+            base["capabilities"] = {
+                "automod": "bot_gateway",
+                "manual_actions": ["warn", "note", "timeout", "kick", "ban"],
+            }
+        elif module_id == "suporte":
+            tickets = self._for_guild(self._tickets, guild_id)
+            base["tickets"] = [ticket.to_dict() for ticket in tickets[:100]]
+            base["totals"] = {
+                status: sum(1 for t in tickets if t.status == status)
+                for status in TICKET_STATUSES
+            }
+            base["tickets_endpoint"] = (
+                f"/api/guilds/{guild_id}/modules/suporte/tickets"
+            )
+        elif module_id == "conteudo":
+            announcements = self._for_guild(self._announcements, guild_id)
+            base["announcements"] = [
+                item.to_dict() for item in announcements[:100]
+            ]
+            base["totals"] = {
+                status: sum(1 for a in announcements if a.status == status)
+                for status in ANNOUNCEMENT_STATUSES
+            }
+            base["announcements_endpoint"] = (
+                f"/api/guilds/{guild_id}/modules/conteudo/announcements"
+            )
+            base["capabilities"] = {
+                "publish": "manual_or_approved",
+                "scheduled_execution": "persisted_draft",
+            }
+        else:  # voz
+            base["capabilities"] = {"temporary_channels": "config_only"}
+        return base
+
+    @staticmethod
+    def _payload_dict(payload: object) -> dict:
+        if not isinstance(payload, dict) or not payload:
+            raise PanelValidationError("Envie um objeto JSON não vazio.")
+        return payload
+
+    @staticmethod
+    def _check_unknown(payload: dict, allowed: set[str]) -> None:
+        unknown = sorted(set(payload) - allowed)
+        if unknown:
+            raise PanelValidationError(
+                "Campos desconhecidos: " + ", ".join(unknown)
+            )
+
+    def update_module_config(
+        self, access_token: str, guild_id: int, module_id: str,
+        payload: object, *, actor_id: str = "",
+    ) -> dict[str, object]:
+        """Liga/desliga e configura um módulo neste servidor (RBAC+CSRF)."""
+        if module_id not in GUILD_MODULE_IDS:
+            raise PanelNotFoundError("Módulo do painel não encontrado.")
+        self._authorize(access_token, guild_id)
+        data = self._payload_dict(payload)
+        self._check_unknown(data, {"enabled", "settings"})
+        current = self._module_config(guild_id, module_id)
+        enabled = current.enabled
+        if "enabled" in data:
+            if not isinstance(data["enabled"], bool):
+                raise PanelValidationError("enabled deve ser true ou false.")
+            enabled = data["enabled"]
+        settings = dict(current.settings)
+        if "settings" in data:
+            try:
+                settings = validate_settings(
+                    module_id, data["settings"], current=settings
+                )
+            except ModuleValidationError as exc:
+                raise PanelValidationError(str(exc)) from exc
+        saved = GuildModuleConfig(
+            guild_id=str(guild_id), module_id=module_id, enabled=enabled,
+            settings=settings, updated_by=str(actor_id),
+            created_at=current.created_at, updated_at=self._now_iso(),
+        )
+        self._module_configs.save(saved)
+        return self._module_data(guild_id, module_id)
+
+    # suporte: fila de tickets do servidor
+    def create_ticket(
+        self, access_token: str, guild_id: int, payload: object,
+        *, user: dict | None = None,
+    ) -> dict[str, object]:
+        self._authorize(access_token, guild_id)
+        data = self._payload_dict(payload)
+        self._check_unknown(
+            data, {"subject", "description", "category", "priority"}
+        )
+        config = self._module_config(guild_id, "suporte")
+        category = str(data.get("category") or "geral").strip()
+        categories = config.settings.get("categories") or ["geral"]
+        if category not in categories:
+            raise PanelValidationError(
+                "category deve ser uma das categorias do servidor: "
+                + ", ".join(categories)
+            )
+        try:
+            ticket = SupportTicket(
+                id=new_ticket_id(), guild_id=str(guild_id),
+                subject=str(data.get("subject") or "").strip(),
+                description=str(data.get("description") or "").strip(),
+                category=category,
+                priority=str(data.get("priority") or "normal"),
+                requester_user_id=str((user or {}).get("id") or ""),
+                requester_name=str(
+                    (user or {}).get("display_name")
+                    or (user or {}).get("username") or ""
+                ),
+                created_at=self._now_iso(), updated_at=self._now_iso(),
+            )
+        except ValueError as exc:
+            raise PanelValidationError(str(exc)) from exc
+        self._tickets.save(ticket)
+        return ticket.to_dict()
+
+    def update_ticket(
+        self, access_token: str, guild_id: int, ticket_id: str,
+        payload: object,
+    ) -> dict[str, object]:
+        self._authorize(access_token, guild_id)
+        ticket = self._tickets.get(ticket_id)
+        if ticket is None or str(ticket.guild_id) != str(guild_id):
+            raise PanelNotFoundError("Ticket não encontrado neste servidor.")
+        data = self._payload_dict(payload)
+        self._check_unknown(
+            data, {"status", "priority", "category", "assigned_to_user_id"}
+        )
+        changes: dict[str, object] = {"updated_at": self._now_iso()}
+        if "status" in data:
+            if data["status"] not in TICKET_STATUSES:
+                raise PanelValidationError(
+                    "status deve ser um de: " + ", ".join(TICKET_STATUSES)
+                )
+            changes["status"] = data["status"]
+        if "priority" in data:
+            if data["priority"] not in TICKET_PRIORITIES:
+                raise PanelValidationError(
+                    "priority deve ser um de: " + ", ".join(TICKET_PRIORITIES)
+                )
+            changes["priority"] = data["priority"]
+        if "category" in data:
+            config = self._module_config(guild_id, "suporte")
+            categories = config.settings.get("categories") or ["geral"]
+            if data["category"] not in categories:
+                raise PanelValidationError(
+                    "category deve ser uma das categorias do servidor: "
+                    + ", ".join(categories)
+                )
+            changes["category"] = data["category"]
+        if "assigned_to_user_id" in data:
+            raw = data["assigned_to_user_id"]
+            if raw in (None, ""):
+                changes["assigned_to_user_id"] = None
+            elif str(raw).isdigit():
+                changes["assigned_to_user_id"] = str(raw)
+            else:
+                raise PanelValidationError(
+                    "assigned_to_user_id deve ser snowflake ou null."
+                )
+        try:
+            updated = replace(ticket, **changes)
+        except ValueError as exc:
+            raise PanelValidationError(str(exc)) from exc
+        self._tickets.save(updated)
+        return updated.to_dict()
+
+    # conteúdo: anúncios em rascunho/agendados, publicação pelo bot
+    def _parse_scheduled_for(self, raw: object) -> str | None:
+        if raw in (None, ""):
+            return None
+        try:
+            parsed = datetime.fromisoformat(str(raw).replace("Z", "+00:00"))
+        except ValueError:
+            raise PanelValidationError(
+                "scheduled_for deve ser data/hora ISO-8601 (ex.: "
+                "2027-01-10T15:00:00Z)."
+            ) from None
+        if parsed.tzinfo is None:
+            parsed = parsed.replace(tzinfo=UTC)
+        if parsed.timestamp() <= self._clock():
+            raise PanelValidationError(
+                "scheduled_for deve estar no futuro."
+            )
+        return parsed.astimezone(UTC).isoformat().replace("+00:00", "Z")
+
+    def _announcement_fields(
+        self, guild_id: int, data: dict, *, current: Announcement | None = None
+    ) -> dict[str, object]:
+        config = self._module_config(guild_id, "conteudo")
+        fields: dict[str, object] = {}
+        if current is None or "title" in data:
+            fields["title"] = str(data.get("title") or "").strip()
+        if current is None or "body" in data:
+            fields["body"] = str(data.get("body") or "").strip()
+        if "channel_id" in data or current is None:
+            raw = data.get("channel_id")
+            if raw in (None, ""):
+                fields["channel_id"] = (
+                    config.settings.get("default_channel_id")
+                    if current is None else None
+                )
+            elif str(raw).isdigit():
+                fields["channel_id"] = str(raw)
+            else:
+                raise PanelValidationError(
+                    "channel_id deve ser o ID numérico do canal ou null."
+                )
+        if "scheduled_for" in data or current is None:
+            fields["scheduled_for"] = self._parse_scheduled_for(
+                data.get("scheduled_for")
+            )
+        if "status" in data or current is None:
+            status = str(data.get("status") or (
+                "scheduled" if fields.get("scheduled_for") else "draft"
+            ))
+            if status not in ("draft", "scheduled"):
+                raise PanelValidationError(
+                    "status inicial/editável deve ser draft ou scheduled; "
+                    "aprovar/publicar têm endpoints próprios."
+                )
+            scheduled_for = fields.get(
+                "scheduled_for",
+                current.scheduled_for if current else None,
+            )
+            if status == "scheduled" and not scheduled_for:
+                raise PanelValidationError(
+                    "Anúncio agendado exige scheduled_for no futuro."
+                )
+            fields["status"] = status
+        return fields
+
+    def create_announcement(
+        self, access_token: str, guild_id: int, payload: object,
+        *, actor_id: str = "",
+    ) -> dict[str, object]:
+        self._authorize(access_token, guild_id)
+        data = self._payload_dict(payload)
+        self._check_unknown(
+            data, {"title", "body", "channel_id", "scheduled_for", "status"}
+        )
+        try:
+            announcement = Announcement(
+                id=new_announcement_id(), guild_id=str(guild_id),
+                created_by=str(actor_id),
+                created_at=self._now_iso(), updated_at=self._now_iso(),
+                **self._announcement_fields(guild_id, data),
+            )
+        except ValueError as exc:
+            raise PanelValidationError(str(exc)) from exc
+        self._announcements.save(announcement)
+        return announcement.to_dict()
+
+    def _get_announcement(self, guild_id: int, announcement_id: str) -> Announcement:
+        announcement = self._announcements.get(announcement_id)
+        if announcement is None or str(announcement.guild_id) != str(guild_id):
+            raise PanelNotFoundError("Anúncio não encontrado neste servidor.")
+        return announcement
+
+    def update_announcement(
+        self, access_token: str, guild_id: int, announcement_id: str,
+        payload: object,
+    ) -> dict[str, object]:
+        self._authorize(access_token, guild_id)
+        current = self._get_announcement(guild_id, announcement_id)
+        if current.status == "published":
+            raise PanelValidationError(
+                "Anúncio já publicado não pode ser editado; crie outro."
+            )
+        data = self._payload_dict(payload)
+        self._check_unknown(
+            data, {"title", "body", "channel_id", "scheduled_for", "status"}
+        )
+        try:
+            updated = replace(
+                current, updated_at=self._now_iso(),
+                **self._announcement_fields(guild_id, data, current=current),
+            )
+        except ValueError as exc:
+            raise PanelValidationError(str(exc)) from exc
+        self._announcements.save(updated)
+        return updated.to_dict()
+
+    def delete_announcement(
+        self, access_token: str, guild_id: int, announcement_id: str
+    ) -> None:
+        self._authorize(access_token, guild_id)
+        current = self._get_announcement(guild_id, announcement_id)
+        if current.status == "published":
+            raise PanelValidationError(
+                "Anúncio já publicado não pode ser excluído pelo painel."
+            )
+        self._announcements.delete(announcement_id)
+
+    def approve_announcement(
+        self, access_token: str, guild_id: int, announcement_id: str
+    ) -> dict[str, object]:
+        self._authorize(access_token, guild_id)
+        current = self._get_announcement(guild_id, announcement_id)
+        if current.status not in ("draft", "scheduled"):
+            raise PanelValidationError(
+                f"Anúncio em {current.status} não pode ser aprovado."
+            )
+        updated = replace(
+            current, status="approved", updated_at=self._now_iso()
+        )
+        self._announcements.save(updated)
+        return updated.to_dict()
+
+    def publish_announcement(
+        self, access_token: str, guild_id: int, announcement_id: str
+    ) -> dict[str, object]:
+        """Publica agora, como a Sophia, no canal do anúncio/padrão."""
+        self._authorize(access_token, guild_id)
+        current = self._get_announcement(guild_id, announcement_id)
+        if current.status == "published":
+            raise PanelValidationError("Anúncio já publicado.")
+        if current.status == "cancelled":
+            raise PanelValidationError("Anúncio cancelado não pode ser publicado.")
+        config = self._module_config(guild_id, "conteudo")
+        if config.settings.get("require_approval") \
+                and current.status != "approved":
+            raise PanelValidationError(
+                "Este servidor exige aprovação antes de publicar o anúncio."
+            )
+        channel_id = current.channel_id or config.settings.get(
+            "default_channel_id"
+        )
+        if not channel_id:
+            raise PanelValidationError(
+                "Defina channel_id no anúncio ou o canal padrão de Conteúdo."
+            )
+        message = self._bot.create_message(
+            str(channel_id), embeds=[current.embed_dict()]
+        )
+        updated = replace(
+            current, status="published", channel_id=str(channel_id),
+            message_id=str(message.id), published_at=self._now_iso(),
+            updated_at=self._now_iso(),
+        )
+        self._announcements.save(updated)
+        return updated.to_dict()
+
+    # moderação: ação manual registrada (timeout/kick/ban pelo bot)
+    def create_moderation_case(
+        self, access_token: str, guild_id: int, payload: object,
+        *, user: dict | None = None,
+    ) -> dict[str, object]:
+        self._authorize(access_token, guild_id)
+        data = self._payload_dict(payload)
+        self._check_unknown(data, {
+            "action", "target_user_id", "target_name", "reason",
+            "duration_minutes",
+        })
+        action = str(data.get("action") or "")
+        if action not in ("warn", "note", "timeout", "kick", "ban"):
+            raise PanelValidationError(
+                "action deve ser warn, note, timeout, kick ou ban."
+            )
+        target = str(data.get("target_user_id") or "").strip()
+        if not target.isdigit():
+            raise PanelValidationError(
+                "target_user_id deve ser o ID numérico do usuário."
+            )
+        reason = str(data.get("reason") or "").strip()
+        duration = data.get("duration_minutes")
+        if action == "timeout":
+            if isinstance(duration, bool) or not isinstance(duration, int) \
+                    or not 1 <= duration <= 28 * 24 * 60:
+                raise PanelValidationError(
+                    "duration_minutes do timeout deve ficar entre 1 e 40320 "
+                    "(28 dias, limite do Discord)."
+                )
+        elif duration is not None:
+            raise PanelValidationError(
+                "duration_minutes só vale para action=timeout."
+            )
+        # Ação no Discord primeiro: se o bot não tem permissão/hierarquia,
+        # nada é registrado como feito (502 para o painel).
+        if action == "timeout":
+            until = datetime.fromtimestamp(
+                self._clock(), UTC
+            ) + timedelta(minutes=int(duration))
+            self._bot.timeout_member(
+                str(guild_id), target,
+                until_iso=until.isoformat().replace("+00:00", "Z"),
+                reason=reason,
+            )
+        elif action == "kick":
+            self._bot.kick_member(str(guild_id), target, reason=reason)
+        elif action == "ban":
+            self._bot.ban_member(str(guild_id), target, reason=reason)
+        case = ModerationCase(
+            id=new_case_id(), guild_id=str(guild_id), action=action,
+            target_user_id=target,
+            target_name=str(data.get("target_name") or "").strip(),
+            reason=reason,
+            actor_user_id=str((user or {}).get("id") or ""),
+            actor_name=str(
+                (user or {}).get("display_name")
+                or (user or {}).get("username") or ""
+            ),
+            duration_minutes=int(duration) if action == "timeout" else None,
+            created_at=self._now_iso(),
+        )
+        self._moderation_cases.save(case)
+        result = case.to_dict()
+        config = self._module_config(guild_id, "moderacao")
+        log_channel = config.settings.get("log_channel_id")
+        result["log_posted"] = False
+        if log_channel:
+            try:
+                self._bot.create_message(str(log_channel), embeds=[{
+                    "title": f"Moderação: {action}",
+                    "description": (
+                        f"Usuário <@{target}>"
+                        + (f" — {reason}" if reason else "")
+                    ),
+                }])
+                result["log_posted"] = True
+            except DiscordAPIError:
+                result["log_posted"] = False
+        return result
 
     # --- canais/cargos para a GUI (somente leitura, via bot) ---------------
     def list_channels(self, access_token: str, guild_id: int) -> list[dict]:

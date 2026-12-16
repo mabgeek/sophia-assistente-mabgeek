@@ -29,7 +29,9 @@ def test_bootstrap_exige_login_e_devolve_guilds_e_modulos(tmp_path):
     assert str(GUILD_MEMBER) not in guild_ids  # só membro: fora do RBAC
     modules = {module["id"]: module for module in body["modules"]}
     assert modules["comunidade"]["status"] == "implemented"
-    assert modules["voz"]["status"] == "not_implemented"
+    for module_id in ("moderacao", "suporte", "conteudo", "voz"):
+        assert modules[module_id]["status"] == "implemented"
+    assert modules["plano"]["status"] == "not_implemented"
 
 
 def test_modulo_implementado_traz_dado_real_do_guild(tmp_path):
@@ -52,16 +54,17 @@ def test_modulo_implementado_traz_dado_real_do_guild(tmp_path):
 def test_modulo_sem_backend_nao_inventa_dado(tmp_path):
     app, *_ = make_app(tmp_path)
     cookie, _csrf = login(app)
+    # Voz tem back-end de configuração: padrão desligado, sem dado inventado.
     status, body = _get(app, f"/api/guilds/{GUILD_OWNER}/modules/voz", cookie)
     assert status == 200
-    assert body["data"] is None
-    assert "sem back-end" in body["reason"]
+    assert body["data"]["config"]["enabled"] is False
+    assert body["data"]["capabilities"]["temporary_channels"] == "config_only"
 
     status, body = _get(app, f"/api/guilds/{GUILD_OWNER}/modules/plano", cookie)
     assert status == 200
     assert body["data"]["subscription"] is None  # sem assinatura fictícia
     prices = {plan["price_brl"] for plan in body["data"]["catalog"]}
-    assert prices == {"29.90", "25.90"}
+    assert prices == {"34.99", "59.99"}
 
 
 def test_modulo_respeita_rbac_por_guild(tmp_path):

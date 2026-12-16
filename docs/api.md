@@ -174,6 +174,14 @@ Resumo:
 | `PUT|DELETE /api/admin/features/<codigo>` | `users.manage` | sim | edita/exclui funcionalidade |
 | `GET /api/guilds/<guild_id>` | sessão do painel | — | `200 {guild, config, button_role_bindings, presence, breadcrumb, state}` |
 | `GET /api/guilds/<guild_id>/modules/<modulo>` | sessão do painel | — | `200 {guild_id, module, demo, breadcrumb, state, data, reason?}` |
+| `PUT /api/guilds/<guild_id>/modules/<modulo>/config` | sessão do painel | sim | `200 {module_id, data}` (moderacao/suporte/conteudo/voz) |
+| `POST /api/guilds/<guild_id>/modules/suporte/tickets` | sessão do painel | sim | `201 {ticket}` |
+| `PUT /api/guilds/<guild_id>/modules/suporte/tickets/<ticket_id>` | sessão do painel | sim | `200 {ticket}` |
+| `POST /api/guilds/<guild_id>/modules/conteudo/announcements` | sessão do painel | sim | `201 {announcement}` |
+| `PUT|DELETE /api/guilds/<guild_id>/modules/conteudo/announcements/<id>` | sessão do painel | sim | `200 {announcement}` / `200 {ok}` |
+| `POST /api/guilds/<guild_id>/modules/conteudo/announcements/<id>/approve` | sessão do painel | sim | `200 {announcement}` |
+| `POST /api/guilds/<guild_id>/modules/conteudo/announcements/<id>/publish` | sessão do painel | sim | `200 {announcement}` (publica como a Sophia) |
+| `POST /api/guilds/<guild_id>/modules/moderacao/cases` | sessão do painel | sim | `201 {case}` (warn/note/timeout/kick/ban) |
 | `PUT /api/guilds/<guild_id>/config` | sessão do painel | sim | `200 {"config": …}` |
 | `PUT /api/guilds/<guild_id>/button-roles` | sessão do painel | sim | `200 {"button_role_bindings": […]}` |
 | `GET /api/guilds/<guild_id>/channels` | sessão do painel | — | `200 {"channels": […]}` |
@@ -185,6 +193,12 @@ Resumo:
 | `POST /api/guilds/<guild_id>/reaction-roles/<panel_id>/publish` | sessão do painel | sim | `200 {"reaction_role_panel": …}` |
 
 \* Ver exceção do logout sem sessão em §2.3.
+
+Módulos `moderacao`/`suporte`/`conteudo`/`voz` têm back-end real
+(configuração persistida por `guild_id`, tickets, anúncios e casos de
+moderação; automod básico no bot; voz como configuração nesta etapa).
+Contrato completo, campos de `settings` por módulo e limites:
+[backend-frontend.md](backend-frontend.md) §"Módulos vendáveis".
 
 ### 3.1 Objetos reutilizados
 
