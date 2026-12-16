@@ -86,7 +86,7 @@ cliente existente), testes em `tests/test_patch_notes.py`.
 
 ## Não lançado (`develop`)
 
-### 2026-12-16 — Esteiras de desenvolvimento, teste, homologação e produção blue/green (Interno)
+### 2026-12-16 — Esteiras de desenvolvimento, teste, homologação e produção blue/green (PR nº 37, Interno)
 
 - A Sophia ganhou as **pipelines por ambiente**: teste em todo PR,
   desenvolvimento a cada merge na `develop`, homologação em
@@ -100,8 +100,8 @@ cliente existente), testes em `tests/test_patch_notes.py`.
   a Sophia continua na VM local.
 - Pré-requisito registrado: **GMUD aprovado** (artefato solicitado
   ao Paulo) antes de ativar produção.
-- Detalhe técnico: `docs/pipelines.md` e página
-  `docs/wiki/Pipelines-e-ambientes.md`.
+- Detalhe técnico: [PR nº 37](https://github.com/mabgeek/sophia-assistente-mabgeek/pull/37),
+  `docs/pipelines.md` e página `docs/wiki/Pipelines-e-ambientes.md`.
 
 ### 2026-12-16 — Gerenciar sessões e dispositivos (PR nº 36)
 
