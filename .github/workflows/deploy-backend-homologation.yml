@@ -1,0 +1,124 @@
+# Esteira da Sophia — ver docs/pipelines.md (ambientes, gates, GMUD).
+# Pipelines separadas front-end (Rebeca) x back-end (Dohko), decisão do
+# Sr. Cléo em 2026-12-16; produção blue/green segue geral, com o Paulo.
+# Deploy real só com vars.SOPHIA_DEPLOY_ENABLED=true + GitHub Environment
+# configurado (OIDC AWS, sem chave longa). Sem isso, o workflow termina
+# verde com aviso e não altera ambiente nenhum.
+name: Deploy back-end homologação (Dohko)
+
+on:
+  push:
+    branches: ["release/**"]
+    tags: ["v*-rc*"]
+    paths:
+      - "src/**"
+      - "tests/**"
+      - "pyproject.toml"
+      - "Dockerfile"
+      - "docker-compose.yml"
+      - "docker-compose.monitoring.yml"
+      - "embed-generator/bot/**"
+      - "deploy/github-actions-deploy-backend-*.yml"
+      - "deploy/github-actions-ci-backend.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: sophia-backend-homologation
+  cancel-in-progress: false
+
+jobs:
+  prepare:
+    name: Verificar gate de deploy
+    runs-on: ubuntu-latest
+    outputs:
+      enabled: ${{ steps.gate.outputs.enabled }}
+    steps:
+      - name: Gate SOPHIA_DEPLOY_ENABLED
+        id: gate
+        env:
+          DEPLOY_ENABLED: ${{ vars.SOPHIA_DEPLOY_ENABLED }}
+        run: |
+          if [ "$DEPLOY_ENABLED" = "true" ]; then
+            echo "enabled=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "enabled=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::Deploy desativado (vars.SOPHIA_DEPLOY_ENABLED != 'true'). Nenhum ambiente foi alterado. Ativação: docs/pipelines.md"
+            echo "Deploy desativado pelo gate \`SOPHIA_DEPLOY_ENABLED\`; nenhum ambiente foi alterado." >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+  deploy:
+    name: Deploy backend-homologation
+    needs: prepare
+    if: needs.prepare.outputs.enabled == 'true'
+    runs-on: ubuntu-latest
+    environment: backend-homologation
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - name: Checkout (validação da versão)
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+
+      - name: Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: Testes do back-end (Python)
+        run: |
+          python -m pip install --upgrade pip
+          pip install ".[bot,dev]"
+          PYTHONPATH=src python -m pytest tests -q
+
+      - name: Validar scripts de deploy
+        run: bash -n deploy/pipelines/deploy-environment.sh deploy/pipelines/smoke-test.sh deploy/pipelines/switch-production.sh
+
+      - name: Credenciais AWS via OIDC (sem chave longa)
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.AWS_ROLE_ARN }}
+          aws-region: ${{ vars.AWS_REGION }}
+
+      - name: Implantar no servidor via SSM (sem SSH, sem chave longa)
+        env:
+          AWS_REGION: ${{ vars.AWS_REGION }}
+          INSTANCE_ID: ${{ vars.SOPHIA_EC2_INSTANCE_ID }}
+          DEPLOY_ENVIRONMENT: backend-homologation
+          GIT_SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          : "${AWS_REGION:?Configure a variável AWS_REGION no GitHub Environment}"
+          : "${INSTANCE_ID:?Configure a variável SOPHIA_EC2_INSTANCE_ID no GitHub Environment}"
+          commands="$(jq -n --arg env "$DEPLOY_ENVIRONMENT" --arg sha "$GIT_SHA" \
+            '{commands: [("cd /opt/sophia/" + $env + " && git fetch origin && git checkout --detach " + $sha + " && deploy/pipelines/deploy-environment.sh " + $env + " " + $sha)]}')"
+          command_id="$(aws ssm send-command --region "$AWS_REGION" \
+            --instance-ids "$INSTANCE_ID" --document-name AWS-RunShellScript \
+            --comment "Sophia deploy ${DEPLOY_ENVIRONMENT} ${GIT_SHA}" \
+            --parameters "$commands" --query Command.CommandId --output text)"
+          echo "SSM CommandId: ${command_id}"
+          status=Pending
+          for _ in $(seq 1 60); do
+            status="$(aws ssm get-command-invocation --region "$AWS_REGION" \
+              --command-id "$command_id" --instance-id "$INSTANCE_ID" \
+              --query Status --output text 2>/dev/null || echo Pending)"
+            case "$status" in
+              Success|Failed|Cancelled|TimedOut) break ;;
+            esac
+            sleep 10
+          done
+          aws ssm get-command-invocation --region "$AWS_REGION" \
+            --command-id "$command_id" --instance-id "$INSTANCE_ID" \
+            --query StandardOutputContent --output text || true
+          if [ "$status" != "Success" ]; then
+            aws ssm get-command-invocation --region "$AWS_REGION" \
+              --command-id "$command_id" --instance-id "$INSTANCE_ID" \
+              --query StandardErrorContent --output text || true
+            echo "::error::Deploy via SSM terminou com status ${status}"
+            exit 1
+          fi

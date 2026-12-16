@@ -1,0 +1,81 @@
+# Esteira da Sophia — ver docs/pipelines.md (ambientes, gates, GMUD).
+# Pipelines separadas front-end (Rebeca) x back-end (Dohko), decisão do
+# Sr. Cléo em 2026-12-16; produção blue/green segue geral, com o Paulo.
+# Deploy real só com vars.SOPHIA_DEPLOY_ENABLED=true + GitHub Environment
+# configurado (OIDC AWS, sem chave longa). Sem isso, o workflow termina
+# verde com aviso e não altera ambiente nenhum.
+# CI próprio do back-end: só roda quando o código Python muda.
+name: CI back-end (Dohko)
+
+on:
+  pull_request:
+    paths:
+      - "src/**"
+      - "tests/**"
+      - "pyproject.toml"
+      - "Dockerfile"
+      - "docker-compose.yml"
+      - "docker-compose.monitoring.yml"
+      - "embed-generator/bot/**"
+      - "deploy/github-actions-ci-backend.yml"
+  push:
+    branches: [develop, main]
+    paths:
+      - "src/**"
+      - "tests/**"
+      - "pyproject.toml"
+      - "Dockerfile"
+      - "docker-compose.yml"
+      - "docker-compose.monitoring.yml"
+      - "embed-generator/bot/**"
+      - "deploy/github-actions-ci-backend.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-backend-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test-backend:
+    name: Testes do back-end (Python)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: Instalar dependências Python
+        run: |
+          python -m pip install --upgrade pip
+          pip install ".[bot,dev]"
+
+      - name: Testes Python (back-end)
+        run: PYTHONPATH=src python -m pytest tests -q
+
+      - name: Testes do gerador de embeds (Python)
+        run: python -m unittest discover -s embed-generator/bot/tests
+
+  docker:
+    name: Build da imagem Docker (back-end)
+    needs: test-backend
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Build da imagem (valida o Dockerfile)
+        run: docker build -t sophia-assistente-mabgeek:ci .
+
+      - name: Validar o Compose (sem segredos reais)
+        run: |
+          cp .env.example .env
+          docker compose config --quiet
+          rm .env
