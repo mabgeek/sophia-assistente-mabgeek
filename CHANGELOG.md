@@ -7,74 +7,6 @@ Todas as mudanças relevantes deste projeto são registradas aqui, seguindo
 ## [Não lançado]
 
 ### Adicionado
-- Mensagens de Entrada/Saída + Editor de Mensagem no painel (PR nº 31):
-  entrada (canal, deletar após segundos, 0 = nunca), saída e DM com
-  prévias editáveis; editor com templates (confirmação), importar
-  embed/mensagem em JSON, modo básico/Components V2, visual/JSON,
-  formatar, testar, placeholders `{@user}`/`{user.*}`/`{guild.*}`,
-  embeds (cor/autor/título/descrição/fields/imagem/thumbnail/rodapé)
-  e linhas de botões 5×5. RBAC por `guild_id`; demo em memória; real
-  persiste canal/ligar/título/descrição/cor/imagem pelo contrato
-  existente e marca o restante como aguardando endpoint. i18n
-  PT-BR/EN/ES, acessibilidade e testes (32/32).
-- Comandos de Diversão no catálogo do painel (PR nº 31): `/evento
-  entrar|stats|inventario|rank|sair|boost`, `/dancadascadeiras`,
-  `/ship`, `/rolar`, `/girarmoeda`, `/oraculo`, `/cancelar`,
-  `/jogosvorazes`, `/invocar`, `/jankenpon`, `/avaliar waifu|husbando`
-  e `/texto maiusculo|minusculo|zombar|qualidade`, com descrições,
-  sinônimos pelo prefixo, selo Sophia de Bolso, toggle por `guild_id`,
-  RBAC, i18n PT-BR/EN/ES e testes.
-- Comandos de Moderação no catálogo do painel (PR nº 31): `/baninfo`,
-  `/painel` (Sophia de Bolso), `/limpar`, `/modlog`, `/ban`, `/kick`,
-  `/warn`, `/mute`, `/unban`, `/unmute`, `/unwarn`, `/warnlist` e
-  `/lock`, com descrições, sinônimos pelo prefixo do servidor, toggle
-  por `guild_id` e RBAC (demo em memória; real somente leitura até
-  endpoint, 401/403 com motivo), i18n PT-BR/EN/ES e testes.
-- Catálogo detalhado de Comandos da Sophia no painel (PR nº 31): atalhos
-  de categoria, busca por nome/descrição/sinônimos, cards slash com
-  sinônimos pelo prefixo do servidor, selo Sophia de Bolso, menus de
-  contexto e toggle por `guild_id` (demonstração sinalizada em memória;
-  com back-end, somente leitura honesto até endpoint, RBAC 401/403 com
-  motivo), i18n PT-BR/EN/ES e acessibilidade.
-- Mapa das 35 funcionalidades (`docs/mapa-35-funcionalidades.md`, lista
-  oficial ainda a validar) e telas de Sugestões, Enquetes, Lembretes e
-  Aniversários, Verificação/Antirraid e Ranking de XP no painel
-  (demonstração sinalizada, RBAC por `guild_id`, i18n PT-BR/EN/ES).
-- Telas da Sophia em TypeScript (PR nº 31): página principal ilustrada com
-  identidade visual própria, login via SSO do Discord (`identify`/`guilds`,
-  nunca `bot`), janela de escolha de servidores, painel com menu lateral e
-  Menu × Funcionalidade × Subfuncionalidade filtrado por perfil/`guild_id`,
-  favoritos persistidos, dispositivos/sessões (contrato do PR nº 36),
-  Premium para Servidores (Básico R$ 34,99 / Completo R$ 59,99), i18n
-  PT-BR/EN/ES, tema claro/escuro e acessibilidade. Modo demonstração
-  sinalizado sem back-end; sem sessão/estado em `localStorage`. UX de todas
-  as jornadas em `docs/ux-jornadas-sophia.md`.
-- Especificação técnica de todas as funcionalidades em
-  `docs/especificacao-tecnica.md` (v1, 2026-12-16, para revisão do
-  Michel e do Sr. Cléo): jornadas/módulos com objetivo, atores/RBAC,
-  fluxos, regras, entradas/saídas, dados por `guild_id`, erros,
-  segurança, critérios de aceite e status honesto (mergeado, PR aberto
-  nº 31, preparado local sem push, planejado, fora de escopo), matriz
-  de rastreabilidade, decisões, perguntas abertas com dono e glossário.
-  Página-resumo na wiki (`docs/wiki/Especificacao-tecnica.md`) ligada
-  na Home/sidebar e no índice `docs/README.md`. Somente documentação.
-- Pipelines/esteiras por ambiente (desenvolvimento, teste,
-  homologação e produção **blue/green**): workflows
-  `deploy-development.yml`, `deploy-homologation.yml`,
-  `deploy-production.yml` e `rollback-production.yml` versionados em
-  `deploy/github-actions-*.yml` (admin copia para
-  `.github/workflows/` na ativação; integração sem permissão de
-  workflows), scripts em `deploy/pipelines/`
-  (deploy por ambiente, troca de cor no Caddy com restauração em
-  falha, smoke test, override de Compose com portas/volumes por
-  ambiente) e testes em `tests/test_pipelines.py`. Deploy real
-  nasce **desligado** pelo gate `SOPHIA_DEPLOY_ENABLED`, via OIDC +
-  SSM sem chave longa/SSH, aprovação no Environment `production`
-  para a troca de tráfego e trava de concorrência. Documentação em
-  `docs/pipelines.md` + wiki `Pipelines-e-ambientes`; ativação
-  depende de AWS/IAM/OIDC/domínio e de **GMUD aprovado**
-  (`docs/gmud/gmud-esteiras-sophia.md`, entregue pelo Paulo e
-  aguardando aprovação de Sr. Cléo, Nones e TL).
 - Gerenciamento de sessões do usuário: `GET /api/frontend/sessions`
   (dispositivos/sessões ativas), `DELETE /api/frontend/sessions/<id>`
   (revoga uma) e `POST /api/frontend/sessions/revoke-all` (encerra todas,
@@ -117,6 +49,49 @@ Todas as mudanças relevantes deste projeto são registradas aqui, seguindo
   como real, e plano devolve assinatura `null` + catálogo aprovado.
   SSO recusa escopo `bot` no login (só `identify`/`guilds`). Contrato em
   `docs/backend-frontend.md`.
+
+- Mensagens de Entrada/Saída + Editor de Mensagem no painel (PR nº 31):
+  entrada (canal, deletar após segundos, 0 = nunca), saída e DM com
+  prévias editáveis; editor com templates (confirmação), importar
+  embed/mensagem em JSON, modo básico/Components V2, visual/JSON,
+  formatar, testar, placeholders `{@user}`/`{user.*}`/`{guild.*}`,
+  embeds (cor/autor/título/descrição/fields/imagem/thumbnail/rodapé)
+  e linhas de botões 5×5. RBAC por `guild_id`; demo em memória; real
+  persiste canal/ligar/título/descrição/cor/imagem pelo contrato
+  existente e marca o restante como aguardando endpoint. i18n
+  PT-BR/EN/ES, acessibilidade e testes (32/32).
+- Comandos de Diversão no catálogo do painel (PR nº 31): `/evento
+  entrar|stats|inventario|rank|sair|boost`, `/dancadascadeiras`,
+  `/ship`, `/rolar`, `/girarmoeda`, `/oraculo`, `/cancelar`,
+  `/jogosvorazes`, `/invocar`, `/jankenpon`, `/avaliar waifu|husbando`
+  e `/texto maiusculo|minusculo|zombar|qualidade`, com descrições,
+  sinônimos pelo prefixo, selo Sophia de Bolso, toggle por `guild_id`,
+  RBAC, i18n PT-BR/EN/ES e testes.
+- Comandos de Moderação no catálogo do painel (PR nº 31): `/baninfo`,
+  `/painel` (Sophia de Bolso), `/limpar`, `/modlog`, `/ban`, `/kick`,
+  `/warn`, `/mute`, `/unban`, `/unmute`, `/unwarn`, `/warnlist` e
+  `/lock`, com descrições, sinônimos pelo prefixo do servidor, toggle
+  por `guild_id` e RBAC (demo em memória; real somente leitura até
+  endpoint, 401/403 com motivo), i18n PT-BR/EN/ES e testes.
+- Catálogo detalhado de Comandos da Sophia no painel (PR nº 31): atalhos
+  de categoria, busca por nome/descrição/sinônimos, cards slash com
+  sinônimos pelo prefixo do servidor, selo Sophia de Bolso, menus de
+  contexto e toggle por `guild_id` (demonstração sinalizada em memória;
+  com back-end, somente leitura honesto até endpoint, RBAC 401/403 com
+  motivo), i18n PT-BR/EN/ES e acessibilidade.
+- Mapa das 35 funcionalidades (`docs/mapa-35-funcionalidades.md`, lista
+  oficial ainda a validar) e telas de Sugestões, Enquetes, Lembretes e
+  Aniversários, Verificação/Antirraid e Ranking de XP no painel
+  (demonstração sinalizada, RBAC por `guild_id`, i18n PT-BR/EN/ES).
+- Telas da Sophia em TypeScript (PR nº 31): página principal ilustrada com
+  identidade visual própria, login via SSO do Discord (`identify`/`guilds`,
+  nunca `bot`), janela de escolha de servidores, painel com menu lateral e
+  Menu × Funcionalidade × Subfuncionalidade filtrado por perfil/`guild_id`,
+  favoritos persistidos, dispositivos/sessões (contrato do PR nº 36),
+  Premium para Servidores (Básico R$ 34,99 / Completo R$ 59,99), i18n
+  PT-BR/EN/ES, tema claro/escuro e acessibilidade. Modo demonstração
+  sinalizado sem back-end; sem sessão/estado em `localStorage`. UX de todas
+  as jornadas em `docs/ux-jornadas-sophia.md`.
 
 ### Alterado
 - Decisão sobre CQRS registrada no DAS (`docs/architecture.md`, ADR-11):
