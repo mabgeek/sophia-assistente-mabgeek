@@ -77,6 +77,23 @@ Pasta `frontend/` com aplicação estática sem dependências de build:
 Para rodar localmente: sirva a pasta `frontend/` com qualquer servidor estático
 (ex.: `python3 -m http.server -d frontend 8080`) e abra `http://localhost:8080`.
 
+### Entrega funcional para teste (2026-12-16)
+
+- **Ambiente de teste para o Sr. Cléo:** link público do protótipo navegável
+  enviado no Slack `#sophia-assistente-mabgeek`, com roteiro de teste de
+  2 minutos (página principal → Entrar com Discord → Autorizar → menu lateral
+  → funcionalidades à direita → salvar alterações).
+- **API do painel** em `backend/panel_api.py` (somente biblioteca padrão):
+  serve o front-end e expõe `GET /api/health`, `GET /api/state`,
+  `PUT /api/state/<chave>`, `POST /api/tickets` e
+  `POST /api/auth/discord/callback` (troca do code OAuth2, requer
+  `DISCORD_CLIENT_ID`/`DISCORD_CLIENT_SECRET` no ambiente). Persistência em
+  JSON local; o front-end sincroniza cargos, tickets, boas-vindas e módulo
+  atual com a API quando ela está no ar, com fallback para localStorage.
+- **Testes:** `tests/test_panel_api.py` (unittest, sem rede).
+- **Como rodar tudo junto:** `python3 backend/panel_api.py` e abrir
+  `http://localhost:8080`.
+
 ## Próximos passos
 
 1. Configurar a aplicação no Discord Developer Portal (Client ID + redirect)

@@ -2,8 +2,19 @@
 const $ = (s, el=document) => el.querySelector(s);
 const store = {
   get(k, fallback){ try { return JSON.parse(localStorage.getItem("sophia:"+k)) ?? fallback; } catch { return fallback; } },
-  set(k, v){ localStorage.setItem("sophia:"+k, JSON.stringify(v)); }
+  set(k, v){
+    localStorage.setItem("sophia:"+k, JSON.stringify(v));
+    // Sincroniza com a API do painel quando ela está disponível (backend/panel_api.py).
+    if (["roles","tickets","welcome","module"].includes(k)) {
+      fetch("/api/state/" + k, {method:"PUT", headers:{"Content-Type":"application/json"},
+        body: JSON.stringify({value:v})}).catch(() => {});
+    }
+  }
 };
+// Carrega o estado salvo na API (se houver) para o painel abrir atualizado.
+fetch("/api/state").then(r => r.ok ? r.json() : {}).then(state => {
+  Object.entries(state || {}).forEach(([k,v]) => localStorage.setItem("sophia:"+k, JSON.stringify(v)));
+}).catch(() => {});
 function toast(msg){ const t=$("#toast"); t.textContent=msg; t.hidden=false; setTimeout(()=>t.hidden=true, 3200); }
 function esc(s){ return String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c])); }
 
