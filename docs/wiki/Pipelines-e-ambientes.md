@@ -19,11 +19,11 @@ Guia completo: [Pipelines e ambientes](https://github.com/mabgeek/sophia-assiste
   nenhum — eles avisam e terminam verdes. A AWS ainda não está no
   ar; a Sophia segue na VM local até a ativação.
 - **GMUD aprovado é pré-requisito para ativar produção.** Artefato
-  solicitado ao Paulo em 2026-12-16
-  (<https://mabgeek.slack.com/archives/C0CSB38MXJ6/p1797428257626719>),
-  para ficar versionado em `docs/gmud/` com riscos, janela, plano,
-  validações, rollback, aprovações (Sr. Cléo, Nones e TL),
-  comunicação e revisão pós-implantação.
+  criado pelo Paulo e versionado em
+  [`docs/gmud/gmud-esteiras-sophia.md`](https://github.com/mabgeek/sophia-assistente-mabgeek/blob/develop/docs/gmud/gmud-esteiras-sophia.md)
+  (commit `e6988c3`), com riscos, janela, plano, validações,
+  rollback, aprovações, comunicação e revisão pós-implantação.
+  **Status: aguardando aprovação de Sr. Cléo, Nones e TL.**
 - **Bot só na cor ativa**: a cor inativa sobe só o painel, sem
   tráfego. Nunca duas Sophias com o mesmo token.
 - **Banco compartilhado entre blue e green**; desenvolvimento e

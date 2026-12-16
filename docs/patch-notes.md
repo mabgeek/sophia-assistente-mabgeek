@@ -98,8 +98,9 @@ cliente existente), testes em `tests/test_patch_notes.py`.
   arriscado; se algo der errado, volta para a cor anterior em
   minutos. Por enquanto o deploy real nasce **desligado** (gate) e
   a Sophia continua na VM local.
-- Pré-requisito registrado: **GMUD aprovado** (artefato solicitado
-  ao Paulo) antes de ativar produção.
+- Pré-requisito registrado: **GMUD aprovado** antes de ativar
+  produção (artefato do Paulo em `docs/gmud/gmud-esteiras-sophia.md`,
+  aguardando aprovação de Sr. Cléo, Nones e TL).
 - Detalhe técnico: [PR nº 37](https://github.com/mabgeek/sophia-assistente-mabgeek/pull/37),
   `docs/pipelines.md` e página `docs/wiki/Pipelines-e-ambientes.md`.
 

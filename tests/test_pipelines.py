@@ -151,7 +151,7 @@ def test_documentacao_wiki_e_gmud():
         "homologação",
         "SOPHIA_DEPLOY_ENABLED",
         "GMUD",
-        "docs/gmud/",
+        "docs/gmud/gmud-esteiras-sophia.md",
         "1797428257626719",  # pedido do GMUD ao Paulo no Slack
         "Sem GMUD aprovado, não ativar deploy real em",
     ):

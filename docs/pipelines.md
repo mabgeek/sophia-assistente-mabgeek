@@ -14,16 +14,17 @@ Sophia, com produção em dois ambientes **blue** e **green**
 > rodando na VM local do Sr. Cléo até a ativação (ver
 > [Ativação](#ativação-quando-a-aws-subir)).
 
-> **GMUD é pré-requisito de produção.** Foi solicitado ao Paulo um
-> artefato de GMUD (Gestão de Mudanças) para estas mudanças —
-> pedido no Slack em 2026-12-16:
-> <https://mabgeek.slack.com/archives/C0CSB38MXJ6/p1797428257626719>
-> O artefato deve ficar versionado no repositório (sugestão:
-> `docs/gmud/`), com descrição/justificativa, ambientes, riscos,
-> impacto, janela, plano de execução e responsáveis,
-> validações/critérios de sucesso, rollback (incluindo volta à cor
-> anterior), aprovações (Sr. Cléo, Nones e TL), comunicação e revisão
-> pós-implantação. **Sem GMUD aprovado, não ativar deploy real em
+> **GMUD é pré-requisito de produção.** O artefato de GMUD (Gestão
+> de Mudanças) destas esteiras foi criado pelo Paulo e está
+> versionado em
+> [`docs/gmud/gmud-esteiras-sophia.md`](gmud/gmud-esteiras-sophia.md)
+> (commit `e6988c3` na `develop`; pedido no Slack em 2026-12-16:
+> <https://mabgeek.slack.com/archives/C0CSB38MXJ6/p1797428257626719>),
+> com descrição/justificativa, ambientes, riscos, impacto, janela,
+> plano de execução e responsáveis, validações/critérios de sucesso,
+> rollback (incluindo volta à cor anterior), aprovações, comunicação
+> e revisão pós-implantação. **Status: aguardando aprovação de
+> Sr. Cléo, Nones e TL. Sem GMUD aprovado, não ativar deploy real em
 > produção** — nem ligando o gate, nem trocando tráfego na mão.
 
 ## Visão geral
@@ -236,7 +237,8 @@ seguro): `SOPHIA_DEPLOY_ROOT` (`/opt/sophia`),
 Ordem combinada — responsáveis entre parênteses:
 
 1. **GMUD aprovado** para a ativação das esteiras/produção
-   (Paulo escreve; Sr. Cléo, Nones e TL aprovam). Sem isso, parar aqui.
+   ([`docs/gmud/gmud-esteiras-sophia.md`](gmud/gmud-esteiras-sophia.md),
+   já entregue pelo Paulo; Sr. Cléo, Nones e TL aprovam). Sem isso, parar aqui.
 2. Conta AWS pronta: IAM com MFA do Paulo, orçamento/alerta de
    custo, região e tamanho do EC2, Elastic IP (Paulo/Sr. Cléo).
 3. Domínio `dash.sophia.com.br` validado (registro, DNS, pagamento)

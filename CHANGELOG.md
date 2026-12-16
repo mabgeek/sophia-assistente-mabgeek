@@ -21,8 +21,9 @@ Todas as mudanças relevantes deste projeto são registradas aqui, seguindo
   SSM sem chave longa/SSH, aprovação no Environment `production`
   para a troca de tráfego e trava de concorrência. Documentação em
   `docs/pipelines.md` + wiki `Pipelines-e-ambientes`; ativação
-  depende de AWS/IAM/OIDC/domínio e de **GMUD aprovado** (artefato
-  solicitado ao Paulo, `docs/gmud/`).
+  depende de AWS/IAM/OIDC/domínio e de **GMUD aprovado**
+  (`docs/gmud/gmud-esteiras-sophia.md`, entregue pelo Paulo e
+  aguardando aprovação de Sr. Cléo, Nones e TL).
 - Gerenciamento de sessões do usuário: `GET /api/frontend/sessions`
   (dispositivos/sessões ativas), `DELETE /api/frontend/sessions/<id>`
   (revoga uma) e `POST /api/frontend/sessions/revoke-all` (encerra todas,
