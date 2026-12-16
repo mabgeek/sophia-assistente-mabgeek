@@ -121,8 +121,8 @@ documentação e patch notes no mesmo PR.
   (14 jornadas, sessão/RBAC, acessibilidade e Premium), com testes
   26/26. Ela é a referência de UX/telas; esta especificação técnica não
   duplica o conteúdo dela e a trata como **em PR aberto, não mergeada**
-  — os preços Premium citados nela seguem como divergência pendente de
-  decisão do Sr. Cléo (§13).
+  — os preços Premium citados nela são a tabela oficial definida pelo
+  Sr. Cléo em 2026-12-16 (§13).
 - **Acessibilidade/responsivo:** requisito do front novo (navegação por
   teclado, contraste nos dois temas, layout móvel); evidência são os
   testes do PR nº 31, a revalidar após o merge.
@@ -564,21 +564,17 @@ jornada, com história validada pelo Michel, card, PR, testes e docs.
   configurar `SOPHIA_UPDATES_CHANNEL_ID` no `.env` e dar à Sophia
   permissão de enviar mensagens e incorporar links nesse canal.
 
-## 13. Planos, assinatura e comercial — Planejado, com divergência aberta
+## 13. Planos, assinatura e comercial — Planejado, tabela oficial definida
 
 - **Estado no código:** módulo `plano` devolve `subscription: null` +
   catálogo; não há cobrança, trial, limite por plano nem self-service.
-- **Divergência de preços (decisão do Sr. Cléo, não do TL):**
-  - definido em 2026-12-15: **R$ 29,90/mês ou 12× R$ 25,90** no anual,
-    configuração assistida negociada à parte (é o catálogo que o
-    back-end devolve hoje);
-  - apareceu no painel/PR nº 31 e na especificação UX da Rebeca
-    (`docs/especificacao-ux-sophia.md`, em PR aberto): **Premium Básico
-    R$ 34,99** e **Premium Completo R$ 59,99**;
-  - planejamento anterior fala em planos Free/Pro com limites e trial.
-  Nenhum dos três recortes foi reconciliado; esta especificação **não
-  escolhe preço**. Até a decisão, tela e catálogo devem ser tratados
-  como proposta, não como oferta.
+- **Tabela oficial (decisão do Sr. Cléo em 2026-12-16):** **Premium
+  Básico R$ 34,99/mês** e **Premium Completo R$ 59,99/mês** (anual
+  −20% na especificação UX), configuração assistida negociada à parte.
+  Substitui o valor anterior de R$ 29,90/mês ou 12× R$ 25,90
+  (2026-12-15); o catálogo que o back-end devolve hoje ainda traz o
+  valor anterior e deve ser atualizado para a tabela oficial antes de
+  cobrar.
 - **A especificar/decidir antes de cobrar:** provedor de pagamento
   (Pix/cartão), trial, carência/avisos de inadimplência (o fluxo de
   revogação do painel por inadimplência está desenhado no DAS §5.5.4, sem
@@ -783,7 +779,7 @@ card — significa conferir no board antes de criar duplicado.
 
 | # | Pergunta/pendência | Dono | Bloqueia |
 |---|---|---|---|
-| 1 | Preço e recorte de planos: R$ 29,90/12× R$ 25,90 × Premium 34,99/59,99 × Free/Pro? | Sr. Cléo | Cobrança e tela de planos |
+| 1 | Limites por plano e catálogo do back-end na tabela oficial (Premium Básico R$ 34,99 / Completo R$ 59,99, Sr. Cléo 2026-12-16) | Sr. Cléo + TL | Cobrança e tela de planos |
 | 2 | Revisão das histórias da Jornada 1, janela principal, MVP 35 e matriz Loritta × Sophia | Michel | Refinamento → desenvolvimento |
 | 3 | MER/SGBD definitivo | Cléo Gomes + Michel | Modelo de dados oficial |
 | 4 | Aprovar o GMUD das esteiras | Sr. Cléo, Nones, TL | Ativar produção |

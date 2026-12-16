@@ -523,8 +523,9 @@ Fluxo desenhado para quando houver cobrança (hoje não há assinatura ativa):
    servidor durante a inadimplência (seguir, limitar ou pausar) são regra
    de negócio para o Michel/Sr. Cléo fecharem; o desenho suporta qualquer
    prazo porque o gatilho é o estado da assinatura, não uma data fixa no
-   código. Preço e recorte de plano seguem em aberto (divergência registrada
-   na especificação técnica) e não são decididos aqui.
+   código. A tabela oficial é Premium Básico R$ 34,99/mês e Completo
+   R$ 59,99/mês (Sr. Cléo, 2026-12-16; especificação técnica §13);
+   limites por plano seguem em aberto.
 
 ```mermaid
 sequenceDiagram

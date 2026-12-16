@@ -7,6 +7,9 @@ Todas as mudanças relevantes deste projeto são registradas aqui, seguindo
 ## [Não lançado]
 
 ### Adicionado
+- Tabela oficial de preços registrada (Sr. Cléo, 2026-12-16): Premium
+  Básico R$ 34,99/mês e Completo R$ 59,99/mês; especificação técnica,
+  DAS, wiki e documentos de UX/front alinhados.
 - Identidade visual aprovada no front (PR nº 47): artes da Sophia
   versionadas em `frontend/assets/` (`sophia-identidade.svg`,
   `sophia-pagina-principal.svg`, `sophia-painel-cargos.svg`), marca e
@@ -14,8 +17,8 @@ Todas as mudanças relevantes deste projeto são registradas aqui, seguindo
   rosa/roxo/ciano e hero claro; teste `frontend/tests/identity.test.mjs`
   (38/38). Deploy deve servir `frontend/assets/` junto de
   `index.html`/`styles.css`/`dist/`. Preços Premium exibidos
-  (R$ 34,99/R$ 59,99) divergem do definido (R$ 29,90/mês ou
-  12× R$ 25,90): decisão pendente do Sr. Cléo.
+  (R$ 34,99/R$ 59,99) são a tabela oficial definida pelo Sr. Cléo
+  em 2026-12-16, substituindo R$ 29,90/mês ou 12× R$ 25,90.
 - DAS v2.2 (`docs/architecture.md` §5.5, pedido do Paulo em
   2026-12-16): desenho do gateway AWS entre client e server (TLS,
   roteamento, rate limit, validação barata, sem regra de negócio na
@@ -234,6 +237,9 @@ Todas as mudanças relevantes deste projeto são registradas aqui, seguindo
   definitiva). Índice de docs atualizado. Somente documentação.
 
 ### Adicionado
+- Tabela oficial de preços registrada (Sr. Cléo, 2026-12-16): Premium
+  Básico R$ 34,99/mês e Completo R$ 59,99/mês; especificação técnica,
+  DAS, wiki e documentos de UX/front alinhados.
 - Telas de CRUD completas da administração do time: **Usuários, Perfis,
   Permissões e Funcionalidades** (listar, criar, editar e excluir) no
   painel, com API `GET|POST|PUT|DELETE /api/admin/users|profiles|
@@ -414,6 +420,9 @@ Todas as mudanças relevantes deste projeto são registradas aqui, seguindo
 ## [0.8.0] - 2026-12-14
 
 ### Adicionado
+- Tabela oficial de preços registrada (Sr. Cléo, 2026-12-16): Premium
+  Básico R$ 34,99/mês e Completo R$ 59,99/mês; especificação técnica,
+  DAS, wiki e documentos de UX/front alinhados.
 - Novo build completo da Sophia (pedido do Sr. Cléo no Slack em 14/12/2026),
   com `BUILD.md` descrevendo projeto, baseline, versão da build, conteúdo,
   requisitos, instalação, configuração, comandos e testes.
@@ -444,6 +453,9 @@ Todas as mudanças relevantes deste projeto são registradas aqui, seguindo
 ## [0.1.0] - 2026-12-13
 
 ### Adicionado
+- Tabela oficial de preços registrada (Sr. Cléo, 2026-12-16): Premium
+  Básico R$ 34,99/mês e Completo R$ 59,99/mês; especificação técnica,
+  DAS, wiki e documentos de UX/front alinhados.
 - Cliente Python somente leitura da API REST oficial do Discord (v10):
   listar servidores, listar canais, ler mensagens recentes e baixar anexos,
   com saída em JSON.

@@ -378,8 +378,9 @@ Cancelar a autorização mantém deslogado, sem sessão parcial.
 | **Básico** | **R$ 34,99/mês** | R$ 27,99/mês · R$ 335,90/ano |
 | **Completo RECOMENDADO** | **R$ 59,99/mês** | R$ 47,99/mês · R$ 575,90/ano |
 
-Substituem o aprovado anterior (R$ 29,90/mês ou 12× R$ 25,90); mudança
-documentada e página principal consistente. Anual é sempre **calculado**
+Tabela oficial definida pelo Sr. Cléo em 2026-12-16, substituindo o
+valor anterior (R$ 29,90/mês ou 12× R$ 25,90); página principal
+consistente. Anual é sempre **calculado**
 do mensal (testado), nunca digitado à mão. Catálogo do back-end precisa
 acompanhar os valores novos antes do checkout real.
 

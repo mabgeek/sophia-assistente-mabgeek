@@ -86,6 +86,13 @@ cliente existente), testes em `tests/test_patch_notes.py`.
 
 ## Não lançado (`develop`)
 
+### 2026-12-16 — Tabela oficial de preços registrada (Interno)
+
+- O Sr. Cléo definiu a tabela oficial: **Premium Básico R$ 34,99/mês**
+  e **Premium Completo R$ 59,99/mês**. Especificação técnica, DAS,
+  wiki e documentos de UX/front atualizados; catálogo do back-end
+  ainda deve ser atualizado do valor anterior antes de cobrar.
+
 ### 2026-12-16 — Identidade visual aprovada na página principal (PR nº 47)
 
 - A página principal passou a usar as **artes aprovadas da Sophia**
@@ -95,9 +102,10 @@ cliente existente), testes em `tests/test_patch_notes.py`.
 - Impacto: a identidade que o Sr. Cléo aprovou é a que aparece no
   ambiente publicado; o deploy precisa servir `frontend/assets/` junto
   de `index.html`, `styles.css` e `dist/`.
-- Preços Premium exibidos (R$ 34,99/R$ 59,99) seguem **divergentes**
-  do definido anteriormente (R$ 29,90/mês ou 12× R$ 25,90) — decisão
-  de preço pendente do Sr. Cléo, sem alteração neste PR.
+- Preços Premium exibidos são a **tabela oficial definida pelo
+  Sr. Cléo em 2026-12-16**: Premium Básico R$ 34,99/mês e Completo
+  R$ 59,99/mês, substituindo o valor anterior (R$ 29,90/mês ou
+  12× R$ 25,90).
 - Detalhe técnico: https://github.com/mabgeek/sophia-assistente-mabgeek/pull/47
 
 ### 2026-12-16 — Desenho do gateway AWS, tokens e comercial no DAS (Interno)
