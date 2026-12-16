@@ -70,8 +70,13 @@ Refs: Trello #17
   nunca ignorando em silêncio.
 - **Squash merge** para `feature/*`/`bugfix/*` → `develop`; **merge commit**
   para `release/*`/`hotfix/*` → `main` e de volta para `develop`.
-- Depois do merge: apague a branch, atualize o `CHANGELOG.md` (se aplicável)
-  e mova o card para **Concluído** com o resumo da entrega.
+- **Patch notes na mesma entrega:** o PR já nasce com a entrada em
+  `docs/patch-notes.md` (bloco "Não lançado") e a linha no `CHANGELOG.md`.
+  Vale para toda atualização/merge — funcionalidade, correção, documentação,
+  infraestrutura e processo; sem impacto para o cliente, marque **Interno**.
+  Sem entrada, o revisor bloqueia o merge.
+- Depois do merge: apague a branch, confira a entrada dos patch notes e
+  mova o card para **Concluído** com o resumo da entrega.
 
 ## Trello ↔ branch ↔ PR
 
@@ -113,7 +118,7 @@ Travou? Não fique parado em silêncio:
 - [ ] Testes novos/atualizados e passando
 - [ ] Lint/format e tipagem sem erros
 - [ ] Sem segredos, tokens ou .env no diff
-- [ ] Documentação/CHANGELOG atualizados (se aplicável)
+- [ ] Documentação atualizada e **patch notes preenchidos** (`docs/patch-notes.md` + `CHANGELOG.md`) nesta entrega
 - [ ] Print ou vídeo anexado (se tiver interface)
 ```
 

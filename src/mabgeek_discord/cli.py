@@ -61,6 +61,15 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--profile", default="admin",
                    choices=["admin", "operator", "auditor", "viewer"],
                    help="Perfil RBAC ao criar (padrão: admin)")
+    p = sub.add_parser(
+        "publish-patch-notes",
+        help="Posta a entrada mais recente das patch notes como embed única "
+             "no canal de atualizações (SOPHIA_UPDATES_CHANNEL_ID)",
+    )
+    p.add_argument("--file", default="docs/patch-notes.md",
+                   help="Arquivo de patch notes (padrão: docs/patch-notes.md)")
+    p.add_argument("--dry-run", action="store_true",
+                   help="Só mostra a embed que seria postada (sem rede/segredo)")
     sub.add_parser(
         "rbac-seed",
         help="Semeia perfis/permissões/funcionalidades padrão (sem criar usuário)",
@@ -71,6 +80,8 @@ def build_parser() -> argparse.ArgumentParser:
 def main(argv: list[str] | None = None, client: DiscordClient | None = None) -> int:
     args = build_parser().parse_args(argv)
     try:
+        if args.command == "publish-patch-notes":
+            return _run_publish_patch_notes(file=args.file, dry_run=args.dry_run)
         if args.command == "bot":
             return _run_bot_command(check=args.check)
         if args.command == "invite-url":
@@ -99,6 +110,25 @@ def main(argv: list[str] | None = None, client: DiscordClient | None = None) -> 
             paths = bot.download_recent_attachments(args.channel_id, args.dest, limit=args.limit)
             result = {"downloaded": [str(p) for p in paths]}
     except (MissingTokenError, DiscordAPIError, RuntimeError, ValueError) as exc:
+        print(json.dumps({"error": str(exc)}, ensure_ascii=False), file=sys.stderr)
+        return 1
+    print(json.dumps(result, ensure_ascii=False, indent=2))
+    return 0
+
+
+def _run_publish_patch_notes(file: str, dry_run: bool = False) -> int:
+    """Comando ``publish-patch-notes``: embed única no canal de atualizações.
+
+    Segredos só por ambiente: DISCORD_BOT_TOKEN (já existente) e
+    SOPHIA_UPDATES_CHANNEL_ID (ID do canal, só no .env da VM).
+    """
+    from pathlib import Path
+
+    from .patch_notes import PatchNotesError, dry_run as patch_dry_run, publish_latest
+
+    try:
+        result = patch_dry_run(Path(file)) if dry_run else publish_latest(Path(file))
+    except (PatchNotesError, MissingTokenError, DiscordAPIError) as exc:
         print(json.dumps({"error": str(exc)}, ensure_ascii=False), file=sys.stderr)
         return 1
     print(json.dumps(result, ensure_ascii=False, indent=2))
