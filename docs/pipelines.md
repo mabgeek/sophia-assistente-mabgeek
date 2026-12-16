@@ -43,6 +43,11 @@ da Sophia, com produção em dois ambientes **blue** e **green**
 
 ## Visão geral
 
+
+## Gate DEV escopado por environment (2026-12-16)
+
+Os jobs `prepare` dos workflows DEV declaram `environment: backend-development` / `frontend-development`, para ler `SOPHIA_DEPLOY_ENABLED=true` somente nesses environments. A variável de repositório permanece `false`, sem ligar tst/hml/prod. Dohko (`dohkoknightoflibra`) e Rebeca (`rebecagomes-ux`) são required reviewers dos dois environments DEV, restritos à branch `develop`.
+
 ```text
 FRONT-END (Rebeca) — só frontend/**
 feature/* ──PR──► CI front ──merge──► develop ──► frontend-development
