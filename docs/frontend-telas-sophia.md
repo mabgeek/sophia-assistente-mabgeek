@@ -531,3 +531,5 @@ do usuário anterior permanece. Botão Tema do rodapé lateral fica à
 direita, sem sobrepor nome/`@username` (texto trunca com reticências).
 
 > Especificação de UX de todo o projeto: [`especificacao-ux-sophia.md`](especificacao-ux-sophia.md).
+
+> Mapa das 35 funcionalidades e leva de telas novas: [`mapa-35-funcionalidades.md`](mapa-35-funcionalidades.md).

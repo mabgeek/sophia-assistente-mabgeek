@@ -41,7 +41,8 @@ import {
   COMMAND_CATALOG, MODERATION_PANELS, PAYMENT_METHODS, PERMISSION_MATRIX,
   PLAN_LIMITS, PREMIUM_COMPARISON, PREMIUM_PLANS, auditCsv, auditModuleOf,
   filterAudit, filterCommands, formatBrl, withinPlanLimit, type AuditRow,
-  guildInitials, planAnnualTotal, planMonthlyPrice, sortFavoritesFirst,
+  guildInitials, planAnnualTotal, planMonthlyPrice, pollPercent, sortFavoritesFirst,
+  validReminder, voteSuggestion,
   toggleFavoriteGuildId, userIdentity, type BillingCycle, type UserIdentity,
   visibleModuleIds, visibleServerNav, visibleSubfunctions, type OnboardingStep,
 } from "./panels.js";
@@ -151,6 +152,9 @@ interface DemoState {
   socialAlerts: Array<{ platform: string; account: string; channel: string; message: string; on: boolean }>;
   dreams: number;
   trinkets: Array<{ name: string; price: number; owned: boolean }>;
+  suggestions: Array<{ title: string; author: string; votes: number; voted: boolean; status: string }>;
+  polls: Array<{ question: string; options: Array<{ label: string; votes: number }>; voted: number | null; ends: string }>;
+  reminders: Array<{ title: string; when: string; channel: string; kind: string }>;
 }
 
 const state = {
@@ -220,6 +224,16 @@ const state = {
     socialAlerts: [
       { platform: "YouTube", account: "@MABGEEK", channel: "#anuncios", message: "📺 Vídeo novo de {conta}: {titulo} {link}", on: true },
       { platform: "Twitch", account: "mabgeek", channel: "#anuncios", message: "🔴 {conta} está ao vivo: {titulo} {link}", on: true },
+    ],
+    suggestions: [
+      { title: "Canal de arte toda sexta", author: "@criativa", votes: 24, voted: false, status: "Em análise" },
+      { title: "Noite de jogos no sábado", author: "@jogador", votes: 41, voted: true, status: "Aprovada" },
+    ],
+    polls: [{ question: "Qual evento fazemos sábado?", ends: "amanhã, 20h", voted: null,
+      options: [{ label: "🎮 Jogos", votes: 18 }, { label: "🎬 Filme", votes: 11 }, { label: "🎨 Arte", votes: 7 }] }],
+    reminders: [
+      { title: "Live da MAB GEEK", when: "2026-12-20 20:00", channel: "#anuncios", kind: "Lembrete" },
+      { title: "Aniversário da comunidade", when: "2027-01-15 09:00", channel: "#geral", kind: "Aniversário" },
     ],
     sessions: [
       { id: "demo-atual", device_label: "Chrome · Windows", current: true, last_seen_at: Date.now() / 1000 },
@@ -708,6 +722,9 @@ const SERVER_EXTRA_LABELS: Record<string, string> = {
   "alertas-sociais": "Alertas Sociais",
   "eventos-sophia": "Eventos da Sophia",
   "loja-bugigangas": "Loja de Bugigangas",
+  "sugestoes": "Sugestões", "enquetes": "Enquetes",
+  "lembretes": "Lembretes e Aniversários",
+  "verificacao": "Verificação e Antirraid", "ranking": "Ranking de XP",
 };
 const EXTRA_LABELS: Record<string, string> = {
   ...Object.fromEntries(
@@ -943,12 +960,106 @@ function extraDemoView(id: string): string {
           <button class="btn ${item.owned ? "btn-ghost" : "btn-pink"}" data-trinket="${i}" ${item.owned ? "disabled" : ""}>
             ${item.owned ? t("Já é seu ✅") : t("Comprar com Sonhos")}</button></article>`).join("")}
         </div>`;
+    case "sugestoes":
+      return `<h2>💡 ${t("Sugestões")}</h2><p class="subtitle">🧪 ${t("Demonstração")} — ${t("ideias da comunidade com votação e moderação.")}</p>
+        <div class="panel-grid"><article class="card"><h3>${t("Sugestões da comunidade")}</h3>
+        ${d.suggestions.map((x,i)=>`<div class="row row-soft"><span>${esc(x.title)}<small>${esc(x.author)} · ${esc(t(x.status))}</small></span>
+          <span><button class="btn ${x.voted?"btn-pink":"btn-ghost"}" data-suggestion-vote="${i}" aria-pressed="${x.voted}">👍 ${x.votes}</button>
+          <button class="btn btn-ghost" data-suggestion-status="${i}">${t("Aprovar")}</button></span></div>`).join("")}
+        </article><article class="card"><h3>${t("Nova sugestão")}</h3>
+        <label for="suggestionTitle">${t("Título")}</label><input type="text" id="suggestionTitle" placeholder="${esc(t("Ex.: canal de estudos"))}">
+        <label for="suggestionChannel">${t("Canal")}</label><select class="inline" id="suggestionChannel"><option>#sugestoes</option><option>#geral</option></select>
+        <button class="btn btn-pink" id="createSuggestion">${t("Enviar sugestão")}</button>
+        <p><small>${t("Com back-end, aprovar/recusar exige gestão neste servidor.")}</small></p></article></div>`;
+    case "enquetes": {
+      const poll=d.polls[0]!; const total=poll.options.reduce((a,o)=>a+o.votes,0);
+      return `<h2>🗳️ ${t("Enquetes")}</h2><p class="subtitle">🧪 ${t("Demonstração")}.</p>
+      <div class="panel-grid"><article class="card"><h3>${esc(poll.question)}</h3>
+      <p><small>${t("Termina")}: ${esc(poll.ends)} · ${total} ${t("voto(s)")}</small></p>
+      ${poll.options.map((o,i)=>`<div class="row row-soft"><span>${esc(o.label)}<small>${o.votes} · ${pollPercent(o.votes,total)}%</small></span>
+        <button class="btn ${poll.voted===i?"btn-pink":"btn-ghost"}" data-poll-vote="${i}" aria-pressed="${poll.voted===i}">${t("Votar")}</button></div>
+        <progress value="${pollPercent(o.votes,total)}" max="100" aria-label="${esc(o.label)} ${pollPercent(o.votes,total)}%"></progress>`).join("")}
+      </article><article class="card"><h3>${t("Criar enquete")}</h3>
+      <label for="pollQuestion">${t("Pergunta")}</label><input type="text" id="pollQuestion">
+      <label for="pollOptions">${t("Opções (uma por linha)")}</label><textarea id="pollOptions" rows="3"></textarea>
+      <label for="pollEnds">${t("Duração")}</label><select class="inline" id="pollEnds"><option>1 ${t("hora")}</option><option>1 ${t("dia")}</option><option>1 ${t("semana")}</option></select>
+      <button class="btn btn-pink" id="createPoll">${t("Criar enquete")}</button></article></div>`;
+    }
+    case "lembretes":
+      return `<h2>⏰ ${t("Lembretes e Aniversários")}</h2><p class="subtitle">🧪 ${t("Demonstração")}.</p>
+      <div class="panel-grid"><article class="card"><h3>${t("Agendados")}</h3>
+      ${d.reminders.map((r,i)=>`<div class="row row-soft"><span>${r.kind==="Aniversário"?"🎂":"⏰"} ${esc(r.title)}<small>${esc(r.when)} · ${esc(r.channel)} · ${esc(t(r.kind))}</small></span>
+        <button class="btn btn-ghost" data-reminder-delete="${i}" aria-label="${esc(t("Excluir"))} ${esc(r.title)}">🗑️</button></div>`).join("")}
+      </article><article class="card"><h3>${t("Novo lembrete")}</h3>
+      <label for="reminderTitle">${t("Título")}</label><input type="text" id="reminderTitle">
+      <label for="reminderWhen">${t("Data e hora")} (AAAA-MM-DD HH:MM)</label><input type="text" id="reminderWhen" placeholder="2027-01-10 20:00">
+      <label for="reminderKind">${t("Tipo")}</label><select class="inline" id="reminderKind"><option>Lembrete</option><option>Aniversário</option></select>
+      <label for="reminderChannel">${t("Canal")}</label><select class="inline" id="reminderChannel"><option>#anuncios</option><option>#geral</option></select>
+      <button class="btn btn-pink" id="createReminder">${t("Agendar")}</button></article></div>`;
+    case "verificacao":
+      return `<h2>✅ ${t("Verificação e Antirraid")}</h2><p class="subtitle">🧪 ${t("Demonstração")} — ${t("entrada segura sem travar quem chega de boa-fé.")}</p>
+      <div class="panel-grid"><article class="card"><h3>${t("Verificação de novos membros")}</h3>
+      ${demoSwitch("verify-on","Verificação ao entrar","Novo membro confirma antes de falar.")}
+      <label>${t("Método")}</label><select class="inline"><option>${t("Botão de confirmação")}</option><option>${t("Pergunta simples")}</option><option>${t("Aprovação da equipe")}</option></select>
+      <label>${t("Canal de verificação")}</label><select class="inline"><option>#verificacao</option><option>#boas-vindas</option></select>
+      <label>${t("Cargo após verificar")}</label><input type="text" value="@Membro">
+      </article><article class="card"><h3>🛡️ ${t("Proteção antirraid")}</h3>
+      ${demoSwitch("antiraid-on","Antirraid ativo","Pausa entradas em massa suspeitas.")}
+      <label>${t("Entradas por minuto para alertar")}</label><input type="number" value="20" min="1">
+      <label>${t("Idade mínima da conta (dias)")}</label><input type="number" value="1" min="0">
+      <label>${t("Ação")}</label><select class="inline"><option>${t("Alertar a equipe")}</option><option>${t("Pausar convites")}</option><option>${t("Verificação reforçada")}</option></select>
+      <button class="btn btn-pink" data-demo-toast="Verificação salva (demonstração) ✅">${t("Salvar verificação")}</button>
+      <p><small>${t("Com back-end, mudanças aqui geram registro de auditoria.")}</small></p></article></div>`;
+    case "ranking": {
+      const rows=[["@lenda",25,12400],["@veterana",18,8200],["@criativa",12,5100],["@jogador",9,3300]];
+      return `<h2>🏆 ${t("Ranking de XP")}</h2><p class="subtitle">🧪 ${t("Demonstração")} — ${t("XP de mensagens e call unificados.")}</p>
+      <article class="card"><div class="table-wrap"><table class="compare-table">
+      <thead><tr><th scope="col">#</th><th scope="col">${t("Membro")}</th><th scope="col">${t("Nível")}</th><th scope="col">XP</th></tr></thead>
+      <tbody>${rows.map((r,i)=>`<tr><td>${["🥇","🥈","🥉","4º"][i]}</td><td>${esc(r[0])}</td><td>${r[1]}</td><td>${Number(r[2]).toLocaleString(currentLocale)}</td></tr>`).join("")}</tbody></table></div>
+      <p><small>${t("Somente leitura; configurar XP fica em Experiência.")}</small></p></article>`;
+    }
     default:
       return `<h2>${esc(EXTRA_LABELS[id] ?? id)}</h2><p class="subtitle">🧪 Demonstração.</p>`;
   }
 }
 
 function bindExtra(id: string): void {
+  document.querySelectorAll<HTMLElement>("[data-suggestion-vote]").forEach((b)=>b.addEventListener("click",()=>{
+    const i=Number(b.dataset.suggestionVote); const x=state.demo.suggestions[i]; if(x) state.demo.suggestions[i]=voteSuggestion(x);
+    openExtra(id, EXTRA_LABELS[id] ?? id);
+  }));
+  document.querySelectorAll<HTMLElement>("[data-suggestion-status]").forEach((b)=>b.addEventListener("click",()=>{
+    const x=state.demo.suggestions[Number(b.dataset.suggestionStatus)]; if(x) x.status="Aprovada";
+    toast("Sugestão aprovada (demonstração) 💡"); openExtra(id, EXTRA_LABELS[id] ?? id);
+  }));
+  document.querySelector("#createSuggestion")?.addEventListener("click",()=>{
+    const title=$<HTMLInputElement>("#suggestionTitle").value.trim(); if(!title){toast("Escreva a sugestão.");return;}
+    state.demo.suggestions.unshift({title,author:currentIdentity().handle,votes:0,voted:false,status:"Em análise"});
+    openExtra(id, EXTRA_LABELS[id] ?? id);
+  });
+  document.querySelectorAll<HTMLElement>("[data-poll-vote]").forEach((b)=>b.addEventListener("click",()=>{
+    const poll=state.demo.polls[0]!; const i=Number(b.dataset.pollVote);
+    if(poll.voted!==null && poll.options[poll.voted]) poll.options[poll.voted]!.votes=Math.max(0,poll.options[poll.voted]!.votes-1);
+    poll.voted=i; poll.options[i]!.votes++; openExtra(id, EXTRA_LABELS[id] ?? id);
+  }));
+  document.querySelector("#createPoll")?.addEventListener("click",()=>{
+    const q=$<HTMLInputElement>("#pollQuestion").value.trim();
+    const opts=$<HTMLTextAreaElement>("#pollOptions").value.split("\n").map(x=>x.trim()).filter(Boolean);
+    if(!q||opts.length<2){toast("Pergunta e ao menos 2 opções.");return;}
+    state.demo.polls=[{question:q,ends:$<HTMLSelectElement>("#pollEnds").value,voted:null,options:opts.map(label=>({label,votes:0}))}];
+    openExtra(id, EXTRA_LABELS[id] ?? id);
+  });
+  document.querySelector("#createReminder")?.addEventListener("click",()=>{
+    const title=$<HTMLInputElement>("#reminderTitle").value.trim();
+    const when=$<HTMLInputElement>("#reminderWhen").value.trim();
+    if(!validReminder(title,when)){toast("Título e data AAAA-MM-DD HH:MM.");return;}
+    state.demo.reminders.push({title,when,channel:$<HTMLSelectElement>("#reminderChannel").value,kind:$<HTMLSelectElement>("#reminderKind").value});
+    openExtra(id, EXTRA_LABELS[id] ?? id);
+  });
+  document.querySelectorAll<HTMLElement>("[data-reminder-delete]").forEach((b)=>b.addEventListener("click",()=>{
+    state.demo.reminders.splice(Number(b.dataset.reminderDelete),1); openExtra(id, EXTRA_LABELS[id] ?? id);
+  }));
+
   document.querySelectorAll<HTMLButtonElement>("[data-buy-item]").forEach((btn) => {
     btn.addEventListener("click", () => {
       const result = buyItem(state.demo.stars, state.demo.ownedItems, btn.dataset.buyItem ?? "");

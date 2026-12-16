@@ -7,6 +7,10 @@ Todas as mudanças relevantes deste projeto são registradas aqui, seguindo
 ## [Não lançado]
 
 ### Adicionado
+- Mapa das 35 funcionalidades (`docs/mapa-35-funcionalidades.md`, lista
+  oficial ainda a validar) e telas de Sugestões, Enquetes, Lembretes e
+  Aniversários, Verificação/Antirraid e Ranking de XP no painel
+  (demonstração sinalizada, RBAC por `guild_id`, i18n PT-BR/EN/ES).
 - Telas da Sophia em TypeScript (PR nº 31): página principal ilustrada com
   identidade visual própria, login via SSO do Discord (`identify`/`guilds`,
   nunca `bot`), janela de escolha de servidores, painel com menu lateral e

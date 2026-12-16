@@ -353,6 +353,26 @@ export const MODULE_SUBFUNCTIONS: Record<string, Subfunction[]> = {
     { id: "canal-contador", label: "Canal do contador", write: true },
     { id: "modelo-contador", label: "Modelo da mensagem", write: true },
   ],
+  sugestoes: [
+    { id: "lista-sugestoes", label: "Sugestões da comunidade", write: false },
+    { id: "votar-sugestao", label: "Votar em sugestão", write: true },
+    { id: "moderar-sugestao", label: "Aprovar ou recusar", write: true },
+  ],
+  enquetes: [
+    { id: "lista-enquetes", label: "Enquetes ativas", write: false },
+    { id: "criar-enquete", label: "Criar enquete", write: true },
+    { id: "votar-enquete", label: "Votar na enquete", write: true },
+  ],
+  lembretes: [
+    { id: "lista-lembretes", label: "Lembretes agendados", write: false },
+    { id: "criar-lembrete", label: "Criar lembrete", write: true },
+    { id: "aniversarios", label: "Aniversários", write: true },
+  ],
+  verificacao: [
+    { id: "config-verificacao", label: "Verificação de novos membros", write: true },
+    { id: "antirraid", label: "Proteção antirraid", write: true },
+  ],
+  ranking: [{ id: "ranking-xp", label: "Ranking de XP", write: false }],
 };
 
 export interface VisibleSubfunction extends Subfunction {
@@ -439,6 +459,11 @@ export const SERVER_PANEL_NAV: ServerNavSection[] = [
     { id: "alertas-sociais", icon: "📣", label: "Alertas Sociais", kind: "extra", write: true },
     { id: "eventos-sophia", icon: "🎉", label: "Eventos da Sophia", kind: "extra", write: true },
     { id: "loja-bugigangas", icon: "🧸", label: "Loja de Bugigangas", kind: "extra", write: true },
+    { id: "sugestoes", icon: "💡", label: "Sugestões", kind: "extra", write: true },
+    { id: "enquetes", icon: "🗳️", label: "Enquetes", kind: "extra", write: true },
+    { id: "lembretes", icon: "⏰", label: "Lembretes e Aniversários", kind: "extra", write: true },
+    { id: "verificacao", icon: "✅", label: "Verificação e Antirraid", kind: "extra", write: true },
+    { id: "ranking", icon: "🏆", label: "Ranking de XP", kind: "extra", write: false },
     { id: "conta", icon: "👤", label: "Conta", kind: "module", moduleId: "conta", write: false },
   ]},
 ];
@@ -667,4 +692,44 @@ export function userIdentity(
     initials,
     demo: false,
   };
+}
+
+/* ---------------- Mapa das 35 funcionalidades (telas) ---------------- */
+/**
+ * Mapa de trabalho das 35 funcionalidades do MVP a partir dos módulos e
+ * seções já especificados. A lista oficial das 35 ainda precisa ser
+ * anexada/validada pelo time; este mapa não a substitui.
+ */
+export const MVP_FEATURES: Array<{ name: string; screen: string; backend: string }> = [
+  ["Boas-vindas", "engajamento", "parcial"], ["Despedida", "engajamento", "parcial"],
+  ["Autorole", "comunidade", "pendente"], ["Cargos por reação", "comunidade", "parcial"],
+  ["Cargos por botão", "comunidade", "parcial"], ["Contador de membros", "contador-membros", "pendente"],
+  ["Permissões/RBAC", "seguranca", "pronto"], ["Bloqueador de convites", "moderacao", "pendente"],
+  ["Antispam, links e palavras", "moderacao", "pendente"], ["Canais armadilha", "moderacao", "pendente"],
+  ["Punições e avisos", "moderacao", "pendente"], ["Motivos predefinidos", "moderacao", "pendente"],
+  ["Auditoria e registros", "registros", "parcial"], ["Verificação e antirraid", "verificacao", "pendente"],
+  ["Tickets de suporte", "suporte", "pendente"], ["Mensagens programadas", "conteudo", "pendente"],
+  ["Sugestões", "sugestoes", "pendente"], ["Enquetes", "enquetes", "pendente"],
+  ["Lembretes e aniversários", "lembretes", "pendente"], ["XP por mensagens", "experiencia", "pendente"],
+  ["XP em call", "experiencia", "pendente"], ["Ranking de XP", "ranking", "pendente"],
+  ["Recompensas por nível", "experiencia", "pendente"], ["Alertas sociais", "alertas-sociais", "pendente"],
+  ["Catálogo de comandos", "comandos-sophia", "parcial"], ["Comandos por prefixo", "comandos-prefixo", "pendente"],
+  ["Canais de comandos", "canais-comandos", "pendente"], ["Comandos personalizados", "comandos-personalizados", "pendente"],
+  ["Eventos e drops", "eventos-sophia", "pendente"], ["Loja e economia", "loja-bugigangas", "pendente"],
+  ["Premium do servidor", "plano", "parcial"], ["Parceiros e Baú de Estrelas", "parceiros", "pendente"],
+  ["Conta, dispositivos e sessões", "conta", "parcial"], ["Voz temporária e estatísticas", "voz", "pendente"],
+  ["Personalização de perfil", "conta", "pendente"],
+].map(([name, screen, backend]) => ({ name: name as string, screen: screen as string, backend: backend as string }));
+
+export function pollPercent(votes: number, total: number): number {
+  if (!Number.isFinite(votes) || !Number.isFinite(total) || total <= 0) return 0;
+  return Math.round((Math.max(0, votes) / total) * 100);
+}
+
+export function voteSuggestion<T extends { votes: number; voted: boolean }>(item: T): T {
+  return { ...item, voted: !item.voted, votes: Math.max(0, item.votes + (item.voted ? -1 : 1)) };
+}
+
+export function validReminder(title: string, when: string): boolean {
+  return title.trim().length >= 3 && /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}$/.test(when.trim());
 }

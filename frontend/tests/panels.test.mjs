@@ -4,7 +4,8 @@ import test from "node:test";
 import {
   buyItem, claimDaily, nextOnboardingStep, normalizeFavoriteGuildIds,
   onboardingCanFinish, shipScore, sortFavoritesFirst,
-  toggleFavoriteGuildId, userIdentity, visibleModuleIds,
+  MVP_FEATURES, pollPercent, toggleFavoriteGuildId, userIdentity, validReminder,
+  visibleModuleIds, voteSuggestion,
 } from "../dist/app/panels.js";
 
 test("lojinha debita Estrelas e bloqueia duplicado/sem saldo", () => {
@@ -211,4 +212,15 @@ test("identidade vem do bootstrap; demo consistente e sair volta ao demo", () =>
   assert.equal(demo.demo, true);
   assert.equal(demo.handle, "@voce#0001");
   assert.equal(userIdentity({ display_name: "Ana", username: "ana", avatar_url: "x" }, true).demo, true);
+});
+
+test("mapa das 35 funcionalidades e lógica das telas novas", () => {
+  assert.equal(MVP_FEATURES.length, 35);
+  assert.equal(new Set(MVP_FEATURES.map((f) => f.name)).size, 35);
+  assert.equal(pollPercent(1, 4), 25);
+  assert.equal(pollPercent(3, 0), 0);
+  assert.deepEqual(voteSuggestion({ votes: 2, voted: false }), { votes: 3, voted: true });
+  assert.deepEqual(voteSuggestion({ votes: 0, voted: true }), { votes: 0, voted: false });
+  assert.equal(validReminder("Live", "2027-01-10 20:00"), true);
+  assert.equal(validReminder("Oi", "amanhã"), false);
 });

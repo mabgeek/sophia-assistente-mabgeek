@@ -86,6 +86,16 @@ cliente existente), testes em `tests/test_patch_notes.py`.
 
 ## Não lançado (`develop`)
 
+### 2026-12-16 — Mapa das 35 funcionalidades e 5 telas novas (PR nº 31)
+
+- Sugestões, Enquetes, Lembretes e Aniversários, Verificação/Antirraid e
+  Ranking de XP ganharam telas funcionais no painel (demonstração
+  sinalizada), e o mapa das 35 funcionalidades ficou documentado.
+- Impacto: dá para validar as jornadas novas no ambiente de teste; dados
+  reais dependem dos endpoints do back-end.
+- Detalhe técnico: PR nº 31 · `docs/mapa-35-funcionalidades.md`.
+
+
 ### 2026-12-16 — Painel da Sophia: página principal, login com Discord e painel completo (PR nº 31)
 
 - A Sophia ganhou a cara nova: página principal ilustrada, entrada com a

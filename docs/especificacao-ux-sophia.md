@@ -509,3 +509,5 @@ Uma tela/jornada só está pronta quando:
 - Épicos/estórias (Michel) devem citar a seção desta spec que
   implementam; critério de aceite da estória herda o §16.
 - Revisão a cada entrega relevante e antes do go-live de janeiro/2027.
+
+> Mapa das 35 funcionalidades e leva de telas novas: [`mapa-35-funcionalidades.md`](mapa-35-funcionalidades.md).
