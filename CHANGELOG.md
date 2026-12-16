@@ -128,6 +128,29 @@ Todas as mudanças relevantes deste projeto são registradas aqui, seguindo
   (bootstrap/estado/sessões, sem estado paralelo no cliente). Time com
   `users.manage`: `/api/admin/sessions` para revogar sessões de um usuário.
   Metadados de dispositivo (rótulo/user-agent) e IP só em hash.
+- Back-end real dos módulos **Moderação, Suporte, Conteúdo e Voz** por
+  `guild_id` (núcleo vendável do MVP de janeiro), no contrato existente
+  (`GET /api/guilds/<id>/modules/<modulo>`, `demo: false`, RBAC do painel
+  e CSRF nas escritas): configuração persistida por servidor
+  (`PUT .../modules/<modulo>/config`, validação estrita por módulo,
+  padrão desligado) no mesmo backend JSON/MongoDB/relacional
+  (`guild_module_configs`, `support_tickets`, `announcements`,
+  `moderation_cases`, com coleções/validadores em `deploy/mongodb/`).
+  Moderação com automod básico no bot (palavra bloqueada, convite de
+  outro servidor, links, spam de menções; apagar/advertir + caso
+  registrado) e ação manual `warn`/`note`/`timeout`/`kick`/`ban`
+  (timeout/kick/ban executados pelo bot antes de registrar; convite
+  passa a pedir Expulsar/Banir/Moderar membros, sem Administrator).
+  Suporte com fila de tickets (categorias/prioridade/status/responsável).
+  Conteúdo com anúncios em rascunho/agendado persistido, aprovação
+  opcional e publicação manual como embed única da Sophia. Voz como
+  configuração persistida de canais temporários
+  (`capabilities.temporary_channels: "config_only"`; criação automática
+  e executor de agendamento são a etapa seguinte, declarados no
+  contrato sem dado fictício). Testes em `tests/test_guild_modules.py`;
+  contrato em `docs/backend-frontend.md`/`docs/api.md`/
+  `docs/openapi.yaml` e DAS §5.2.
+### Adicionado
 - Servidores favoritos no estado do usuário: `favorite_guild_ids` em
   `GET|PUT /api/frontend/state`, persistido por usuário no servidor
   (`panel_states`, até 100, deduplicado, só servidores administrados;
