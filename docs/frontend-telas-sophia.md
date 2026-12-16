@@ -93,6 +93,12 @@ Para rodar localmente: sirva a pasta `frontend/` com qualquer servidor estático
 - **Testes:** `tests/test_panel_api.py` (unittest, sem rede).
 - **Como rodar tudo junto:** `python3 backend/panel_api.py` e abrir
   `http://localhost:8080`.
+- **Segurança (revisão do Paulo/Dohko):** `backend/panel_api.py` é apenas apoio
+  do protótipo/demonstração — escuta em `127.0.0.1` por padrão, escritas só de
+  loopback ou com `SOPHIA_PANEL_TOKEN`, e a tela sinaliza "Modo demonstração".
+  A API real é a existente em `src/mabgeek_discord` (SSO Discord + CSRF + RBAC),
+  consumida pelo front-end TypeScript por `guild_id`, sem API paralela sem
+  autenticação em ambiente exposto.
 
 ## Próximos passos
 

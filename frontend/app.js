@@ -54,6 +54,7 @@ document.querySelectorAll("[data-nav]").forEach(b => b.addEventListener("click",
 }));
 
 /* ---------- Login via SSO do Discord ---------- */
+if (!(window.SOPHIA_CONFIG || {}).discordClientId) $("#demoBanner").hidden = false;
 function login(){
   const cfg = window.SOPHIA_CONFIG || {};
   if (cfg.discordClientId) {

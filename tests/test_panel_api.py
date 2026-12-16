@@ -39,3 +39,17 @@ class PanelApiTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class WriteAccessTest(unittest.TestCase):
+    def test_loopback_allowed(self):
+        self.assertTrue(panel_api.is_write_allowed("127.0.0.1", None))
+
+    def test_remote_without_token_blocked(self):
+        os.environ.pop("SOPHIA_PANEL_TOKEN", None)
+        self.assertFalse(panel_api.is_write_allowed("203.0.113.10", None))
+
+    def test_remote_with_token_allowed(self):
+        os.environ["SOPHIA_PANEL_TOKEN"] = "segredo-de-teste"
+        self.assertTrue(panel_api.is_write_allowed("203.0.113.10", "segredo-de-teste"))
+        os.environ.pop("SOPHIA_PANEL_TOKEN", None)

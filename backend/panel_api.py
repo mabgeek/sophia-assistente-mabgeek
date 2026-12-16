@@ -67,6 +67,18 @@ def add_ticket(title: str) -> dict:
     return state
 
 
+def is_write_allowed(client_host: str, token_header: str | None) -> bool:
+    """Escritas só de loopback ou com o token de demonstração configurado.
+
+    Esta API é apoio do protótipo; a API real é a existente em
+    src/mabgeek_discord (SSO Discord + CSRF + RBAC), por guild_id.
+    """
+    expected = os.environ.get("SOPHIA_PANEL_TOKEN", "")
+    if expected and token_header == expected:
+        return True
+    return client_host in {"127.0.0.1", "::1", "localhost"}
+
+
 def exchange_discord_code(code: str, redirect_uri: str) -> dict:
     """Troca o code do OAuth2 do Discord por token + perfil do usuário."""
     client_id = os.environ.get("DISCORD_CLIENT_ID", "")
@@ -125,6 +137,8 @@ class Handler(SimpleHTTPRequestHandler):
         return super().do_GET()
 
     def do_PUT(self):
+        if not is_write_allowed(self.client_address[0], self.headers.get("X-Sophia-Panel-Token")):
+            return self._json({"error": "escrita permitida apenas localmente ou com token"}, 403)
         if self.path.startswith("/api/state/"):
             key = self.path.removeprefix("/api/state/")
             try:
@@ -134,6 +148,8 @@ class Handler(SimpleHTTPRequestHandler):
         return self._json({"error": "rota não encontrada"}, 404)
 
     def do_POST(self):
+        if not is_write_allowed(self.client_address[0], self.headers.get("X-Sophia-Panel-Token")):
+            return self._json({"error": "escrita permitida apenas localmente ou com token"}, 403)
         try:
             if self.path == "/api/tickets":
                 return self._json(add_ticket(self._body().get("title", "")), 201)
@@ -152,8 +168,9 @@ class Handler(SimpleHTTPRequestHandler):
 
 def main():
     port = int(os.environ.get("PORT", "8080"))
-    server = ThreadingHTTPServer(("0.0.0.0", port), Handler)
-    print(f"Sophia painel em http://localhost:{port} (API em /api/health)")
+    host = os.environ.get("HOST", "127.0.0.1")
+    server = ThreadingHTTPServer((host, port), Handler)
+    print(f"Sophia painel em http://{host}:{port} (API em /api/health) — modo demonstração")
     server.serve_forever()
 
 
