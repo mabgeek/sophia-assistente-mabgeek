@@ -726,3 +726,7 @@ painel real. Testes 35/35, typecheck limpo, smoke HTTP 200.
 - **Cargos por reação:** excluir painel real via
   `DELETE .../reaction-roles/<id>` com confirmação e RBAC, além de
   criar/editar/publicar já ligados.
+
+## Identidade visual no deploy (2026-12-16)
+
+Após divergência visual no gateway AWS (emoji de coruja genérico e título amarelo-limão), as artes aprovadas do protótipo foram versionadas em `frontend/assets/` (`sophia-identidade.svg`, `sophia-pagina-principal.svg`, `sophia-painel-cargos.svg`, invólucros SVG com WebP incorporado, pois o push do conector aceita UTF-8). Marca e hero usam `sophia-identidade.svg`; título do hero em degradê rosa `#FF42AA` → roxo `#8B32FF` → ciano `#00D9FF`. Premium mantido: Básico R$ 34,99/mês e Completo R$ 59,99/mês. Deploy deve servir `frontend/assets/` junto de `index.html`/`styles.css`/`dist/`.

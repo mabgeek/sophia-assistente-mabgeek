@@ -1,0 +1,17 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFile, stat } from "node:fs/promises";
+
+test("identidade aprovada usa artes versionadas, sem emoji coruja no hero/marca", async () => {
+  const html = await readFile(new URL("../index.html", import.meta.url), "utf8");
+  const css = await readFile(new URL("../styles.css", import.meta.url), "utf8");
+  assert.match(html, /assets\/sophia-identidade\.svg/);
+  assert.doesNotMatch(html, /class="(?:owl|mascot)">🦉/);
+  assert.match(css, /\.hero h1 span\{background:linear-gradient\(90deg,var\(--pink\),var\(--purple\),var\(--cyan\)\)/);
+  assert.doesNotMatch(css, /\.hero h1 span\{color:#ffe45e\}/);
+  for (const name of ["sophia-identidade.svg", "sophia-pagina-principal.svg", "sophia-painel-cargos.svg"]) {
+    assert.ok((await stat(new URL(`../assets/${name}`, import.meta.url))).size > 1000, name);
+  }
+  assert.match(html, /R\$ 34,99/);
+  assert.match(html, /R\$ 59,99/);
+});
