@@ -78,7 +78,6 @@ body.dark .casa-banner{background:#3b1d73}
 @media(max-width:560px){#onboardingBody .panel-grid{grid-template-columns:1fr}}
 
 /* Acessibilidade, contraste, tema escuro e responsivo */
-.demo-banner{background:#2a0a5e;color:#fff;text-align:center;font-weight:800;padding:8px 16px}
 .skip-link{position:absolute;left:-9999px;top:0;background:#2a0a5e;color:#fff;font-weight:800;padding:12px 18px;z-index:100;border-radius:0 0 14px 0}
 .skip-link:focus{left:0}
 :focus-visible{outline:3px solid #00d9ff;outline-offset:3px;border-radius:8px}

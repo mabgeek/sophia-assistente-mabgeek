@@ -16,8 +16,6 @@ export const EN: Record<string, string> = {
   "Saiba mais": "Learn more", "Painel de controle": "Control panel",
   "Menu principal": "Main menu", "Menu do painel": "Panel menu",
   "Trilha de navegação": "Breadcrumb", "Servidor": "Server",
-  "Modo demonstração — dados de exemplo, sem acesso real ao Discord":
-    "Demo mode — sample data, no real Discord access",
   "Bot + painel para comunidades no Discord": "Bot + panel for Discord communities",
   "Sua comunidade no Discord,": "Your Discord community,",
   "organizada com sabedoria!": "organized with wisdom!",
@@ -628,8 +626,6 @@ export const ES: Record<string, string> = {
   "Saiba mais": "Saber más", "Painel de controle": "Panel de control",
   "Menu principal": "Menú principal", "Menu do painel": "Menú del panel",
   "Trilha de navegação": "Ruta de navegación", "Servidor": "Servidor",
-  "Modo demonstração — dados de exemplo, sem acesso real ao Discord":
-    "Modo demostración — datos de ejemplo, sin acceso real a Discord",
   "Bot + painel para comunidades no Discord": "Bot + panel para comunidades en Discord",
   "Sua comunidade no Discord,": "Tu comunidad en Discord,",
   "organizada com sabedoria!": "¡organizada con sabiduría!",
