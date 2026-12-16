@@ -86,6 +86,14 @@ cliente existente), testes em `tests/test_patch_notes.py`.
 
 ## Não lançado (`develop`)
 
+### 2026-12-16 — Referência oficial das telas registrada (Interno)
+
+- Registrada a conferência do PR nº 47 contra a versão acumulativa das
+  telas da Rebeca (`docs/referencia-oficial-telas.md`): o PR nº 47 cobre
+  a identidade; as telas vêm da `develop` completa. tst/hml só estão
+  prontos com baseline completa, smoke verde e validação visual da
+  Rebeca contra a referência.
+
 ### 2026-12-16 — Tabela oficial de preços registrada (Interno)
 
 - O Sr. Cléo definiu a tabela oficial: **Premium Básico R$ 34,99/mês**
