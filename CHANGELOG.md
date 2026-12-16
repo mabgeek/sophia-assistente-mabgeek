@@ -6,6 +6,17 @@ Todas as mudanças relevantes deste projeto são registradas aqui, seguindo
 
 ## [Não lançado]
 
+### Adicionado
+- Back-end para o front-end da Rebeca (PR nº 31), integrado ao painel
+  existente: `GET /api/frontend/bootstrap` (usuário, CSRF, guilds
+  administráveis e catálogo de módulos) e
+  `GET /api/guilds/<id>/modules/<modulo>` com dados reais por `guild_id`
+  (visão geral, comunidade, segurança, engajamento, registros e conta);
+  módulo sem back-end devolve `data: null` com motivo, sem dado fictício
+  como real, e plano devolve assinatura `null` + catálogo aprovado.
+  SSO recusa escopo `bot` no login (só `identify`/`guilds`). Contrato em
+  `docs/backend-frontend.md`.
+
 ### Alterado
 - Decisão sobre CQRS registrada no DAS (`docs/architecture.md`, ADR-11):
   não adotar CQRS agora — a Sophia ainda é pequena e Ports & Adapters já

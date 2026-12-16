@@ -33,6 +33,20 @@ class SsoConfig:
     redirect_uri: str = ""
     session_secret: str = field(default="", repr=False)
     scopes: tuple[str, ...] = DEFAULT_SCOPES
+
+    def __post_init__(self) -> None:
+        # "Entrar com Discord" é autenticação, nunca convite do bot:
+        # escopo `bot` é proibido no SSO (convite é fluxo separado).
+        # `identify` identifica o usuário; `guilds` lista os servidores
+        # para o RBAC por guild_id. Qualquer outro escopo é recusado.
+        allowed = {"identify", "guilds"}
+        scopes = tuple(dict.fromkeys(self.scopes))
+        if "identify" not in scopes or not set(scopes) <= allowed:
+            raise ValueError(
+                "Escopos do SSO devem ser apenas 'identify' e/ou 'guilds' "
+                "(com 'identify' obrigatório; 'bot' nunca no login)."
+            )
+        object.__setattr__(self, "scopes", scopes)
     session_ttl_seconds: int = DEFAULT_SESSION_TTL_SECONDS
     cookie_secure: bool = True
 

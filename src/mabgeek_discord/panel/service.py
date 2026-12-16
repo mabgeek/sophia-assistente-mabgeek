@@ -47,6 +47,7 @@ from ..sso.domain import UserGuild
 from ..sso.oauth import DiscordOAuthClient
 from .config import PanelConfig
 from .domain import PanelGuild, PanelValidationError, binding_to_dict
+from .frontend import FRONTEND_MODULES, MODULES_BY_ID, PLAN_CATALOG, module_payload
 
 _CACHE_TTL_SECONDS = 30
 
@@ -201,6 +202,98 @@ class PanelService:
         for binding in bindings:
             self._roles.save(binding)
         return self._bindings_for(guild_id)
+
+
+    # --- contrato do front-end (PR nº 31, por guild_id) -------------------
+    def frontend_bootstrap(self, access_token: str) -> dict[str, object]:
+        """Primeira chamada do front: guilds reais + catálogo de módulos."""
+        return {
+            "demo": False,
+            "auth": {
+                "login_url": "/auth/discord/login",
+                "logout_url": "/auth/logout",
+                "scopes": list(self._config.sso.scopes),
+                "csrf_header": "X-CSRF-Token",
+            },
+            "guilds": [g.to_dict() for g in self.list_guilds(access_token)],
+            "invite_url": self.invite_url(),
+            "modules": [m.to_dict() for m in FRONTEND_MODULES],
+        }
+
+    def frontend_module(
+        self, access_token: str, guild_id: int, module_id: str,
+        *, user: dict | None = None,
+    ) -> dict[str, object]:
+        """Dados reais de um módulo neste guild (RBAC do painel).
+
+        Módulo ainda sem back-end devolve ``data: null`` com o motivo —
+        nunca métrica fictícia como se fosse real.
+        """
+        module = MODULES_BY_ID.get(module_id)
+        if module is None:
+            raise PanelNotFoundError("Módulo do painel não encontrado.")
+        guild = self._authorize(access_token, guild_id)
+        config = self._guilds.get_or_create(guild_id, guild.name)
+        if module.status != "implemented":
+            data: object = None
+            if module.id == "plano":
+                data = {"subscription": None,
+                        "catalog": [dict(plan) for plan in PLAN_CATALOG]}
+            return module_payload(
+                module, guild_id=guild_id, data=data,
+                reason="Módulo ainda sem back-end; nenhum dado real a exibir.",
+            )
+        if module.id == "visao-geral":
+            data = {
+                "guild": PanelGuild(guild=guild, sophia_present=True,
+                                    config=config).to_dict(),
+                "config": config.to_dict(),
+                "reaction_role_panels_total": len(
+                    self._reactions.list_for_guild(guild_id)),
+                "button_role_bindings_total": len(self._bindings_for(guild_id)),
+            }
+        elif module.id == "comunidade":
+            data = {
+                "reaction_roles_enabled": config.reaction_roles_enabled,
+                "button_roles_enabled": config.button_roles_enabled,
+                "reaction_role_panels": [
+                    panel.to_dict()
+                    for panel in self._reactions.list_for_guild(guild_id)
+                ],
+                "button_role_bindings": [
+                    binding_to_dict(b) for b in self._bindings_for(guild_id)
+                ],
+                "channels_endpoint": f"/api/guilds/{guild_id}/channels",
+                "roles_endpoint": f"/api/guilds/{guild_id}/roles",
+                "reaction_roles_endpoint": (
+                    f"/api/guilds/{guild_id}/reaction-roles"),
+            }
+        elif module.id == "seguranca":
+            data = {
+                "access": "owner_or_administrator_or_manage_guild",
+                "sophia_present": True,
+                "csrf_required_for_writes": True,
+                "config_endpoint": f"/api/guilds/{guild_id}/config",
+            }
+        elif module.id == "engajamento":
+            cfg = config.to_dict()
+            data = {key: cfg[key] for key in (
+                "welcome_enabled", "welcome_channel_id", "welcome_title",
+                "welcome_description", "welcome_color", "welcome_image_url",
+                "farewell_enabled", "farewell_channel_id", "farewell_title",
+                "farewell_description", "farewell_color",
+                "farewell_image_url",
+            )}
+            data["config_endpoint"] = f"/api/guilds/{guild_id}/config"
+        elif module.id == "registros":
+            data = {"events": [
+                event.to_dict() for event in self._audit.list_recent(
+                    limit=50, guild_id=guild_id)
+            ]}
+        else:  # conta
+            data = {"user": user, "guild_id": str(guild_id),
+                    "guild_name": guild.name}
+        return module_payload(module, guild_id=guild_id, data=data)
 
 
     # --- canais/cargos para a GUI (somente leitura, via bot) ---------------

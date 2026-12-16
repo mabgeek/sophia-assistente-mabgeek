@@ -10,6 +10,8 @@ Rotas:
 - ``GET  /auth/discord/callback``       conclui SSO e abre a sessão do painel
 - ``GET  /auth/me`` / ``GET /api/me``   usuário logado (+ CSRF no /api/me)
 - ``POST /auth/logout``                 encerra a sessão (exige CSRF)
+- ``GET  /api/frontend/bootstrap``      contrato do front (guilds+módulos)
+- ``GET  /api/guilds/<id>/modules/<m>`` dados reais do módulo (por guild_id)
 - ``GET  /api/guilds``                  servidores administráveis do usuário
 - ``GET  /api/guilds/<id>``             config + botões de cargo do servidor
 - ``PUT  /api/guilds/<id>/config``      edita config (admin + CSRF)
@@ -180,6 +182,16 @@ class PanelApp:
             return self._logout(headers)
         if method == "GET" and path == "/api/me":
             return self._api_me(headers)
+        if method == "GET" and path == "/api/frontend/bootstrap":
+            session = self._require_session(headers)
+            if isinstance(session, HttpResponse):
+                return session
+            payload = self._panel.frontend_bootstrap(session.access_token)
+            user = self._sso.current_user_or_none(
+                read_cookie(headers.get("cookie"), SESSION_COOKIE_NAME))
+            payload["user"] = user.to_dict() if user else None
+            payload["csrf_token"] = session.csrf_token
+            return _json(200, payload)
         if method == "GET" and path == "/api/guilds":
             session = self._require_session(headers)
             if isinstance(session, HttpResponse):
@@ -444,6 +456,12 @@ class PanelApp:
             return session
         if method == "GET" and len(parts) == 3:
             return _json(200, self._panel.get_guild(session.access_token, guild_id))
+        if method == "GET" and len(parts) == 5 and parts[3] == "modules":
+            user = self._sso.current_user_or_none(
+                read_cookie(headers.get("cookie"), SESSION_COOKIE_NAME))
+            return _json(200, self._panel.frontend_module(
+                session.access_token, guild_id, parts[4],
+                user=user.to_dict() if user else None))
         if method == "GET" and len(parts) == 4 and parts[3] in ("channels", "roles"):
             if parts[3] == "channels":
                 return _json(200, {
