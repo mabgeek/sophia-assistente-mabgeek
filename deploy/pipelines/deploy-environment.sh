@@ -2,7 +2,18 @@
 # Deploy da Sophia num ambiente da esteira (roda NO servidor, via SSM).
 #
 # Uso: deploy-environment.sh <ambiente> <git-sha>
-#   ambiente: development | homologation | production-blue | production-green
+#   ambiente: frontend-development | frontend-test | frontend-homologation
+#             backend-development  | backend-test  | backend-homologation
+#             production-blue | production-green
+#             (legado, só manual: development | homologation)
+#
+# Pipelines separadas front-end (Rebeca) x back-end (Dohko) para
+# dev/tst/hml, decisão do Sr. Cléo em 2026-12-16; produção blue/green
+# segue geral (aplicação inteira), com o Paulo. O ambiente tst fica
+# preparado, mas a promoção atual é dev -> hml direto (sem QAs ainda).
+# Front-end: publica os arquivos estáticos de frontend/ (sem bot, sem
+# banco); quem serve é o Caddy do ambiente (bootstrap do Paulo).
+# Back-end: sobe a stack do painel (Compose), como antes.
 #
 # Contrato do servidor (docs/pipelines.md):
 #   /opt/sophia/<ambiente>/   clone do repositório + .env (chmod 600)
@@ -27,10 +38,16 @@ deploy_root="${SOPHIA_DEPLOY_ROOT:-/opt/sophia}"
 app_dir="${deploy_root}/${environment}"
 
 case "$environment" in
-  development)      default_port=8101 ;;
-  homologation)     default_port=8102 ;;
-  production-blue)  default_port=8201 ;;
-  production-green) default_port=8202 ;;
+  backend-development)   default_port=8101 ;;
+  backend-homologation)  default_port=8102 ;;
+  backend-test)          default_port=8103 ;;
+  frontend-development)  default_port=8111 ;;
+  frontend-homologation) default_port=8112 ;;
+  frontend-test)         default_port=8113 ;;
+  development)           default_port=8101 ;;
+  homologation)          default_port=8102 ;;
+  production-blue)       default_port=8201 ;;
+  production-green)      default_port=8202 ;;
   *)
     echo "::error::ambiente inválido: ${environment}" >&2
     exit 2
@@ -46,10 +63,15 @@ if [ ! -d "$app_dir/.git" ]; then
   echo "::error::clone não encontrado em ${app_dir} (bootstrap pendente, ver docs/pipelines.md)" >&2
   exit 1
 fi
-if [ ! -f "$app_dir/.env" ]; then
-  echo "::error::.env não encontrado em ${app_dir} (segredos só no servidor, ver docs/pipelines.md)" >&2
-  exit 1
-fi
+case "$environment" in
+  frontend-*) ;;  # estático: sem segredo, sem .env
+  *)
+    if [ ! -f "$app_dir/.env" ]; then
+      echo "::error::.env não encontrado em ${app_dir} (segredos só no servidor, ver docs/pipelines.md)" >&2
+      exit 1
+    fi
+    ;;
+esac
 
 # Uma implantação por ambiente de cada vez.
 exec 9>"${deploy_root}/.deploy-${environment}.lock"
@@ -79,6 +101,28 @@ case "$environment" in
     export SOPHIA_POSTGRES_VOLUME="${SOPHIA_POSTGRES_VOLUME:-sophia-${environment}-postgres-data}"
     ;;
 esac
+
+if [ "${environment#frontend-}" != "$environment" ]; then
+  # Front-end separado: valida o estático publicado e registra a
+  # versão. Sem bot e sem banco; o Caddy do ambiente serve
+  # frontend/ e faz proxy da API para o back-end do mesmo estágio
+  # (bootstrap do Paulo, docs/pipelines.md).
+  if [ ! -f "$app_dir/frontend/index.html" ]; then
+    echo "::error::frontend/index.html não encontrado em ${app_dir}" >&2
+    exit 1
+  fi
+  echo "Deploy ${environment} @ ${git_sha} (estático frontend/, porta local ${SOPHIA_PANEL_HOST_PORT})"
+  {
+    echo "environment=${environment}"
+    echo "git_sha=${git_sha}"
+    echo "panel_host_port=${SOPHIA_PANEL_HOST_PORT}"
+    echo "deployed_at_utc=$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+  } > .deployed-version
+  chmod 644 .deployed-version
+  echo "Deploy concluído: ${environment} @ ${git_sha}"
+  cat .deployed-version
+  exit 0
+fi
 
 compose=(docker compose -p "sophia-${environment}"
   -f docker-compose.yml

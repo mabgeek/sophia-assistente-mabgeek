@@ -1,8 +1,19 @@
 # Pipelines (esteiras) e ambientes da Sophia
 
-Esteiras de **desenvolvimento, teste, homologação e produção** da
-Sophia, com produção em dois ambientes **blue** e **green**
+Esteiras de **desenvolvimento, teste (tst), homologação e produção**
+da Sophia, com produção em dois ambientes **blue** e **green**
 (blue/green). Pedido do Dohko (Tech Leader) em 2026-12-16.
+
+> **Pipelines separadas front-end x back-end (decisão do Sr. Cléo,
+> 2026-12-16):** dev/tst/hml têm esteiras próprias de **front-end
+> (responsável: Rebeca)** e de **back-end (responsável: Dohko)**,
+> com gatilhos por caminho, CI próprio e GitHub Environment próprio.
+> **Produção blue/green continua geral** (aplicação inteira), com o
+> Paulo. O ambiente **tst fica preparado** (disparo manual), mas,
+> sem QAs ainda, a promoção atual é **dev -> hml direto**. O domínio
+> será solucionado nesta semana; até lá, homologação usa o endereço
+> nativo da EC2 quando o bootstrap subir (sem prometer URL pública
+> com HTTPS/OAuth completos sem domínio).
 
 > **Estado em 2026-12-16: esteiras prontas, deploy real ainda
 > desativado.** A AWS ainda não está no ar (faltam IAM com MFA do
@@ -30,29 +41,46 @@ Sophia, com produção em dois ambientes **blue** e **green**
 ## Visão geral
 
 ```text
-feature/* ──PR──► TESTE (CI) ──merge──► develop ──► DESENVOLVIMENTO
-release/* / tag v*-rc* ──► HOMOLOGAÇÃO ──validação Sr. Cléo/Michel──►
+FRONT-END (Rebeca) — só frontend/**
+feature/* ──PR──► CI front ──merge──► develop ──► frontend-development
+release/* / tag v*-rc* ──► frontend-homologation   (tst: manual)
+BACK-END (Dohko) — src/**, tests/**, pyproject, Docker/Compose
+feature/* ──PR──► CI back ──merge──► develop ──► backend-development
+release/* / tag v*-rc* ──► backend-homologation    (tst: manual)
+PRODUÇÃO (Paulo, aplicação inteira)
 main / tag vX.Y.Z ──► PRODUÇÃO cor inativa (blue OU green)
                       ──healthcheck+smoke sem tráfego──►
                       ──aprovação Environment production──►
                       troca de tráfego (Caddy) ──► cor nova ativa
 rollback = trocar de volta para a cor anterior (ainda no ar)
+Promoção atual sem QAs: dev -> hml direto (tst só manual/preparado)
 ```
 
-| Esteira | Gatilho | Workflow | GitHub Environment | Deploy |
-|---|---|---|---|---|
-| **Teste** | PR para `develop`/`main`; push `develop`, `main` | [`.github/workflows/ci.yml`](../.github/workflows/ci.yml) | — | Não |
-| **Desenvolvimento** | Merge/push na `develop`; manual | [`deploy-development.yml`](../deploy/github-actions-deploy-development.yml) | `development` | Automático (com gate ligado) |
-| **Homologação** | Push `release/**`; tag `v*-rc*`; manual | [`deploy-homologation.yml`](../deploy/github-actions-deploy-homologation.yml) | `homologation` (aprovação manual configurável) | Automático (com gate ligado) |
-| **Produção blue/green** | Merge/push na `main`; tag `vX.Y.Z` (rc não entra); manual com cor | [`deploy-production.yml`](../deploy/github-actions-deploy-production.yml) | `production-blue`/`production-green` (deploy) + `production` (troca, com revisores) | Cor inativa → smoke → aprovação → troca |
-| **Rollback produção** | Manual, com cor e motivo | [`rollback-production.yml`](../deploy/github-actions-rollback-production.yml) | `production` (com revisores) | Troca de volta à cor anterior |
+| Esteira | Responsável | Gatilho | Workflow | GitHub Environment | Deploy |
+|---|---|---|---|---|---|
+| **CI front-end** | Rebeca | PR/push `develop`/`main` com `frontend/**` | [`ci-frontend.yml`](../deploy/github-actions-ci-frontend.yml) | — | Não |
+| **CI back-end** | Dohko | PR/push `develop`/`main` com `src/**` etc. | [`ci-backend.yml`](../deploy/github-actions-ci-backend.yml) | — | Não |
+| **CI geral** | TL | PR; push `develop`, `main` | [`.github/workflows/ci.yml`](../.github/workflows/ci.yml) | — | Não (check obrigatório até o admin copiar os CIs separados) |
+| **Front dev** | Rebeca | Merge/push na `develop` com `frontend/**`; manual | [`deploy-frontend-development.yml`](../deploy/github-actions-deploy-frontend-development.yml) | `frontend-development` | Automático (com gate ligado) |
+| **Front tst** | Rebeca | Manual | [`deploy-frontend-test.yml`](../deploy/github-actions-deploy-frontend-test.yml) | `frontend-test` | Manual (preparado) |
+| **Front hml** | Rebeca | Push `release/**`/tag `v*-rc*` com `frontend/**`; manual | [`deploy-frontend-homologation.yml`](../deploy/github-actions-deploy-frontend-homologation.yml) | `frontend-homologation` | Automático (com gate ligado) |
+| **Back dev** | Dohko | Merge/push na `develop` com código Python; manual | [`deploy-backend-development.yml`](../deploy/github-actions-deploy-backend-development.yml) | `backend-development` | Automático (com gate ligado) |
+| **Back tst** | Dohko | Manual | [`deploy-backend-test.yml`](../deploy/github-actions-deploy-backend-test.yml) | `backend-test` | Manual (preparado) |
+| **Back hml** | Dohko | Push `release/**`/tag `v*-rc*` com código Python; manual | [`deploy-backend-homologation.yml`](../deploy/github-actions-deploy-backend-homologation.yml) | `backend-homologation` | Automático (com gate ligado) |
+| **Produção blue/green** | Paulo | Merge/push na `main`; tag `vX.Y.Z` (rc não entra); manual com cor | [`deploy-production.yml`](../deploy/github-actions-deploy-production.yml) | `production-blue`/`production-green` (deploy) + `production` (troca, com revisores) | Cor inativa → smoke → aprovação → troca |
+| **Rollback produção** | Paulo | Manual, com cor e motivo | [`rollback-production.yml`](../deploy/github-actions-rollback-production.yml) | `production` (com revisores) | Troca de volta à cor anterior |
+
+As esteiras gerais `deploy-development.yml`/`deploy-homologation.yml`
+do PR nº 37 foram **substituídas** pelas separadas acima (sem deploy
+duplicado). Mudança só de front não implanta back, e vice-versa;
+mudança nos dois dispara as duas esteiras do estágio.
 
 Os workflows novos ficam versionados em
 `deploy/github-actions-*.yml` (padrão do repositório desde o CI):
 a integração usada pelo time **não tem permissão de *workflows***
 no GitHub — confirmado em 2026-12-16, erro 403 ao gravar
 `.github/workflows/*`. Na ativação, um admin (Sr. Cléo/Paulo) copia
-os quatro arquivos de `deploy/` para `.github/workflows/` (sem o
+todos os arquivos `deploy/github-actions-*.yml` para `.github/workflows/` (sem o
 prefixo `github-actions-`), ou concede a permissão *Workflows* ao
 app. Depois de copiados, fonte e cópia ativa devem ficar idênticas
 (há teste garantindo isso quando a cópia existe). O CI
@@ -60,9 +88,14 @@ app. Depois de copiados, fonte e cópia ativa devem ficar idênticas
 
 ## Teste (CI)
 
-O CI existente é a esteira de teste e continua valendo para todo PR
-(Git Flow: `feature/*` → `develop`, merge só com revisão do TL e CI
-verde):
+O CI geral existente continua valendo para todo PR (Git Flow:
+`feature/*` → `develop`, merge só com revisão do TL e CI verde) e,
+ao lado dele, os CIs separados rodam só no componente alterado:
+**CI front-end** (typecheck + build + testes TypeScript, só
+`frontend/**`) e **CI back-end** (pytest + embeds Python + build
+Docker/Compose, só código Python). Quando o admin copiar os
+workflows novos, a proteção de branch pode passar a exigir os checks
+separados; até lá, o CI geral é o check obrigatório:
 
 1. Testes Python do back-end (`pytest`, fakes, sem rede/token real),
    incluindo os testes das próprias esteiras
@@ -80,15 +113,21 @@ Nenhum deploy sai da esteira de teste.
 ## Ambientes no servidor
 
 Modelo para o estágio atual (EC2 único + Caddy, pacote do Paulo):
-quatro stacks no mesmo servidor, cada uma com clone, `.env` próprio
-e projeto Compose próprio; o Caddy é a única porta de entrada.
+clones separados por componente/estágio no mesmo servidor; back-end
+com `.env` e projeto Compose próprios, front-end estático servido
+pelo Caddy (com proxy da API para o back-end do mesmo estágio); o
+Caddy é a única porta de entrada.
 
 ```text
 /opt/sophia/
-  development/        painel 127.0.0.1:8101
-  homologation/       painel 127.0.0.1:8102
-  production-blue/    painel 127.0.0.1:8201
-  production-green/   painel 127.0.0.1:8202
+  backend-development/    painel 127.0.0.1:8101
+  backend-homologation/   painel 127.0.0.1:8102
+  backend-test/           painel 127.0.0.1:8103
+  frontend-development/   estático 127.0.0.1:8111
+  frontend-homologation/  estático 127.0.0.1:8112
+  frontend-test/          estático 127.0.0.1:8113
+  production-blue/        painel 127.0.0.1:8201
+  production-green/       painel 127.0.0.1:8202
   production-active-color     (arquivo: blue ou green)
   production-switch.log       (histórico de trocas)
 Caddy (443) ──► /etc/caddy/sophia-upstream.caddy ──► cor ativa
@@ -98,8 +137,8 @@ Regras que valem para todos os ambientes:
 
 - **Isolamento por `guild_id`** continua sendo regra da aplicação;
   ambiente nenhum mistura dado de servidor.
-- **Bancos**: desenvolvimento e homologação têm volumes próprios
-  (`sophia-development-*`, `sophia-homologation-*`) e nunca tocam
+- **Bancos**: back-end dev/tst/hml têm volumes próprios
+  (`sophia-backend-*-*`) e nunca tocam
   nos dados de produção. **Blue e green compartilham os mesmos
   volumes** (`sophia-production-mongodb-data`,
   `sophia-production-postgres-data`): a cor nova sobe contra os
@@ -110,8 +149,8 @@ Regras que valem para todos os ambientes:
 - **Bot do Discord**: só a **cor ativa** de produção roda o bot.
   A cor inativa sobe só o painel (healthcheck/smoke sem tráfego) e
   o bot dela fica parado — nunca duas Sophias com o mesmo token
-  respondendo ao mesmo tempo. Desenvolvimento/homologação também
-  sobem só o painel por padrão; bot nesses ambientes só com
+  respondendo ao mesmo tempo. Back-end dev/tst/hml também
+  sobe só o painel por padrão; bot nesses ambientes só com
   `SOPHIA_START_BOT=1` e **token próprio** (aplicação Discord
   separada), nunca o token de produção.
 - **Segredos**: só no `.env` de cada ambiente no servidor
@@ -125,7 +164,7 @@ Scripts versionados em [`deploy/pipelines/`](../deploy/pipelines/):
 
 | Script | O que faz |
 |---|---|
-| `deploy-environment.sh <ambiente> <sha>` | Sobe/atualiza o ambiente (Compose + override), para o bot quando não é a cor ativa, smoke e registro de versão. Trava por ambiente (`flock`). |
+| `deploy-environment.sh <ambiente> <sha>` | Back-end/produção: sobe a stack (Compose + override), para o bot quando não é a cor ativa, smoke e registro de versão. Front-end: valida/publica o estático de `frontend/` e registra a versão (sem bot/banco). Trava por ambiente (`flock`). |
 | `switch-production.sh <blue\|green>` | Troca o tráfego: valida a cor nova, para o bot antigo, aponta o Caddy, sobe o bot novo, smoke. Se falhar, restaura a cor anterior. É também o rollback. |
 | `smoke-test.sh <url>` | `GET /healthz` com tentativas + `GET /` respondendo 2xx/3xx. |
 | `docker-compose.environment.yml` | Override: painel só em `127.0.0.1` na porta do ambiente e volumes nomeados por ambiente (Compose ≥ 2.24). |
@@ -209,8 +248,9 @@ Nomes apenas — valores nunca neste documento.
 | `SOPHIA_PRODUCTION_TARGET_COLOR` | Cor inativa do próximo deploy automático de produção |
 
 **Variáveis de cada GitHub Environment**
-(`development`, `homologation`, `production-blue`,
-`production-green`, `production`):
+(`frontend-development`, `frontend-test`, `frontend-homologation`,
+`backend-development`, `backend-test`, `backend-homologation`,
+`production-blue`, `production-green`, `production`):
 
 | Nome | Para quê |
 |---|---|
@@ -241,8 +281,11 @@ Ordem combinada — responsáveis entre parênteses:
    já entregue pelo Paulo; Sr. Cléo, Nones e TL aprovam). Sem isso, parar aqui.
 2. Conta AWS pronta: IAM com MFA do Paulo, orçamento/alerta de
    custo, região e tamanho do EC2, Elastic IP (Paulo/Sr. Cléo).
-3. Domínio `dash.sophia.com.br` validado (registro, DNS, pagamento)
-   apontando para o Elastic IP (Sr. Cléo/Nones).
+3. Domínio solucionado nesta semana (decisão do Sr. Cléo,
+   2026-12-16): `dash.sophia.com.br` validado (registro, DNS,
+   pagamento) apontando para o Elastic IP (Sr. Cléo/Nones/Paulo).
+   Até lá, homologação no endereço nativo da EC2 após o bootstrap,
+   com HTTPS/retorno OAuth limitados sem domínio.
 4. Bootstrap do servidor: Docker + Compose ≥ 2.24, Caddy com
    [`Caddyfile.example`](../deploy/pipelines/Caddyfile.example),
    clones em `/opt/sophia/<ambiente>` com `.env` (`chmod 600`) por
@@ -251,15 +294,18 @@ Ordem combinada — responsáveis entre parênteses:
    instância; trust restrita ao repositório/Environments (Paulo).
 6. Workflows copiados de `deploy/github-actions-*.yml` para
    `.github/workflows/` por admin (ou permissão *Workflows*
-   concedida ao app) e GitHub Environments criados: `development`, `homologation`,
+   concedida ao app) e GitHub Environments criados:
+   `frontend-development`, `frontend-test`, `frontend-homologation`,
+   `backend-development`, `backend-test`, `backend-homologation`,
    `production-blue`, `production-green`, `production` — este
    último (e homologação, se o time quiser) com *required
    reviewers*. Variáveis da tabela acima preenchidas (admin do
    repositório: Sr. Cléo/Paulo).
 7. Primeiro deploy manual em **desenvolvimento** com o gate ainda
    desligado? Não: ligar `SOPHIA_DEPLOY_ENABLED=true` só depois dos
-   passos 1–6, disparar desenvolvimento, conferir healthcheck,
-   depois homologação, e só então a primeira troca de produção
+   passos 1–6, disparar back/front de desenvolvimento, conferir
+   healthcheck, depois homologação (dev -> hml direto, tst manual
+   até haver QAs), e só então a primeira troca de produção
    dentro da janela do GMUD, com a VM local ainda de pé como
    retorno até a validação do Sr. Cléo.
 8. Registrar a ativação no GMUD (revisão pós-implantação) e no card
@@ -285,3 +331,7 @@ não substituem esse caminho até a ativação.
   a troca de tráfego, não o deploy na cor inativa.
 - **GMUD como gate de processo** para ativar produção, além dos
   gates técnicos.
+- **Front/back separados em dev/tst/hml** (Sr. Cléo, 2026-12-16):
+  Rebeca responde pelo front, Dohko pelo back, Paulo pela produção
+  blue/green; tst preparado/manual e promoção dev -> hml enquanto
+  não há QAs.

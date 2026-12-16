@@ -16,12 +16,21 @@ ROOT = Path(__file__).resolve().parents[1]
 WORKFLOWS = ROOT / ".github" / "workflows"
 DEPLOY = ROOT / "deploy"
 
+# Pipelines separadas front-end (Rebeca) x back-end (Dohko) para
+# dev/tst/hml (decisão do Sr. Cléo, 2026-12-16); produção blue/green
+# segue geral, com o Paulo.
 DEPLOY_WORKFLOWS = [
-    "deploy-development.yml",
-    "deploy-homologation.yml",
+    "deploy-frontend-development.yml",
+    "deploy-frontend-test.yml",
+    "deploy-frontend-homologation.yml",
+    "deploy-backend-development.yml",
+    "deploy-backend-test.yml",
+    "deploy-backend-homologation.yml",
     "deploy-production.yml",
     "rollback-production.yml",
 ]
+
+CI_WORKFLOWS = ["ci.yml", "ci-frontend.yml", "ci-backend.yml"]
 
 
 def read(path: Path) -> str:
@@ -46,7 +55,7 @@ def workflow_text(name: str) -> str:
 
 
 def test_workflows_de_deploy_existem_e_tem_copia_em_deploy():
-    for name in DEPLOY_WORKFLOWS + ["ci.yml"]:
+    for name in DEPLOY_WORKFLOWS + CI_WORKFLOWS:
         workflow_text(name)
 
 
@@ -58,14 +67,40 @@ def test_esteira_de_teste_sem_deploy():
 
 
 def test_gatilhos_por_ambiente():
-    dev = workflow_text("deploy-development.yml")
-    assert "branches: [develop]" in dev
-    assert "environment: development" in dev
+    for comp, caminho in (("frontend", "frontend/**"), ("backend", "src/**")):
+        dev = workflow_text(f"deploy-{comp}-development.yml")
+        assert "branches: [develop]" in dev
+        assert f"environment: {comp}-development" in dev
+        assert caminho in dev  # gatilho por caminho do componente
 
-    hom = workflow_text("deploy-homologation.yml")
-    assert '"release/**"' in hom
-    assert '"v*-rc*"' in hom
-    assert "environment: homologation" in hom
+        hom = workflow_text(f"deploy-{comp}-homologation.yml")
+        assert '"release/**"' in hom
+        assert '"v*-rc*"' in hom
+        assert f"environment: {comp}-homologation" in hom
+        assert caminho in hom
+
+        # tst preparado, só manual: sem QAs ainda, promoção dev -> hml.
+        tst = workflow_text(f"deploy-{comp}-test.yml")
+        assert "workflow_dispatch:" in tst
+        assert "push:" not in tst
+        assert f"environment: {comp}-test" in tst
+
+    # As esteiras gerais de dev/hml foram substituídas pelas separadas.
+    assert not (DEPLOY / "github-actions-deploy-development.yml").exists()
+    assert not (DEPLOY / "github-actions-deploy-homologation.yml").exists()
+
+
+def test_ci_separado_front_back():
+    front = workflow_text("ci-frontend.yml")
+    assert "frontend/**" in front
+    assert "npm" in front
+    assert "pytest" not in front
+    assert "environment:" not in front
+
+    back = workflow_text("ci-backend.yml")
+    assert "src/**" in back
+    assert "pytest" in back
+    assert "environment:" not in back
 
     prod = workflow_text("deploy-production.yml")
     assert "branches: [main]" in prod
@@ -125,7 +160,11 @@ def test_scripts_de_deploy_validos_e_seguros():
         subprocess.run(["bash", "-n", str(script)], check=True)
 
     deploy = read(scripts[0])
-    for ambiente in ("development", "homologation", "production-blue", "production-green"):
+    for ambiente in (
+        "frontend-development", "frontend-test", "frontend-homologation",
+        "backend-development", "backend-test", "backend-homologation",
+        "production-blue", "production-green",
+    ):
         assert ambiente in deploy
     # Cor inativa nunca roda o bot; versão registrada.
     assert "stop bot" in deploy
@@ -154,6 +193,10 @@ def test_documentacao_wiki_e_gmud():
         "docs/gmud/gmud-esteiras-sophia.md",
         "1797428257626719",  # pedido do GMUD ao Paulo no Slack
         "Sem GMUD aprovado, não ativar deploy real em",
+        "frontend-development",
+        "backend-homologation",
+        "Rebeca",
+        "dev -> hml",
     ):
         assert termo in pipelines, termo
 
