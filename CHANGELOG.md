@@ -6,6 +6,28 @@ Todas as mudanças relevantes deste projeto são registradas aqui, seguindo
 
 ## [Não lançado]
 
+### Adicionado
+- Autenticação SSO Discord (`identify`+`guilds`, nunca `bot`) com sessão
+  **persistente no servidor** e validade **rolante de 7 dias**: reiniciar
+  o painel não desloga, access token renova via refresh token guardado
+  criptografado, expiração/logout revogam só a sessão sem apagar
+  configurações. Breadcrumb gerado pelo back-end
+  (`Início > Painel de controle > servidor > módulo`) e estado/preferências
+  por usuário (servidor/módulo/tema/idioma) persistidos no servidor e
+  restaurados ao voltar (`GET|PUT /api/frontend/state`). Regra do Dohko:
+  dado não salvo é perdido ao perder a sessão, sem rascunho local
+  recuperável. Especificação no DAS §5.2; contrato em
+  `docs/backend-frontend.md`/`docs/api.md`/`docs/openapi.yaml`.
+- Back-end para o front-end da Rebeca (PR nº 31), integrado ao painel
+  existente: `GET /api/frontend/bootstrap` (usuário, CSRF, guilds
+  administráveis e catálogo de módulos) e
+  `GET /api/guilds/<id>/modules/<modulo>` com dados reais por `guild_id`
+  (visão geral, comunidade, segurança, engajamento, registros e conta);
+  módulo sem back-end devolve `data: null` com motivo, sem dado fictício
+  como real, e plano devolve assinatura `null` + catálogo aprovado.
+  SSO recusa escopo `bot` no login (só `identify`/`guilds`). Contrato em
+  `docs/backend-frontend.md`.
+
 ### Alterado
 - Decisão sobre CQRS registrada no DAS (`docs/architecture.md`, ADR-11):
   não adotar CQRS agora — a Sophia ainda é pequena e Ports & Adapters já

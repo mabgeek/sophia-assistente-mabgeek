@@ -15,6 +15,7 @@ const expected = [
   "button_role_bindings",
   "users",
   "panel_sessions",
+  "panel_states",
   "audit_events",
   "embed_templates",
   "scheduled_messages",

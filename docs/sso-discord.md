@@ -3,7 +3,8 @@
 Login da Sophia com a conta do Discord, para o painel web saber quem está
 autenticado. Fluxo **authorization code** padrão do OAuth2: o navegador só vê
 a tela de autorização do Discord; a troca do `code` por token acontece no
-back-end, e a sessão da Sophia é um cookie assinado `HttpOnly`.
+back-end, e a sessão da Sophia é **persistente no servidor** (validade
+rolante de 7 dias), com cookie assinado `HttpOnly`.
 
 ## Fluxo
 
@@ -19,9 +20,11 @@ sequenceDiagram
     U->>S: GET /auth/discord/callback?code=...&state=...
     S->>D: POST /oauth2/token (code + client_secret, só no back-end)
     S->>D: GET /users/@me (Bearer access_token)
+    S->>S: persiste sessão no servidor (tokens criptografados, 7 dias rolantes)
     S-->>U: 302 para / (+ cookie de sessão assinado, HttpOnly)
     U->>S: GET /auth/me (cookie de sessão)
-    S-->>U: { "user": { ... } }
+    S-->>U: { "user": { ... }, "session": { ... } }
+    Note over S,D: uso válido rola a validade; access vencido renova via refresh token
 ```
 
 ## Configuração no Discord Developer Portal
@@ -51,7 +54,7 @@ Quem configura: o dono da aplicação da Sophia (Sr. Cléo) ou quem ele autoriza
 | `DISCORD_REDIRECT_URI` | sim | URI cadastrada em OAuth2 → Redirects |
 | `SOPHIA_SESSION_SECRET` | sim | Segredo longo e aleatório que assina a sessão |
 | `DISCORD_OAUTH_SCOPES` | não | Padrão: `identify guilds` (painel força os dois) |
-| `SOPHIA_SESSION_TTL_SECONDS` | não | Padrão: 604800 (7 dias) |
+| `SOPHIA_SESSION_TTL_SECONDS` | não | Janela rolante da sessão; padrão: 604800 (7 dias) |
 | `SOPHIA_COOKIE_SECURE` | não | Padrão: `true`; use `false` só em `http://localhost` |
 
 Exemplo (valores fictícios):
@@ -84,12 +87,20 @@ Rotas sugeridas ao plugar no servidor do painel:
 
 ## Segurança
 
-- `client_secret` e access token nunca vão para o navegador nem para logs;
-  o access token do Discord não é guardado na sessão.
-- Cookie de sessão: `HttpOnly`, `SameSite=Lax`, `Secure` (fora de localhost),
-  assinatura HMAC-SHA256 e validade configurável.
-- `state` aleatório assinado + cookie próprio protege o callback contra CSRF.
-- Trocar `SOPHIA_SESSION_SECRET` invalida todas as sessões (logout geral).
+- `client_secret`, access token e refresh token nunca vão para o
+  navegador nem para logs; no servidor ficam **criptografados** no
+  registro da sessão (`panel_sessions`), cuja chave é o hash do
+  `session_id`. Trocar `SOPHIA_SESSION_SECRET` invalida cookies e
+  registros (logout geral).
+- Cookie de sessão: `HttpOnly`, `SameSite=Lax`, `Secure` (fora de
+  localhost), assinatura HMAC-SHA256; renovado a cada uso válido,
+  rolando a validade por mais 7 dias. Reiniciar o painel não desloga.
+- `state` aleatório assinado + cookie próprio protege o callback contra
+  CSRF; mutações exigem `X-CSRF-Token` da sessão.
+- Expirar/logout apaga só a sessão: configurações e estado/preferências
+  do usuário (servidor/módulo/breadcrumb/tema/idioma) permanecem no
+  servidor e são restaurados no próximo login. Dado **não salvo** é
+  perdido — sem rascunho local recuperável (regra do Dohko).
 
 ## Testes
 
@@ -106,5 +117,7 @@ PYTHONPATH=src python -m pytest tests/test_sso.py -q
 - O painel de administração já usa este SSO com restrição por servidor:
   só configura quem é dono/administrador/gerenciar servidor onde a Sophia
   está (ver [admin-panel.md](admin-panel.md)).
-- Sessão sem banco de dados (cookie assinado + estado em memória no painel);
-  revogação individual e refresh token ficam para quando houver persistência.
+- Sessão persistente no backend configurado (MongoDB/relacional/JSON),
+  com refresh automático e revogação por logout/expiração/novo login.
+  No fallback JSON, o arquivo precisa estar em disco persistente e ser o
+  mesmo entre reinícios/réplicas.

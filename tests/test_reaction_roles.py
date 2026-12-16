@@ -238,7 +238,7 @@ class FakeTransport:
             return json.dumps([{"id": str(GUILD), "name": "MAB GEEK"}]).encode()
         if url.endswith("/users/@me"):
             return json.dumps({
-                "id": "123", "username": "dohko", "global_name": "Dohko",
+                "id": "123456789012345678", "username": "dohko", "global_name": "Dohko",
                 "avatar": None,
             }).encode()
         if url.endswith(f"/guilds/{GUILD}/channels"):

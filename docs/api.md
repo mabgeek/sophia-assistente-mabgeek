@@ -15,7 +15,8 @@ A especificação legível por máquina das rotas HTTP está em
 [`openapi.yaml`](openapi.yaml) (OpenAPI 3.0.3). Guias de uso e operação:
 [painel](admin-panel.md), [SSO](sso-discord.md), [bot online](bot-online.md),
 [multi-servidor](multi-server.md), [MVP somente leitura](mvp-readonly.md),
-[gerador de embeds](embed-generator.md) e [guia da VM](vm-guide.md).
+[gerador de embeds](embed-generator.md), [guia da VM](vm-guide.md) e
+[contrato do front-end](backend-frontend.md) (`GET /api/frontend/bootstrap`, `GET|PUT /api/frontend/state` e `GET /api/guilds/<id>/modules/<modulo>`), [especificação técnica/DAS](architecture.md) §5.2.
 
 > **Escopo:** este documento descreve somente o que existe no código. Não há
 > API pública com chave/Bearer própria da Sophia, webhooks de entrada,
@@ -54,7 +55,9 @@ Convenções:
 ### 2.1 Fluxo OAuth2
 
 Escopos pedidos: `identify` + `guilds` (padrão; o painel força os dois
-mesmo se `DISCORD_OAUTH_SCOPES` restringir). Não há escopo `email`.
+mesmo se `DISCORD_OAUTH_SCOPES` restringir). Nunca `bot` (convite é fluxo
+separado) nem `email`; a configuração recusa escopo fora de
+`identify`/`guilds` e a resposta de token também é conferida.
 
 1. `GET /auth/discord/login` → `302` para
    `https://discord.com/oauth2/authorize` com `client_id`, `redirect_uri`,
@@ -66,29 +69,39 @@ mesmo se `DISCORD_OAUTH_SCOPES` restringir). Não há escopo `email`.
    cadastrada, idêntica, em Developer Portal → OAuth2 → Redirects.
 3. O callback valida `state` contra o cookie, troca o `code` no back-end
    (`POST https://discord.com/api/v10/oauth2/token`, com Client Secret),
-   lê `GET /users/@me` e abre a sessão. Resposta: `302` para `/`, cookie
-   `sophia_session` e limpeza do cookie de state.
-4. `GET /api/me` devolve usuário, `csrf_token` da sessão e `invite_url`.
-5. `POST /auth/logout` (com CSRF, ver §2.3) encerra a sessão no servidor
-   e limpa o cookie.
+   lê `GET /users/@me`, persiste a sessão no servidor (access/refresh
+   token criptografados) e abre a validade rolante de 7 dias. Resposta:
+   `302` para `/`, cookie `sophia_session` e limpeza do cookie de state.
+4. `GET /api/me` devolve usuário, `csrf_token`, `session` e `invite_url`;
+   `GET /api/frontend/bootstrap` restaura guilds, breadcrumb e estado.
+5. `POST /auth/logout` (com CSRF, ver §2.3) revoga a sessão no servidor
+   e limpa o cookie, sem apagar configurações nem estado do usuário.
 
 ### 2.2 Cookies e sessão
 
 | Cookie | Conteúdo | Atributos | Validade |
 |---|---|---|---|
 | `sophia_oauth_state` | state anti-CSRF assinado | `Path=/; HttpOnly; SameSite=Lax` (+ `Secure` se habilitado) | 600 s |
-| `sophia_session` | payload assinado HMAC-SHA256: usuário (`id`, `username`, `global_name`, `avatar`, `discriminator`), `iat`, `exp`, `sid` | idem | `SOPHIA_SESSION_TTL_SECONDS` (padrão 604800 = 7 dias) |
+| `sophia_session` | payload assinado HMAC-SHA256: usuário (`id`, `username`, `global_name`, `avatar`, `discriminator`), `iat`, `exp`, `sid` | idem | janela rolante `SOPHIA_SESSION_TTL_SECONDS` (padrão 604800 = 7 dias), renovado a cada uso válido |
 
 - `Secure` vem ligado por padrão (`SOPHIA_COOKIE_SECURE=true`); desligar
   (`false`/`0`/`no`/`off`) só para `http://localhost`.
-- O **access token do Discord não vai no cookie nem ao navegador**: fica só
-  na memória do processo do painel, ligado ao `sid`, para listar os
-  servidores do usuário. A sessão do painel expira no menor valor entre o
-  `exp` do cookie e `agora + expires_in` do access token (quando > 0).
-- Reiniciar o painel apaga as sessões server-side: o cookie assinado
-  continua válido para `GET /auth/me`, mas as rotas `/api/*` respondem
-  `401` até novo login. Não há refresh token nem revogação individual além
-  do logout; trocar `SOPHIA_SESSION_SECRET` invalida todos os cookies.
+- **Access/refresh token do Discord não vão no cookie nem ao navegador**:
+  ficam criptografados no registro autoritativo da sessão no servidor
+  (`panel_sessions`, chave = hash do `session_id`). A validade da Sophia
+  é rolante (7 dias por uso válido) e independente da expiração curta do
+  access token: vencido, o back-end renova via refresh token sem novo
+  login. Refresh revogado/expirado → sessão encerrada (`401`); falha
+  transitória (429/5xx) → `502` preservando a sessão.
+- **Reiniciar o painel não desloga**: `GET /auth/me` e as rotas `/api/*`
+  exigem cookie válido **e** registro de sessão válido no servidor.
+  Logout, novo login e expiração revogam o registro; trocar
+  `SOPHIA_SESSION_SECRET` invalida cookies e tokens criptografados.
+- **Estado/breadcrumb/preferências** do usuário persistem no servidor
+  (`panel_states`), separados da sessão, e são restaurados ao voltar —
+  inclusive após expiração/logout e novo login. **Dado não salvo é
+  perdido** ao perder a sessão: sem rascunho local recuperável; o front
+  descarta a edição e recarrega do servidor (regra do Dohko).
 - Autorização por servidor: o usuário precisa ser **dono** ou ter
   **Administrador** (bit `1<<3`) ou **Gerenciar servidor** (bit `1<<5`) no
   servidor (escopo `guilds`) **e** a Sophia precisa estar presente nele
@@ -98,9 +111,10 @@ mesmo se `DISCORD_OAUTH_SCOPES` restringir). Não há escopo `email`.
 ### 2.3 CSRF
 
 Toda mutação com sessão válida exige o cabeçalho **`X-CSRF-Token`** com o
-token devolvido por `GET /api/me` (token aleatório por sessão, comparação
-em tempo constante): `PUT /api/guilds/<id>/config`,
-`PUT /api/guilds/<id>/button-roles` e `POST /auth/logout`. Ausente ou
+token devolvido por `GET /api/me`/bootstrap (derivado da sessão, comparação
+em tempo constante): `PUT /api/frontend/state`,
+`PUT /api/guilds/<id>/config`, `PUT /api/guilds/<id>/button-roles`,
+`POST /auth/logout` e demais mutações. Ausente ou
 inválido → `403`. Exceção fiel ao código: `POST /auth/logout` **sem**
 sessão válida não exige CSRF; responde `200 {"ok": true}` e só limpa o
 cookie.
@@ -132,8 +146,11 @@ Resumo:
 | `GET /metrics` | token opcional* | — | `200` texto Prometheus |
 | `GET /auth/discord/login` | não | — | `302` → Discord + cookie de state |
 | `GET /auth/discord/callback?code&state` | cookie de state | state | `302` → `/` + cookie de sessão |
-| `GET /auth/me` | cookie assinado | — | `200 {"user": …}` |
-| `GET /api/me` | sessão do painel | — | `200 {user, csrf_token, invite_url}` |
+| `GET /auth/me` | sessão persistente válida | — | `200 {"user": …, "session": …}` |
+| `GET /api/me` | sessão do painel | — | `200 {user, csrf_token, session, invite_url}` |
+| `GET /api/frontend/bootstrap` | sessão do painel | — | `200 {user, csrf_token, session, guilds, modules, breadcrumb, state, preferences, persistence}` |
+| `GET /api/frontend/state` | sessão do painel | — | `200 {state, breadcrumb, preferences, persistence}` |
+| `PUT /api/frontend/state` | sessão do painel | sim | `200 {state, breadcrumb, preferences, persistence}` |
 | `POST /auth/logout` | sessão do painel* | sim* | `200 {"ok": true}` |
 | `GET /api/guilds` | sessão do painel | — | `200 {guilds, invite_url}` |
 | `POST /api/admin/login` | usuário/senha próprios do time | — | `200 {username, profile, permissions, csrf_token}` + cookie admin |
@@ -149,7 +166,8 @@ Resumo:
 | `PUT|DELETE /api/admin/permissions/<codigo>` | `users.manage` | sim | edita/exclui permissão |
 | `GET|POST /api/admin/features` | `users.manage` | POST: sim | lista/cria funcionalidades |
 | `PUT|DELETE /api/admin/features/<codigo>` | `users.manage` | sim | edita/exclui funcionalidade |
-| `GET /api/guilds/<guild_id>` | sessão do painel | — | `200 {guild, config, button_role_bindings, presence}` |
+| `GET /api/guilds/<guild_id>` | sessão do painel | — | `200 {guild, config, button_role_bindings, presence, breadcrumb, state}` |
+| `GET /api/guilds/<guild_id>/modules/<modulo>` | sessão do painel | — | `200 {guild_id, module, demo, breadcrumb, state, data, reason?}` |
 | `PUT /api/guilds/<guild_id>/config` | sessão do painel | sim | `200 {"config": …}` |
 | `PUT /api/guilds/<guild_id>/button-roles` | sessão do painel | sim | `200 {"button_role_bindings": […]}` |
 | `GET /api/guilds/<guild_id>/channels` | sessão do painel | — | `200 {"channels": […]}` |
@@ -1008,9 +1026,10 @@ chat ou captura de tela.
 | `DISCORD_CLIENT_ID` | `panel`, `invite-url` (ou `--client-id`) | — | Client ID público da aplicação. |
 | `DISCORD_CLIENT_SECRET` | `panel` | — | Client Secret OAuth2; só no back-end. |
 | `DISCORD_REDIRECT_URI` | `panel` | — | Idêntica à cadastrada no portal; rota `/auth/discord/callback`. |
-| `SOPHIA_SESSION_SECRET` | `panel` | — | Assina sessão e state (HMAC-SHA256); trocar invalida sessões. |
+| `SOPHIA_SESSION_SECRET` | `panel` | — | Assina sessão/state e deriva chaves dos tokens criptografados; trocar invalida sessões. |
 | `DISCORD_OAUTH_SCOPES` | — | `identify guilds` | Escopos separados por espaço; painel força `identify`+`guilds`. |
-| `SOPHIA_SESSION_TTL_SECONDS` | — | `604800` (7 dias) | Validade do cookie de sessão. |
+| `SOPHIA_SESSION_TTL_SECONDS` | — | `604800` (7 dias) | Janela rolante da sessão persistente (renovada a cada uso válido). |
+| `SOPHIA_REGISTRY_FILE` | — | `registry.json` | JSON de cadastros/sessões/estado no fallback local. |
 | `SOPHIA_COOKIE_SECURE` | — | `true` | `false`/`0`/`no`/`off` desliga `Secure` (só localhost). |
 | `SOPHIA_PANEL_HOST` | — | `127.0.0.1` | Endereço do painel (`--host` sobrescreve). |
 | `SOPHIA_PANEL_PORT` | — | `8000` | Porta do painel, 1–65535 (`--port` sobrescreve). |
@@ -1143,6 +1162,6 @@ sempre placeholder (`<DISCORD_BOT_TOKEN>`).
 
 Para não confundir com a referência acima: slash commands, postar embed
 pelo painel/comando, handler de menu de seleção, agendamento 24h no
-servidor, refresh token/revogação de sessão, rate limiting próprio e API
+servidor, rate limiting próprio e API
 pública para terceiros. Itens planejados vivem nos cards do
 Trello e nos guias específicos, marcados como planejados.

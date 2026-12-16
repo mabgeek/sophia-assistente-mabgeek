@@ -1,8 +1,10 @@
 """Sessão segura: token assinado (HMAC-SHA256) em cookie HttpOnly.
 
-Sem banco de dados nesta etapa: o cookie carrega usuário + validade e a
-assinatura com SOPHIA_SESSION_SECRET impede adulteração. O access token do
-Discord NÃO é guardado na sessão.
+O cookie carrega usuário + validade + ``sid`` e a assinatura com
+SOPHIA_SESSION_SECRET impede adulteração. O estado autoritativo (e os
+tokens do Discord, criptografados) fica no servidor
+(``panel/sessions.py``); o cookie é renovado a cada uso válido, rolando
+a validade por mais 7 dias. Access/refresh token nunca vão ao cookie.
 """
 
 from __future__ import annotations
@@ -63,6 +65,11 @@ class SessionCodec:
             expires_at=issued + self._config.session_ttl_seconds,
             session_id=session_id or secrets.token_urlsafe(32),
         )
+        return self.encode_session(session), session
+
+    def encode_session(self, session: Session) -> str:
+        """Assina a sessão (usado no login e na renovação rolante do cookie)."""
+        user = session.user
         payload = _b64encode(
             json.dumps(
                 {
@@ -80,9 +87,12 @@ class SessionCodec:
                 separators=(",", ":"),
             ).encode()
         )
-        return f"{payload}.{_sign(self._config.session_secret, payload)}", session
+        return f"{payload}.{_sign(self._config.session_secret, payload)}"
 
-    def decode(self, token: str | None, *, now: int | None = None) -> Session:
+    def decode(
+        self, token: str | None, *, now: int | None = None,
+        allow_expired: bool = False,
+    ) -> Session:
         if not token or "." not in token:
             raise InvalidSessionError("Sessão ausente.")
         payload, signature = token.rsplit(".", 1)
@@ -100,13 +110,16 @@ class SessionCodec:
         except (ValueError, KeyError, TypeError) as exc:
             raise InvalidSessionError("Sessão malformada.") from exc
         current = int(time.time()) if now is None else now
-        if session.is_expired(current):
+        if session.is_expired(current) and not allow_expired:
             raise InvalidSessionError("Sessão expirada.")
         return session
 
     # --- cookies -----------------------------------------------------------
-    def session_cookie(self, token: str) -> str:
-        return self._cookie(SESSION_COOKIE_NAME, token, self._config.session_ttl_seconds)
+    def session_cookie(self, token: str, *, max_age: int | None = None) -> str:
+        return self._cookie(
+            SESSION_COOKIE_NAME, token,
+            self._config.session_ttl_seconds if max_age is None else max_age,
+        )
 
     def state_cookie(self, state: str) -> str:
         return self._cookie(STATE_COOKIE_NAME, state, 600)  # 10 min p/ concluir o login

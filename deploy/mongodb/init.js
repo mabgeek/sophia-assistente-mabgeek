@@ -171,12 +171,21 @@ const collections = {
         bsonType: "object",
         required: ["user_id", "issued_at", "expires_at"],
         properties: {
+          session_id_hash: { bsonType: "string", minLength: 1 },
           user_id: snowflakeText,
           issued_at: { bsonType: "date" },
           expires_at: { bsonType: "date" },
           csrf_token_hash: { bsonType: "string" },
-          // Token do Discord só criptografado no app; nunca texto puro.
-          access_token_ciphertext: { bsonType: "string" },
+          // Tokens do Discord só criptografados no app; nunca texto puro.
+          access_token_ciphertext: stringOrNull,
+          refresh_token_ciphertext: stringOrNull,
+          username: { bsonType: "string" },
+          global_name: stringOrNull,
+          avatar: stringOrNull,
+          discriminator: stringOrNull,
+          last_seen_at: { bsonType: ["date", "null"] },
+          access_token_expires_at: { bsonType: ["date", "null"] },
+          scopes: { bsonType: "array", items: { bsonType: "string" } },
         },
       },
     },
@@ -186,6 +195,31 @@ const collections = {
         options: { name: "expires_at_ttl", expireAfterSeconds: 0 },
       },
       { keys: { user_id: 1 }, options: { name: "user_id_1" } },
+    ],
+  },
+
+  // Estado/preferências por usuário, separado da sessão (sem TTL): sobrevive
+  // à expiração do token e é restaurado no próximo login/bootstrap.
+  panel_states: {
+    validator: {
+      $jsonSchema: {
+        bsonType: "object",
+        required: ["user_id", "theme", "locale"],
+        properties: {
+          user_id: snowflakeText,
+          selected_guild_id: snowflakeOrNull,
+          current_module_id: stringOrNull,
+          theme: { enum: ["system", "light", "dark"] },
+          locale: { bsonType: "string", minLength: 2 },
+          breadcrumb: { bsonType: "array", items: { bsonType: "object" } },
+          created_at: { bsonType: "date" },
+          updated_at: { bsonType: "date" },
+        },
+      },
+    },
+    indexes: [
+      { keys: { updated_at: -1 }, options: { name: "updated_at_-1" } },
+      { keys: { selected_guild_id: 1 }, options: { name: "selected_guild_id_1" } },
     ],
   },
 

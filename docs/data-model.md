@@ -33,9 +33,9 @@ desenvolvimento**.
    mensagem não são entidades da Sophia: guardamos só o snowflake. Nome de
    servidor/cargo é cache de exibição, nunca fonte da verdade.
 4. **Segredo nenhum no banco em texto puro.** Token do bot, Client Secret e
-   URL de webhook nunca são persistidos. Sessão do painel, se um dia for
-   persistida, guarda só o hash do `session_id` e o access token do
-   Discord **criptografado** (ver `panel_sessions`).
+   URL de webhook nunca são persistidos. A sessão do painel guarda só o
+   hash do `session_id` e access/refresh token do Discord
+   **criptografados** (ver `panel_sessions`).
 5. **Dados pessoais mínimos.** Usuário e membro do time guardam só o
    necessário para operar o painel e auditar ações: nome de exibição,
    papel/função e IDs de trabalho. Nada de documento, endereço, telefone
@@ -265,7 +265,8 @@ Banco padrão: `sophia` (`SOPHIA_MONGODB_DATABASE`). Coleções:
 | `reaction_role_panels` | **existe** | id do painel | Painel + pares embutidos |
 | `button_role_bindings` | **existe** (modo `mongodb`; no `hybrid` vai ao relacional) | `custom_id` | Botão de cargo |
 | `users` | implementada (repository) | `user_id` (texto) | Identidade Discord do login no painel |
-| `panel_sessions` | implementada (repository) | hash do `session_id` | Sessão persistida com TTL |
+| `panel_sessions` | implementada (repository) | hash do `session_id` | Sessão persistente/rolante (7 dias), tokens criptografados, TTL |
+| `panel_states` | implementada (repository) | `user_id` (texto) | Estado/preferências do usuário: servidor/módulo/breadcrumb/tema/idioma (sem TTL; sobrevive à sessão) |
 | `audit_events` | implementada (repository) | id interno | Registro de eventos/auditoria |
 | `embed_templates` | implementada (repository) | id interno | Templates do gerador de embeds |
 | `scheduled_messages` | implementada (repository) | id interno | Agendamentos de embed |
@@ -360,16 +361,42 @@ IDs abaixo são fictícios (formato snowflake), só para ilustrar a forma.
 }
 ```
 
-`panel_sessions` (proposta — sem token em texto puro):
+`panel_sessions` (sem token em texto puro; validade rolante de 7 dias):
 
 ```json
 {
-  "_id": "<sha256-do-session-id>",
+  "_id": "<hash-hmac-do-session-id>",
+  "session_id_hash": "<hash-hmac-do-session-id>",
   "user_id": "123456789012345690",
+  "username": "usuario.exemplo",
   "issued_at": { "$date": "2026-12-15T00:00:00Z" },
-  "expires_at": { "$date": "2026-12-22T00:00:00Z" },
-  "csrf_token_hash": "<sha256-do-csrf-token>",
-  "access_token_ciphertext": "<token do Discord criptografado no app, ou ausente>"
+  "last_seen_at": { "$date": "2026-12-16T00:00:00Z" },
+  "expires_at": { "$date": "2026-12-23T00:00:00Z" },
+  "csrf_token_hash": "<hash-do-csrf-token>",
+  "access_token_ciphertext": "v1.<criptografado-no-app>",
+  "refresh_token_ciphertext": "v1.<criptografado-no-app>",
+  "access_token_expires_at": { "$date": "2026-12-22T00:00:00Z" },
+  "scopes": ["identify", "guilds"]
+}
+```
+
+`panel_states` (estado do usuário, separado da sessão e sem TTL —
+restaurado ao voltar; dado não salvo não entra aqui nem em rascunho local):
+
+```json
+{
+  "_id": "123456789012345690",
+  "user_id": "123456789012345690",
+  "selected_guild_id": "123456789012345678",
+  "current_module_id": "comunidade",
+  "theme": "dark",
+  "locale": "pt-BR",
+  "breadcrumb": [
+    {"id": "inicio", "label": "Início", "path": "/", "current": false},
+    {"id": "painel-de-controle", "label": "Painel de controle", "path": "/painel", "current": false}
+  ],
+  "created_at": { "$date": "2026-12-15T00:00:00Z" },
+  "updated_at": { "$date": "2026-12-16T00:00:00Z" }
 }
 ```
 
@@ -496,6 +523,7 @@ Regras do cadastro do time:
 | `users` | `{ last_login_at: -1 }` | Logins recentes na área do time |
 | `panel_sessions` | TTL `{ expires_at: 1 }` (`expireAfterSeconds: 0`) | Sessão expira sozinha |
 | `panel_sessions` | `{ user_id: 1 }` | Sessões de um usuário (revogar todas) |
+| `panel_states` | `{ updated_at: -1 }`, `{ selected_guild_id: 1 }` | Estado/preferências por usuário |
 | `audit_events` | `{ guild_id: 1, occurred_at: -1 }` | Histórico de um servidor |
 | `audit_events` | `{ actor_id: 1, occurred_at: -1 }` | Histórico de um ator |
 | `audit_events` | `{ action: 1, occurred_at: -1 }` | Filtrar por ação |

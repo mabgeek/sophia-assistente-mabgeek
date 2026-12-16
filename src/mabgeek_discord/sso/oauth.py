@@ -62,14 +62,32 @@ class DiscordOAuthClient:
         return f"{AUTHORIZE_URL}?{urllib.parse.urlencode(params)}"
 
     def exchange_code(self, code: str) -> OAuthTokens:
-        """Troca o authorization code por access token (back-end, com secret)."""
+        """Troca o authorization code por tokens (back-end, com secret)."""
+        return self._token_request(
+            {"grant_type": "authorization_code", "code": code,
+             "redirect_uri": self._config.redirect_uri}
+        )
+
+    def refresh_tokens(self, refresh_token: str) -> OAuthTokens:
+        """Renova access/refresh token sem novo login (grant refresh_token).
+
+        É o que mantém a sessão útil por todo o tempo: o access token do
+        Discord expira, mas a sessão da Sophia (rolante, no servidor)
+        renova os tokens no back-end. Refresh revogado/expirado volta como
+        erro HTTP do Discord e encerra a sessão.
+        """
+        if not refresh_token:
+            raise OAuthError("Sessão sem refresh token; refaça o login.")
+        return self._token_request(
+            {"grant_type": "refresh_token", "refresh_token": refresh_token}
+        )
+
+    def _token_request(self, grant: dict[str, str]) -> OAuthTokens:
         form = urllib.parse.urlencode(
             {
                 "client_id": self._config.client_id,
                 "client_secret": self._config.client_secret,
-                "grant_type": "authorization_code",
-                "code": code,
-                "redirect_uri": self._config.redirect_uri,
+                **grant,
             }
         ).encode()
         request = HttpRequest(
@@ -84,7 +102,11 @@ class DiscordOAuthClient:
         )
         data = self._json(request)
         if not data.get("access_token"):
-            raise OAuthError("Discord não devolveu access_token na troca do code.")
+            raise OAuthError("Discord não devolveu access_token.")
+        scopes = tuple(str(data.get("scope", "")).split())
+        if scopes and ("identify" not in scopes or not set(scopes) <= {"identify", "guilds"}):
+            # Login nunca vira convite do bot, nem via refresh.
+            raise OAuthError("Discord devolveu escopos fora do SSO (identify/guilds).")
         return OAuthTokens(
             access_token=data["access_token"],
             token_type=data.get("token_type", "Bearer"),

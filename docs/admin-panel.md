@@ -75,7 +75,8 @@ Quem configura: o dono da aplicação da Sophia (Sr. Cléo) ou quem ele autoriza
 | `SOPHIA_REACTION_ROLES_FILE` | não | Mesmo JSON do bot (padrão `reaction_roles.json`) |
 | `SOPHIA_BOT_PRESENCE` | não | Presença global exibida no painel (somente leitura) |
 | `SOPHIA_COOKIE_SECURE` | não | Padrão `true`; `false` só em `http://localhost` |
-| `SOPHIA_SESSION_TTL_SECONDS` | não | Padrão 604800 (7 dias) |
+| `SOPHIA_SESSION_TTL_SECONDS` | não | Janela rolante da sessão; padrão 604800 (7 dias) |
+| `SOPHIA_REGISTRY_FILE` | não | JSON de cadastros/sessões/estado no fallback local (padrão `registry.json`) |
 
 ## Como rodar
 
@@ -138,12 +139,18 @@ usado em outro servidor não pode ser reutilizado (o `custom_id` é único).
   Administrador/Gerenciar servidor naquele servidor (dados frescos do
   Discord a cada requisição, cache de 30s) **e** a Sophia estar presente.
   Sem isso: `403`.
-- **Segredos só no back-end**: Client Secret, token do bot e access token do
-  usuário nunca vão para o navegador, logs ou disco. O access token fica só
-  na memória do processo do painel; reiniciar o painel encerra as sessões.
-- **Sessão**: cookie assinado (HMAC-SHA256), `HttpOnly`, `SameSite=Lax`,
-  `Secure` fora de localhost, validade configurável. O cookie carrega só o
-  ID da sessão server-side.
+- **Segredos só no back-end**: Client Secret e token do bot nunca vão para
+  o navegador/logs/disco. Access/refresh token do usuário ficam
+  criptografados no registro da sessão no servidor, nunca em texto puro.
+- **Sessão persistente e rolante**: cookie assinado (HMAC-SHA256),
+  `HttpOnly`, `SameSite=Lax`, `Secure` fora de localhost. O estado
+  autoritativo fica no servidor (`panel_sessions`); cada uso válido rola a
+  validade por mais 7 dias e renova o cookie; reiniciar o painel não
+  desloga. Estado/preferências do usuário (`panel_states`: servidor,
+  módulo, breadcrumb, tema, idioma) são restaurados ao voltar.
+- **Não salvo é perdido**: só persiste o salvo explicitamente via API.
+  Perder a sessão descarta alterações não salvas — sem rascunho local
+  recuperável.
 - **CSRF**: `state` assinado no login e token CSRF por sessão exigido em
   toda mutação (`POST`/`PUT`/`DELETE`), além do `SameSite=Lax`.
 - **Cabeçalhos**: CSP restritiva, `X-Content-Type-Options: nosniff`,
@@ -154,7 +161,9 @@ usado em outro servidor não pode ser reutilizado (o `custom_id` é único).
 
 | Rota | Descrição |
 |---|---|
-| `GET /api/me` | Usuário logado, token CSRF e link de convite |
+| `GET /api/me` | Usuário logado, token CSRF, sessão e link de convite |
+| `GET /api/frontend/bootstrap` | Guilds, módulos, breadcrumb, estado/preferências |
+| `GET|PUT /api/frontend/state` | Estado do usuário (PUT com CSRF) |
 | `GET /api/guilds` | Servidores administráveis × Sophia presente + convite |
 | `GET /api/guilds/<id>` | Config, botões de cargo, painéis de reação e presença global |
 | `PUT /api/guilds/<id>/config` | Edita config (admin do servidor + CSRF) |
@@ -180,13 +189,13 @@ PYTHONPATH=src python -m pytest tests/test_panel.py -q
 
 ## Limitações atuais
 
-- Sessões em memória de um único processo: reiniciar o painel pede novo
-  login; escalar para várias instâncias pede sessão compartilhada (banco).
+- Sessão/estado persistidos no backend compartilhado; no fallback JSON,
+  réplicas precisam do mesmo arquivo em disco persistente (produção:
+  MongoDB/relacional/hybrid).
 - Configurações no backend de persistência compartilhado com o bot
   (JSON local por padrão; MongoDB/relacional/hybrid por variáveis de
   ambiente — [database.md](database.md)). Bot e painel precisam do mesmo
   backend.
-- Sem refresh token: quando o access token expira, o usuário entra de novo.
 - Boas-vindas/despedida: seção própria na tela do servidor (canal de cada
   embed, textos, cor, imagem, toggles) — [member-events.md](member-events.md).
   Requer a Server Members Intent ligada no Developer Portal.

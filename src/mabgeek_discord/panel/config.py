@@ -19,6 +19,8 @@ Demais variáveis:
   com acesso à área privada de administração (``docs/admin-area.md``);
   vazio = ninguém acessa a visão do time.
 - ``SOPHIA_AUDIT_EVENTS_FILE``: JSON de auditoria no backend local.
+- ``SOPHIA_REGISTRY_FILE``: JSON de cadastros/sessões persistentes no
+  fallback local (sessão do usuário sobrevive a reiniciar o painel).
 - ``SOPHIA_STORAGE_BACKEND`` / ``SOPHIA_MONGODB_URI`` /
   ``SOPHIA_DATABASE_URL``: mesma persistência do bot (``docs/database.md``);
   bot e painel precisam apontar para o mesmo backend.
@@ -46,6 +48,7 @@ METRICS_TOKEN_ENV = "SOPHIA_METRICS_TOKEN"
 ADMIN_USER_IDS_ENV = "SOPHIA_ADMIN_USER_IDS"
 AUDIT_EVENTS_FILE_ENV = "SOPHIA_AUDIT_EVENTS_FILE"
 ADMIN_USERS_FILE_ENV = "SOPHIA_ADMIN_USERS_FILE"
+REGISTRY_FILE_ENV = "SOPHIA_REGISTRY_FILE"
 
 #: Escopos mínimos do painel: quem é o usuário + servidores dele.
 REQUIRED_SCOPES = ("identify", "guilds")
@@ -67,6 +70,7 @@ class PanelConfig:
     admin_user_ids: frozenset[str] = frozenset()
     audit_events_file: str = "audit_events.json"
     admin_users_file: str = "admin_users.json"
+    registry_file: str = "registry.json"
     # Persistência compartilhada com o bot (JSON/MongoDB/relacional/hybrid).
     storage: StorageConfig = field(default_factory=StorageConfig)
 
@@ -112,6 +116,7 @@ class PanelConfig:
             ),
             audit_events_file=env.get(AUDIT_EVENTS_FILE_ENV) or "audit_events.json",
             admin_users_file=env.get(ADMIN_USERS_FILE_ENV) or "admin_users.json",
+            registry_file=env.get(REGISTRY_FILE_ENV) or "registry.json",
             storage=StorageConfig.from_env(
                 env,
                 guild_configs_file=env.get(GUILD_CONFIGS_FILE_ENV) or "guild_configs.json",
@@ -119,6 +124,7 @@ class PanelConfig:
                 button_roles_file=env.get(BUTTON_ROLES_FILE_ENV) or "button_roles.json",
                 audit_events_file=env.get(AUDIT_EVENTS_FILE_ENV) or "audit_events.json",
                 admin_users_file=env.get(ADMIN_USERS_FILE_ENV) or "admin_users.json",
+                registry_file=env.get(REGISTRY_FILE_ENV) or "registry.json",
             ),
         )
 
@@ -138,6 +144,9 @@ class PanelConfig:
             "metrics_token_defined": bool(self.metrics_token),
             "admin_users_configured": len(self.admin_user_ids),
             "audit_events_file": self.audit_events_file,
+            "registry_file": self.registry_file,
+            "session_ttl_seconds": self.sso.session_ttl_seconds,
+            "session_persistent": True,
             "bot_token_defined": bool(self.bot_token),
             "client_secret_defined": bool(self.sso.client_secret),
         }

@@ -18,6 +18,7 @@ from ..sso.service import SsoService
 from .app import PanelApp
 from .config import PanelConfig
 from .service import PanelService
+from .sessions import PanelSessionStore
 
 logger = logging.getLogger("mabgeek_discord.panel")
 
@@ -35,6 +36,7 @@ def build_app(config: PanelConfig, *, transport: Transport | None = None) -> Pan
         button_roles_file=config.button_roles_file,
         audit_events_file=config.audit_events_file,
         admin_users_file=config.admin_users_file,
+        registry_file=config.registry_file,
     )
     repositories = create_repositories(storage)
     logger.info("Persistência do painel: backend %s", repositories.backend)
@@ -50,10 +52,20 @@ def build_app(config: PanelConfig, *, transport: Transport | None = None) -> Pan
         profile_repository=repositories.profiles,
         permission_repository=repositories.permissions,
         feature_repository=repositories.features,
+        state_repository=repositories.panel_states,
+    )
+    # Sessão do usuário persistente no mesmo backend (panel_sessions):
+    # reiniciar o painel não desloga ninguém; validade rolante de 7 dias.
+    session_store = PanelSessionStore(
+        repositories.panel_sessions,
+        secret=config.sso.session_secret,
+        ttl_seconds=config.sso.session_ttl_seconds,
+        user_repository=repositories.users,
     )
     return PanelApp(
         sso_service=sso_service,
         panel_service=panel_service,
+        session_store=session_store,
         metrics_token=config.metrics_token,
     )
 

@@ -24,8 +24,10 @@ Cada evento da auditoria identifica **quem** acessou e fez cada ação
   aleatório por usuário**, verificação em tempo constante; senha mínima
   de 12 caracteres. Nem no banco/arquivo, nem em log, nem na API aparece
   senha ou hash.
-- Sessão admin: cookie assinado `HttpOnly`/`SameSite=Lax` (12 h) +
-  estado server-side com CSRF nas mutações; reiniciar o painel encerra.
+- Sessão admin (usuário/senha do time): cookie assinado
+  `HttpOnly`/`SameSite=Lax` (12 h) + estado em memória com CSRF nas
+  mutações; reiniciar o painel encerra essa sessão curta. É separada da
+  sessão SSO Discord do usuário, que é persistente/rolante no servidor.
 - Bloqueio temporário após 5 senhas erradas em 5 minutos (`429`);
   usuário inexistente e senha errada têm a mesma resposta (`401`).
 

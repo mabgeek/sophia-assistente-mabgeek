@@ -13,6 +13,11 @@ from mabgeek_discord.bot.guilds import (
     InMemoryGuildConfigRepository,
     JsonFileGuildConfigRepository,
 )
+from mabgeek_discord.bot.registry import (
+    JsonDiscordUserRepository,
+    JsonPanelSessionRepository,
+    JsonPanelStateRepository,
+)
 from mabgeek_discord.bot.roles import (
     JsonFileRoleBindingRepository,
     RoleBinding,
@@ -56,7 +61,8 @@ class FakeTransport:
         if request.url.endswith("/oauth2/token"):
             return json.dumps(
                 {"access_token": "access-token-de-teste", "token_type": "Bearer",
-                 "expires_in": 604800, "scope": "identify guilds"}
+                 "expires_in": 604800, "refresh_token": "refresh-token-de-teste",
+                 "scope": "identify guilds"}
             ).encode()
         if request.url.endswith("/users/@me/guilds") and auth.startswith("Bearer "):
             return json.dumps([
@@ -77,7 +83,7 @@ class FakeTransport:
             ]).encode()
         if request.url.endswith("/users/@me"):
             return json.dumps(
-                {"id": "123", "username": "dohko", "global_name": "Dohko", "avatar": None}
+                {"id": "123456789012345678", "username": "dohko", "global_name": "Dohko", "avatar": None}
             ).encode()
         raise AssertionError(f"URL inesperada: {request.url} auth={auth[:6]}")
 
@@ -93,8 +99,18 @@ def make_app(tmp_path):
         bot_client=DiscordClient(CONFIG.bot_token, transport=transport),
         guild_service=GuildConfigService(JsonFileGuildConfigRepository(guild_file)),
         role_repository=JsonFileRoleBindingRepository(roles_file),
+        state_repository=JsonPanelStateRepository(tmp_path / "registry.json"),
     )
-    app = PanelApp(sso_service=sso, panel_service=service, session_store=PanelSessionStore())
+    registry_file = tmp_path / "registry.json"
+    app = PanelApp(
+        sso_service=sso, panel_service=service,
+        session_store=PanelSessionStore(
+            JsonPanelSessionRepository(registry_file),
+            secret=CONFIG.sso.session_secret,
+            ttl_seconds=CONFIG.sso.session_ttl_seconds,
+            user_repository=JsonDiscordUserRepository(registry_file),
+        ),
+    )
     return app, transport, guild_file, roles_file
 
 
@@ -300,10 +316,14 @@ def test_logout_and_session_restart(tmp_path):
     assert ok.status == 200 and "Max-Age=0" in ok.set_cookies[0]
     assert app.handle("GET", "/api/me", {"Cookie": cookie}).status == 401
 
-    # Reiniciar o painel (store novo) encerra a sessão: novo login.
-    cookie2, _csrf2 = login(app)
+    # Reiniciar o painel NÃO encerra a sessão: ela é persistente no
+    # servidor (registry.json) e o mesmo cookie/CSRF continua válido.
+    cookie2, csrf2 = login(app)
     app2, *_ = make_app(tmp_path)
-    assert app2.handle("GET", "/api/me", {"Cookie": cookie2}).status == 401
+    me2 = app2.handle("GET", "/api/me", {"Cookie": cookie2})
+    assert me2.status == 200
+    assert json.loads(me2.body)["csrf_token"] == csrf2
+    assert json.loads(me2.body)["session"]["persistent"] is True
 
 
 def test_panel_cli_check(monkeypatch, capsys):
@@ -330,6 +350,7 @@ def test_http_server_smoke(tmp_path, monkeypatch):
         sso=CONFIG.sso, bot_token=CONFIG.bot_token,
         guild_configs_file=str(tmp_path / "guild_configs.json"),
         button_roles_file=str(tmp_path / "button_roles.json"),
+        registry_file=str(tmp_path / "registry.json"),
     )
     server = ThreadingHTTPServer(("127.0.0.1", 0), make_handler(build_app(config)))
     thread = threading.Thread(target=server.serve_forever, daemon=True)

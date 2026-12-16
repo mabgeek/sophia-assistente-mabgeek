@@ -38,7 +38,7 @@ chutados.
 | Componente | Estado hoje | Suporta 1M? |
 |---|---|---|
 | Bot (Gateway) | Um processo `discord.py` sem sharding, na VM | **Não** — ponto único de falha; o Discord exige sharding a partir de ~2.500 guilds |
-| Painel web | Um processo, sessões em memória | **Não** — restart desloga todos; não dá para ter réplicas |
+| Painel web | Um processo; sessão/estado persistidos no backend compartilhado | **Parcial** — restart não desloga e réplicas são possíveis com Mongo/SQL/hybrid (não com JSON local por máquina); falta proxy/HTTPS/HA |
 | Persistência | JSON local ou MongoDB/PostgreSQL na mesma VM (Docker) | **Não** — sem replica set, sem pool dimensionado, sem backup fora da VM |
 | Cache/filas | Não há; tudo síncrono | **Não** — rajada de eventos trava o processo |
 | Hospedagem | VM local (VirtualBox, NAT), terminais/systemd | **Não** — sem HTTPS público, sem alta disponibilidade, rede doméstica |
