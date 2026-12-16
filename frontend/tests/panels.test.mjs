@@ -122,3 +122,48 @@ test("subfuncionalidades: escrita exige gestão, módulo pronto e sessão", () =
     { canManage: false, readOnly: true, demo: true, status: "not_implemented" });
   assert.ok(demo.every((s) => s.enabled));
 });
+
+import { guildInitials, visibleServerNav } from "../dist/app/panels.js";
+
+test("painel do servidor: seções, sem duplicar módulos, escrita por perfil", () => {
+  const catalog = [
+    { id: "visao-geral", status: "implemented" },
+    { id: "plano", status: "implemented" },
+    { id: "registros", status: "implemented" },
+    { id: "engajamento", status: "implemented" },
+    { id: "comunidade", status: "implemented" },
+    { id: "seguranca", status: "implemented" },
+    { id: "moderacao", status: "not_implemented" },
+    { id: "suporte", status: "not_implemented" },
+    { id: "conteudo", status: "not_implemented" },
+    { id: "voz", status: "not_implemented" },
+    { id: "conta", status: "implemented" },
+  ];
+  const nav = visibleServerNav({ canManage: true, readOnly: false, demo: false }, catalog);
+  const labels = nav.flatMap((sec) => sec.items.map((i) => i.label));
+  for (const label of ["Visão geral", "Premium para Servidores", "Registro de Auditoria",
+    "Parceiros da Sophia", "Baú de Estrelas", "Comandos da Sophia",
+    "Comandos por Prefixo", "Canais de Comandos", "Comandos Personalizados",
+    "Mensagens de Entrada/Saída", "Autorole", "Contador de Membros", "Permissões"]) {
+    assert.ok(labels.includes(label), label);
+  }
+  const moduleIds = nav.flatMap((sec) => sec.items.map((i) => i.moduleId).filter(Boolean));
+  assert.equal(new Set(moduleIds).size, moduleIds.length);
+  const byId = Object.fromEntries(nav.flatMap((sec) => sec.items.map((i) => [i.id, i])));
+  assert.equal(byId["comandos-sophia"].enabled, true);
+  assert.equal(byId["comandos-prefixo"].enabled, false); // sem back-end ainda
+  assert.equal(byId["entrada-saida"].enabled, true);
+  const member = visibleServerNav({ canManage: false, readOnly: false, demo: false }, catalog);
+  const memberById = Object.fromEntries(member.flatMap((sec) => sec.items.map((i) => [i.id, i])));
+  assert.equal(memberById["visao-geral"].enabled, true);
+  assert.equal(memberById["autorole"].enabled, false);
+  const demo = visibleServerNav({ canManage: false, readOnly: true, demo: true }, null);
+  assert.ok(demo.flatMap((sec) => sec.items).every((i) => i.enabled));
+});
+
+test("iniciais do servidor para o cabeçalho sem ícone", () => {
+  assert.equal(guildInitials("Pandemonium Capital"), "PC");
+  assert.equal(guildInitials("MAB GEEK"), "MG");
+  assert.equal(guildInitials("Sophia"), "S");
+  assert.equal(guildInitials("  "), "🦉");
+});

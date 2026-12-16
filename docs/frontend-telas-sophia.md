@@ -410,3 +410,56 @@ Discord e escolha de servidores):
   `clearSession` vale para sessão perdida (`401`).
 - Lógica pura testável em `panels.ts` (`loginAction`, `contractScopes`,
   `guildAccess`, `visibleSubfunctions`); testes `npm test` 19/19.
+
+## Painel do servidor (referência de 2026-12-16, identidade própria)
+
+A partir da referência visual enviada pela Rebeca, o painel do servidor
+selecionado passou a ter, sem copiar marca/personagem/textos de terceiros:
+
+- **Cabeçalho do servidor** na barra lateral: ícone grande do servidor (ou
+  iniciais quando não há ícone), nome, perfil do usuário naquele
+  `guild_id`, status da Sophia, botão **Voltar ao Painel de Usuário**
+  (retorna à escolha de servidores) e seletor para trocar de servidor.
+- **Itens principais**: Visão geral, **Premium para Servidores** (módulo
+  `plano`), **Registro de Auditoria** (`registros`), **Parceiros da
+  Sophia** e **Baú de Estrelas** (equivalente próprio do loot, ligado às
+  Estrelas da Sophia).
+- **COMANDOS**: Comandos da Sophia (catálogo do produto), Comandos por
+  Prefixo, Canais de Comandos e Comandos Personalizados.
+- **COMUNIDADE**: Mensagens de Entrada/Saída (`engajamento`), Autorole
+  (`comunidade` — cargos por reação/botões), Contador de Membros e
+  Permissões (`seguranca`).
+- **Gestão** (sem duplicar módulos já representados): Moderação, Suporte,
+  Conteúdo, Voz e Conta; abaixo, as seções da conta (Sua conta, Estrelas,
+  Personalização, Conta e comunidade).
+- **Rodapé da barra lateral**: usuário logado (avatar, nome, `@usuário`,
+  abre a sessão do portal) e botão **Tema** (claro/escuro).
+- **Visão geral à direita** com orientação para usar o menu lateral e
+  ilustração da corujinha da Sophia, nos modos real e demonstração.
+
+Integração ao Menu × Funcionalidade × Subfuncionalidade
+(`visibleServerNav`/`visibleSubfunctions` em `frontend/src/panels.ts`,
+testado): módulo fora do catálogo some; leitura acompanha o perfil;
+escrita exige gestão no `guild_id`, módulo implementado e sessão fora de
+somente leitura (401/403 desabilitam com o motivo). Parceiros, Baú,
+prefixo, canais, comandos personalizados e contador ainda **não têm
+endpoint**: no modo demonstração sinalizado interagem só em memória; com
+back-end, ficam desabilitados/estado vazio honesto com selo "em breve" —
+nenhum endpoint foi inventado. Comandos da Sophia exibe o catálogo do
+produto também com back-end. i18n PT-BR/EN/ES e acessibilidade (botões
+reais, `aria-current`, motivos em `title`/selo, foco visível, mobile sem
+overflow) cobrem as telas novas.
+
+## Dispositivos e sessões (contrato do PR nº 36)
+
+Tela **Dispositivos e sessões** em Sua conta, ligada ao contrato do
+Dohko: bootstrap expõe `sessions` + `auth.sessions_url`; a tela confirma
+com `GET /api/frontend/sessions`, destaca a **sessão atual**, mostra
+rótulo do dispositivo, último uso e expiração rolante de 7 dias.
+Revogar uma sessão (`DELETE /api/frontend/sessions/<id>`, referência
+opaca) e encerrar outras/todas (`POST .../revoke-all` com
+`keep_current`) exigem **confirmação** na tela e levam CSRF; revogar a
+atual limpa a sessão no front e exige nova jornada. `401` é tratado
+como sessão expirada (limpa usuário/perfil/permissões/CSRF e volta à
+página pública). Revogar não apaga configurações salvas. No modo
+demonstração sinalizado, a lista é de exemplo e só muda em memória.

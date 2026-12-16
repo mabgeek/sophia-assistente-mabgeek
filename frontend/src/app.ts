@@ -38,8 +38,8 @@ import {
   DAILY_REWARD, NOTIFICATION_OPTIONS, OAUTH_SCOPE_LABELS, SHOP_ITEMS,
   buyItem, claimDaily, guildAccess, loginAction, nextOnboardingStep,
   normalizeFavoriteGuildIds, onboardingCanFinish, shipScore,
-  sortFavoritesFirst, toggleFavoriteGuildId, visibleModuleIds,
-  visibleSubfunctions, type OnboardingStep,
+  guildInitials, sortFavoritesFirst, toggleFavoriteGuildId,
+  visibleModuleIds, visibleServerNav, visibleSubfunctions, type OnboardingStep,
 } from "./panels.js";
 import { translate } from "./i18n.js";
 
@@ -128,6 +128,12 @@ interface DemoState {
   reputations: Array<{ user: string; points: number }>;
   apiKeys: Array<{ name: string; masked: string }>;
   onboardingDone: boolean;
+  prefix: string;
+  commandChannels: Set<string>;
+  customCommands: Array<{ name: string; reply: string }>;
+  memberCounter: { channel: string; template: string };
+  lootClaimed: boolean;
+  sessions: Array<{ id: string; device_label: string; current: boolean; last_seen_at: number }>;
 }
 
 const state = {
@@ -166,6 +172,15 @@ const state = {
     ],
     apiKeys: [],
     onboardingDone: false,
+    prefix: "s!",
+    commandChannels: new Set(["#comandos", "#geral"]),
+    customCommands: [{ name: "regras", reply: "Leia as regras em #regras 📜" }],
+    memberCounter: { channel: "#contador", template: "👥 Somos {total} membros!" },
+    lootClaimed: false,
+    sessions: [
+      { id: "demo-atual", device_label: "Chrome · Windows", current: true, last_seen_at: Date.now() / 1000 },
+      { id: "demo-celular", device_label: "Safari · iPhone", current: false, last_seen_at: Date.now() / 1000 - 86400 },
+    ],
   } as DemoState,
 };
 
@@ -497,11 +512,7 @@ async function enterGuild(guildId: string): Promise<void> {
 }
 
 function renderGuildSelect(): void {
-  const select = $<HTMLSelectElement>("#guildSelect");
-  select.innerHTML = state.guilds
-    .filter((g) => g.sophia_present)
-    .map((g) => `<option value="${esc(g.id)}" ${g.id === state.selectedGuildId ? "selected" : ""}>${esc(g.name)}</option>`)
-    .join("");
+  renderSideMenu();
 }
 
 function renderBreadcrumb(items: BreadcrumbItem[]): void {
@@ -538,6 +549,7 @@ const EXTRA_SECTIONS: Array<{ title: string; items: Array<[string, string, strin
     ["seus-servidores", "🗂️", "Seus servidores"],
     ["premium-pessoal", "💎", "Premium pessoal"],
     ["sophia-de-bolso", "📱", "Sophia de Bolso"],
+    ["dispositivos-sessoes", "🔐", "Dispositivos e sessões"],
   ]},
   { title: "Estrelas da Sophia", items: [
     ["lojinha", "🛍️", "Lojinha de Estrelas"],
@@ -553,7 +565,7 @@ const EXTRA_SECTIONS: Array<{ title: string; items: Array<[string, string, strin
     ["lojinha-itens", "🧸", "Lojinha de itens"],
     ["mascotes", "🦉", "Mascotes da Sophia"],
   ]},
-  { title: "Comunidade", items: [
+  { title: "Conta e comunidade", items: [
     ["par-ideal", "💞", "Par ideal"],
     ["reputacoes", "⭐", "Reputações"],
     ["chaves-api", "🔑", "Chaves de API"],
@@ -563,40 +575,82 @@ const EXTRA_SECTIONS: Array<{ title: string; items: Array<[string, string, strin
 
 function renderSideMenu(): void {
   const guild = state.guilds.find((g) => g.id === state.selectedGuildId);
-  const canManage = state.mode === "demo" || (guild?.can_manage ?? false);
-  const visible = visibleModuleIds(
-    MODULES.map((m) => m.id),
-    state.mode === "auth" ? (state.bootstrap?.modules ?? null) : null,
-    canManage,
-  );
-  const modules = visible.map(({ id, comingSoon }) => {
-    const m = MODULES.find((x) => x.id === id);
-    if (!m) return "";
-    const active = m.id === state.currentModule && !state.currentExtraId;
-    const head = `<button data-module="${m.id}" class="${active ? "active" : ""}" ${active ? 'aria-current="page"' : ""}>${m.icon} ${esc(t(m.label))}${comingSoon ? ` <span class="badge-soon">${t("em breve")}</span>` : ""}</button>`;
-    if (!active) return head;
-    // Menu × Funcionalidade × Subfuncionalidade, filtrado pelo perfil.
-    const subs = visibleSubfunctions(m.id, {
-      canManage, readOnly: state.readOnly, demo: state.mode === "demo",
-      status: comingSoon ? "not_implemented" : "implemented",
-    }).map((sub) => `<button data-subfunction="${esc(sub.id)}" data-sub-module="${m.id}"
-        class="subfunction ${sub.id === state.currentSubId ? "active" : ""}"
-        ${sub.id === state.currentSubId ? 'aria-current="true"' : ""}
-        ${sub.enabled ? "" : "disabled"} title="${esc(sub.reason ? t(sub.reason) : t(sub.label))}">
-        ${sub.write ? "✏️" : "👁️"} ${esc(t(sub.label))}${sub.enabled ? "" : ` <span class="badge-soon">${esc(t(sub.reason ?? "Somente leitura"))}</span>`}
-      </button>`).join("");
-    return head + subs;
-  }).join("");
+  const canManage = state.mode === "demo" || (guild ? guildAccess(guild).canManage : false);
+  const catalog = state.mode === "auth" ? (state.bootstrap?.modules ?? null) : null;
+  const user = state.bootstrap?.user;
+  const header = guild ? `
+    <div class="server-head">
+      ${guild.icon_url
+        ? `<img class="server-head-icon" src="${esc(guild.icon_url)}" alt="">`
+        : `<span class="server-head-icon" aria-hidden="true">${esc(guildInitials(guild.name))}</span>`}
+      <strong class="server-head-name">${esc(guild.name)}</strong>
+      <small>${esc(t(guildAccess(guild).profile))} · ${esc(t(guild.sophia_present ? "Sophia ativa" : "Sophia ainda não está aqui"))}</small>
+      <button class="back-user-panel" data-back-user-panel>‹ ${esc(t("Voltar ao Painel de Usuário"))}</button>
+      <label class="guild-label" for="guildSelect"><span>${esc(t("Trocar servidor"))}</span>
+        <select id="guildSelect">${state.guilds.filter((g) => g.sophia_present)
+          .map((g) => `<option value="${esc(g.id)}" ${g.id === state.selectedGuildId ? "selected" : ""}>${esc(g.name)}</option>`).join("")}</select>
+      </label>
+    </div>` : `
+    <div class="server-head"><span class="server-head-icon" aria-hidden="true">🦉</span>
+      <strong class="server-head-name">Sophia</strong>
+      <small>${esc(t("Escolha um servidor para continuar."))}</small></div>`;
+  const serverNav = visibleServerNav(
+    { canManage, readOnly: state.readOnly, demo: state.mode === "demo" }, catalog,
+  ).map((section) => `
+    ${section.title ? `<p class="side-section">${esc(t(section.title))}</p>` : ""}
+    ${section.items.map((item) => {
+      const active = item.kind === "extra"
+        ? item.id === state.currentExtraId
+        : item.moduleId === state.currentModule && !state.currentExtraId
+          && (item.subId ? item.subId === state.currentSubId || !state.currentSubId : true);
+      const attrs = item.kind === "extra"
+        ? `data-extra="${esc(item.id)}"`
+        : `data-module="${esc(item.moduleId ?? "")}"${item.subId ? ` data-nav-sub="${esc(item.subId)}"` : ""}`;
+      const head = `<button ${attrs} class="${active ? "active" : ""}" ${active ? 'aria-current="page"' : ""}
+        ${item.enabled ? "" : "disabled"} title="${esc(item.reason ? t(item.reason) : t(item.label))}">
+        <span aria-hidden="true">${esc(item.icon)}</span> ${esc(t(item.label))}${item.comingSoon && state.mode === "auth" ? ` <span class="badge-soon">${esc(t("em breve"))}</span>` : ""}${!item.enabled && item.reason ? ` <span class="badge-soon">${esc(t(item.reason))}</span>` : ""}</button>`;
+      if (!active || item.kind !== "module" || !item.moduleId) return head;
+      const subs = visibleSubfunctions(item.moduleId, {
+        canManage, readOnly: state.readOnly, demo: state.mode === "demo",
+        status: catalog?.find((c) => c.id === item.moduleId)?.status,
+      }).map((sub) => `<button data-subfunction="${esc(sub.id)}" data-sub-module="${esc(item.moduleId ?? "")}"
+          class="subfunction ${sub.id === state.currentSubId ? "active" : ""}"
+          ${sub.id === state.currentSubId ? 'aria-current="true"' : ""}
+          ${sub.enabled ? "" : "disabled"} title="${esc(sub.reason ? t(sub.reason) : t(sub.label))}">
+          ${sub.write ? "✏️" : "👁️"} ${esc(t(sub.label))}${sub.enabled ? "" : ` <span class="badge-soon">${esc(t(sub.reason ?? "Somente leitura"))}</span>`}
+        </button>`).join("");
+      return head + subs;
+    }).join("")}`).join("");
   const extras = EXTRA_SECTIONS.map((section) => `
     <p class="side-section">${esc(t(section.title))}</p>
     ${section.items.map(([id, icon, label]) =>
-      `<button data-extra="${id}" class="${id === state.currentExtraId ? "active" : ""}" ${id === state.currentExtraId ? 'aria-current="page"' : ""}>${icon} ${esc(t(label))}${["notificacoes", "insignias", "colecoes"].includes(id) ? ` <span class="badge-new">${t("NOVO!")}</span>` : ""}${state.mode === "auth" && !["seus-servidores", "premium-pessoal"].includes(id) ? ` <span class="badge-soon">${t("em breve")}</span>` : ""}</button>`).join("")}`).join("");
-  $("#sideMenu").innerHTML = modules + extras;
+      `<button data-extra="${id}" class="${id === state.currentExtraId ? "active" : ""}" ${id === state.currentExtraId ? 'aria-current="page"' : ""}>${icon} ${esc(t(label))}${["notificacoes", "insignias", "colecoes"].includes(id) ? ` <span class="badge-new">${t("NOVO!")}</span>` : ""}${state.mode === "auth" && !["seus-servidores", "premium-pessoal", "dispositivos-sessoes"].includes(id) ? ` <span class="badge-soon">${t("em breve")}</span>` : ""}</button>`).join("")}`).join("");
+  const footer = `
+    <div class="side-footer">
+      <button class="side-user" data-session aria-label="${esc(t("Sessão do portal"))}">
+        ${user?.avatar_url ? `<img class="chip-avatar" src="${esc(user.avatar_url)}" alt="">` : `<span aria-hidden="true">🦉</span>`}
+        <span><strong>${esc(user?.display_name ?? "Rebeca")}</strong><small>@${esc(user?.username ?? "voce#0001")}</small></span>
+      </button>
+      <button class="side-theme" data-theme-toggle aria-label="${esc(t("Alternar tema claro/escuro"))}">${esc(t("Tema"))}</button>
+    </div>`;
+  $("#sideMenu").innerHTML = header + serverNav + extras + footer;
 }
 
-const EXTRA_LABELS: Record<string, string> = Object.fromEntries(
-  EXTRA_SECTIONS.flatMap((sec) => sec.items.map(([id, , label]) => [id, label])),
-);
+const SERVER_EXTRA_LABELS: Record<string, string> = {
+  "parceiros": "Parceiros da Sophia",
+  "bau-estrelas": "Baú de Estrelas",
+  "comandos-sophia": "Comandos da Sophia",
+  "comandos-prefixo": "Comandos por Prefixo",
+  "canais-comandos": "Canais de Comandos",
+  "comandos-personalizados": "Comandos Personalizados",
+  "contador-membros": "Contador de Membros",
+};
+const EXTRA_LABELS: Record<string, string> = {
+  ...Object.fromEntries(
+    EXTRA_SECTIONS.flatMap((sec) => sec.items.map(([id, , label]) => [id, label])),
+  ),
+  ...SERVER_EXTRA_LABELS,
+};
 
 function shopGrid(kind?: string): string {
   const items = SHOP_ITEMS.filter((i) => !kind || i.kind === kind);
@@ -679,6 +733,50 @@ function extraDemoView(id: string): string {
         <li>Sem conteúdo inadequado, discurso de ódio ou links falsos.</li>
         <li>Use os canais certos e leia as regras de cada servidor.</li></ol>
         <button class="btn btn-pink" data-demo-toast="Diretrizes aceitas (demonstração) ✅">${t("Li e concordo")}</button></article>`;
+    case "parceiros":
+      return `<h2>💞 ${t("Parceiros da Sophia")}</h2><p class="subtitle">🧪 ${t("Demonstração")} — ${t("comunidades parceiras de exemplo, sem dado real.")}</p>
+        <div class="panel-grid">
+          <article class="card"><h3>🦉 ${t("Casa da Sophia")}</h3><p>${t("Comunidade oficial: novidades, ajuda e eventos.")}</p></article>
+          <article class="card"><h3>🎮 MAB GEEK</h3><p>${t("Primeira comunidade a usar a Sophia no dia a dia.")}</p></article>
+        </div>`;
+    case "bau-estrelas":
+      return `<h2>⭐ ${t("Baú de Estrelas")}</h2><p class="subtitle">🧪 ${t("Demonstração")}.</p>
+        <article class="card"><p class="metric">⭐ ${d.stars}</p>
+        <p>${t("Recompensas da comunidade guardadas no baú deste servidor.")}</p>
+        <button class="btn btn-pink" id="claimLoot" ${d.lootClaimed ? "disabled" : ""}>${d.lootClaimed ? t("Baú já aberto hoje ✅") : t("Abrir baú (+150 Estrelas)")}</button></article>`;
+    case "comandos-sophia":
+      return `<h2>⌨️ ${t("Comandos da Sophia")}</h2><p class="subtitle">${t("Catálogo de comandos da Sophia neste servidor.")}</p>
+        <div class="cards">${COMMANDS.map(([c, desc]) => `<article class="card"><h3>${esc(c)}</h3><p>${esc(t(desc))}</p></article>`).join("")}</div>`;
+    case "comandos-prefixo":
+      return `<h2>➕ ${t("Comandos por Prefixo")}</h2><p class="subtitle">🧪 ${t("Demonstração")}.</p>
+        <article class="card"><label for="prefixInput">${t("Prefixo do servidor")}</label>
+        <input type="text" id="prefixInput" value="${esc(d.prefix)}" maxlength="5">
+        <p>${t("Exemplo")}: <code>${esc(d.prefix)}ajuda</code> · ${t("comandos de barra (/) continuam funcionando.")}</p>
+        <button class="btn btn-pink" id="savePrefix">${t("Salvar prefixo")}</button></article>`;
+    case "canais-comandos": {
+      const channels = ["#geral", "#comandos", "#anuncios", "#suporte"];
+      channels.forEach((ch) => { d.toggles[`cmdchan-${ch}`] = d.commandChannels.has(ch); });
+      return `<h2>#️⃣ ${t("Canais de Comandos")}</h2><p class="subtitle">🧪 ${t("Demonstração")} — ${t("onde a Sophia responde a comandos.")}</p>
+        <article class="card">${channels.map((ch) =>
+          demoSwitch(`cmdchan-${ch}`, ch, t(d.commandChannels.has(ch) ? "Comandos liberados" : "Comandos bloqueados"))).join("")}</article>`;
+    }
+    case "comandos-personalizados":
+      return `<h2>&lt;/&gt; ${t("Comandos Personalizados")}</h2><p class="subtitle">🧪 ${t("Demonstração")}.</p>
+        <div class="panel-grid"><article class="card"><h3>${t("Comandos criados")} (${d.customCommands.length})</h3>
+          ${d.customCommands.map((c) => `<div class="row row-soft"><span><code>/${esc(c.name)}</code><small>${esc(c.reply)}</small></span></div>`).join("")}
+          </article>
+          <article class="card"><h3>${t("Criar comando")}</h3>
+          <label for="customName">${t("Nome do comando")}</label><input type="text" id="customName" placeholder="Ex.: site">
+          <label for="customReply">${t("Resposta da Sophia")}</label><textarea id="customReply" rows="3"></textarea>
+          <button class="btn btn-pink" id="createCustom">${t("Criar comando")}</button></article></div>`;
+    case "contador-membros":
+      return `<h2>🔢 ${t("Contador de Membros")}</h2><p class="subtitle">🧪 ${t("Demonstração")}.</p>
+        <div class="panel-grid"><article class="card">
+          <label for="counterChannel">${t("Canal do contador")}</label><input type="text" id="counterChannel" value="${esc(d.memberCounter.channel)}">
+          <label for="counterTemplate">${t("Modelo da mensagem")}</label><input type="text" id="counterTemplate" value="${esc(d.memberCounter.template)}">
+          <button class="btn btn-pink" id="saveCounter">${t("Salvar contador")}</button></article>
+          <article class="card"><h3>${t("Prévia")}</h3><div class="embed"><span class="tag">Sophia · BOT</span>
+          <p>${esc(d.memberCounter.template.replaceAll("{total}", "1.284"))}</p></div></article></div>`;
     default:
       return `<h2>${esc(EXTRA_LABELS[id] ?? id)}</h2><p class="subtitle">🧪 Demonstração.</p>`;
   }
@@ -698,6 +796,11 @@ function bindExtra(id: string): void {
     input.addEventListener("change", () => {
       const key = input.dataset.demoToggle ?? "";
       state.demo.toggles[key] = input.checked;
+      if (key.startsWith("cmdchan-")) {
+        const channel = key.slice(8);
+        if (input.checked) state.demo.commandChannels.add(channel);
+        else state.demo.commandChannels.delete(channel);
+      }
       if (key.startsWith("notif-")) {
         const notif = key.slice(6);
         if (input.checked) state.demo.notifications.add(notif);
@@ -746,15 +849,199 @@ function bindExtra(id: string): void {
     toast("Chave de demonstração gerada 🔑");
     openExtra(id, EXTRA_LABELS[id] ?? id);
   });
+  document.querySelector("#claimLoot")?.addEventListener("click", () => {
+    if (state.demo.lootClaimed) return;
+    state.demo.lootClaimed = true;
+    state.demo.stars += 150;
+    toast("+150 Estrelas do baú ⭐ (demonstração)");
+    openExtra(id, EXTRA_LABELS[id] ?? id);
+  });
+  document.querySelector("#savePrefix")?.addEventListener("click", () => {
+    const value = $<HTMLInputElement>("#prefixInput").value.trim();
+    if (!value) { toast("Informe um prefixo."); return; }
+    state.demo.prefix = value;
+    toast("Prefixo salvo (demonstração) ✅");
+    openExtra(id, EXTRA_LABELS[id] ?? id);
+  });
+  document.querySelector("#createCustom")?.addEventListener("click", () => {
+    const name = $<HTMLInputElement>("#customName").value.trim().replace(/^\//, "");
+    const reply = $<HTMLTextAreaElement>("#customReply").value.trim();
+    if (!name || !reply) { toast("Informe nome e resposta do comando."); return; }
+    state.demo.customCommands.unshift({ name, reply });
+    toast("Comando criado (demonstração) ✅");
+    openExtra(id, EXTRA_LABELS[id] ?? id);
+  });
+  document.querySelector("#saveCounter")?.addEventListener("click", () => {
+    state.demo.memberCounter = {
+      channel: $<HTMLInputElement>("#counterChannel").value.trim() || "#contador",
+      template: $<HTMLInputElement>("#counterTemplate").value.trim() || "👥 Somos {total} membros!",
+    };
+    toast("Contador salvo (demonstração) ✅");
+    openExtra(id, EXTRA_LABELS[id] ?? id);
+  });
+}
+
+function subfunctionBar(id: string): string {
+  const guild = state.guilds.find((g) => g.id === state.selectedGuildId);
+  const subs = visibleSubfunctions(id, {
+    canManage: state.mode === "demo" || (guild ? guildAccess(guild).canManage : false),
+    readOnly: state.readOnly, demo: state.mode === "demo",
+  });
+  if (!subs.length) return "";
+  return `<div class="subfunction-bar" role="group" aria-label="${esc(t("Subfuncionalidades"))}">${
+    subs.map((sub) => `<span class="subfunction-chip">${sub.write ? "✏️" : "👁️"} ${esc(t(sub.label))}${
+      sub.enabled ? "" : ` · ${esc(t(sub.reason ?? "Somente leitura"))}`}</span>`).join("")
+  }</div>`;
+}
+
+let pendingRevoke: { kind: "one"; id: string; label: string } | { kind: "all"; keepCurrent: boolean } | null = null;
+
+async function renderSessions(): Promise<void> {
+  const workspace = $("#workspace");
+  let sessions: Array<{ id: string; device_label: string; current: boolean; last_seen_at: number; expires_at?: number }>;
+  if (state.mode === "demo") {
+    sessions = state.demo.sessions;
+  } else {
+    try {
+      // Bootstrap já traz sessions; GET confirma a lista atual do servidor.
+      const contract = await api.sessions();
+      if (state.bootstrap) state.bootstrap.sessions = contract;
+      sessions = contract.sessions;
+    } catch (error) {
+      if (error instanceof ApiError && error.status === 401) {
+        clearSession("public");
+        toast(t("Sessão expirada. Entre de novo com o Discord para continuar."));
+        return;
+      }
+      handleApiError(error, "Não foi possível listar as sessões.");
+      sessions = state.bootstrap?.sessions?.sessions ?? [];
+    }
+  }
+  const fmt = (epoch?: number) => epoch
+    ? new Date(epoch * 1000).toLocaleString(currentLocale) : "—";
+  const confirmBox = pendingRevoke ? `
+    <article class="card confirm-box" role="alertdialog" aria-labelledby="revokeTitle" aria-describedby="revokeDesc">
+      <h3 id="revokeTitle">⚠️ ${t("Confirmar revogação")}</h3>
+      <p id="revokeDesc">${pendingRevoke.kind === "one"
+        ? `${t("Encerrar a sessão")} <strong>${esc(pendingRevoke.label)}</strong>? ${t("Esse dispositivo precisará entrar de novo.")}`
+        : pendingRevoke.keepCurrent
+          ? t("Encerrar todas as outras sessões, mantendo esta?")
+          : t("Encerrar todas as sessões, incluindo esta? Você precisará entrar de novo.")}</p>
+      <div class="onboarding-actions">
+        <button class="btn btn-ghost" id="revokeCancel">${t("Cancelar")}</button>
+        <button class="btn btn-pink" id="revokeConfirm">${t("Sim, encerrar")}</button>
+      </div>
+    </article>` : "";
+  workspace.innerHTML = `
+    <h2>🔐 ${t("Dispositivos e sessões")}</h2>
+    <p class="subtitle">${state.mode === "demo" ? `🧪 ${t("Demonstração")} — ` : ""}${t("Sessões ativas da sua conta. Revogar não apaga configurações salvas.")}</p>
+    ${confirmBox}
+    <div class="panel-grid">${sessions.map((session) => `
+      <article class="card ${session.current ? "session-current" : ""}">
+        <h3>${session.current ? "🟢" : "💻"} ${esc(session.device_label)}
+          ${session.current ? `<span class="badge-new">${t("Sessão atual")}</span>` : ""}</h3>
+        <p>${t("Último uso")}: ${esc(fmt(session.last_seen_at))}<br>
+        ${session.expires_at ? `${t("Expira em")}: ${esc(fmt(session.expires_at))}` : ""}</p>
+        <button class="btn ${session.current ? "btn-ghost" : "btn-pink"}" data-revoke="${esc(session.id)}"
+          data-revoke-label="${esc(session.device_label)}">${t(session.current ? "Encerrar esta sessão" : "Encerrar sessão")}</button>
+      </article>`).join("") || `<article class="card"><p>${t("Nenhuma sessão ativa.")}</p></article>`}
+    </div>
+    ${sessions.length > 1 ? `<div class="onboarding-actions">
+      <button class="btn btn-ghost" id="revokeAllKeep">${t("Encerrar outras sessões")}</button>
+      <button class="btn btn-pink" id="revokeAll">${t("Encerrar todas as sessões")}</button></div>` : ""}`;
+  enhanceAccessibility(workspace);
+  workspace.querySelectorAll<HTMLElement>("[data-revoke]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      pendingRevoke = { kind: "one", id: btn.dataset.revoke ?? "", label: btn.dataset.revokeLabel ?? "" };
+      void renderSessions().then(() => $("#revokeConfirm")?.focus());
+    });
+  });
+  $("#revokeAllKeep")?.addEventListener("click", () => {
+    pendingRevoke = { kind: "all", keepCurrent: true };
+    void renderSessions().then(() => $("#revokeConfirm")?.focus());
+  });
+  $("#revokeAll")?.addEventListener("click", () => {
+    pendingRevoke = { kind: "all", keepCurrent: false };
+    void renderSessions().then(() => $("#revokeConfirm")?.focus());
+  });
+  $("#revokeCancel")?.addEventListener("click", () => {
+    pendingRevoke = null;
+    void renderSessions();
+  });
+  $("#revokeConfirm")?.addEventListener("click", () => void confirmRevoke());
+}
+
+async function confirmRevoke(): Promise<void> {
+  const pending = pendingRevoke;
+  pendingRevoke = null;
+  if (!pending) return;
+  if (state.mode === "demo") {
+    if (pending.kind === "one") {
+      const wasCurrent = state.demo.sessions.find((x) => x.id === pending.id)?.current;
+      state.demo.sessions = state.demo.sessions.filter((x) => x.id !== pending.id);
+      if (wasCurrent) { clearSession("demo"); toast(t("Sessão encerrada (demonstração).")); return; }
+    } else if (pending.keepCurrent) {
+      state.demo.sessions = state.demo.sessions.filter((x) => x.current);
+    } else {
+      state.demo.sessions = [];
+      clearSession("demo");
+      toast(t("Todas as sessões encerradas (demonstração)."));
+      return;
+    }
+    toast(t("Sessão revogada (demonstração) ✅"));
+    await renderSessions();
+    return;
+  }
+  try {
+    if (pending.kind === "one") {
+      const result = await api.revokeSession(pending.id);
+      if (result.current) {
+        clearSession("public");
+        toast(t("Sessão encerrada. Entre de novo com o Discord para continuar."));
+        return;
+      }
+      toast(t("Sessão revogada ✅"));
+    } else {
+      const result = await api.revokeAllSessions(pending.keepCurrent);
+      if (result.current_revoked) {
+        clearSession("public");
+        toast(t("Todas as sessões encerradas. Entre de novo com o Discord."));
+        return;
+      }
+      toast(t("Outras sessões encerradas ✅"));
+    }
+    await renderSessions();
+  } catch (error) {
+    if (error instanceof ApiError && error.status === 401) {
+      clearSession("public");
+      toast(t("Sessão expirada. Entre de novo com o Discord para continuar."));
+      return;
+    }
+    handleApiError(error, "Não foi possível revogar a sessão.");
+    await renderSessions();
+  }
 }
 
 function openExtra(id: string, label: string): void {
   if (id === "seus-servidores") { chooseServer(); return; }
   if (id === "premium-pessoal") { void openModule("plano"); return; }
+  if (id === "dispositivos-sessoes") {
+    state.currentExtraId = id;
+    pendingRevoke = null;
+    renderSideMenu();
+    void renderSessions();
+    return;
+  }
   state.currentExtraId = id;
   renderSideMenu();
+  if (id === "comandos-sophia" && state.mode !== "demo") {
+    // Catálogo do produto (não é dado do servidor): pode exibir com back-end.
+    $("#workspace").innerHTML = subfunctionBar(id) + extraDemoView(id);
+    enhanceAccessibility($("#workspace"));
+    return;
+  }
   if (state.mode === "demo") {
-    $("#workspace").innerHTML = extraDemoView(id);
+    $("#workspace").innerHTML = subfunctionBar(id) + extraDemoView(id);
     enhanceAccessibility($("#workspace"));
     bindExtra(id);
     return;
@@ -991,7 +1278,10 @@ function realView<M extends ModuleId>(
   switch (moduleId) {
     case "visao-geral": {
       const d = data as VisaoGeralData;
-      return `<h2>Visão geral</h2><p class="subtitle">Resumo real de ${esc(d.guild.name)}.</p>
+      return `<div class="overview-hero"><div><h2>${t("Visão geral")}</h2>
+        <p class="subtitle">${t("Use o menu lateral para configurar as funcionalidades deste servidor.")}</p>
+        <p>${t("Resumo real de")} <strong>${esc(d.guild.name)}</strong>.</p></div>
+        <div class="overview-art" aria-hidden="true">🦉<span>⭐</span></div></div>
         <div class="panel-grid">
           <article class="card"><h3>🏷️ Painéis de cargos por reação</h3><p class="metric">${d.reaction_role_panels_total}</p></article>
           <article class="card"><h3>🔘 Botões de cargo</h3><p class="metric">${d.button_role_bindings_total}</p></article>
@@ -1267,7 +1557,9 @@ function demoView(moduleId: ModuleId): string {
   const note = `<p class="subtitle">🧪 ${t("Demonstração — dados de exemplo, sem acesso real ao Discord.")}</p>`;
   switch (moduleId) {
     case "visao-geral":
-      return `<h2>Visão geral</h2>${note}<div class="panel-grid">
+      return `<div class="overview-hero"><div><h2>${t("Visão geral")}</h2>
+        <p class="subtitle">${t("Use o menu lateral para configurar as funcionalidades deste servidor.")}</p>${note}</div>
+        <div class="overview-art" aria-hidden="true">🦉<span>⭐</span></div></div><div class="panel-grid">
         <article class="card"><h3>👥 Membros ativos</h3><p class="metric">1.284</p><p>+12% esta semana</p></article>
         <article class="card"><h3>💬 Mensagens hoje</h3><p class="metric">3.412</p><p>+8% vs. ontem</p></article>
         <article class="card"><h3>🎟️ Tickets resolvidos</h3><p class="metric">27</p><p>Tempo médio de 4 min</p></article>
@@ -1426,6 +1718,12 @@ function bindDemo(moduleId: ModuleId): void {
 
 /* ---------------- Tema, idioma, sair ---------------- */
 
+function toggleTheme(): void {
+  const theme: ThemePreference = document.body.classList.contains("dark") ? "light" : "dark";
+  applyTheme(theme);
+  void savePreferences({ theme });
+}
+
 function applyTheme(theme: ThemePreference): void {
   const dark = theme === "dark"
     || (theme === "system" && window.matchMedia("(prefers-color-scheme: dark)").matches);
@@ -1434,6 +1732,7 @@ function applyTheme(theme: ThemePreference): void {
   themeBtn.textContent = dark ? "☀️" : "🌙";
   themeBtn.setAttribute("aria-pressed", String(dark));
   themeBtn.setAttribute("aria-label", t("Alternar tema claro/escuro"));
+  document.querySelector("[data-theme-toggle]")?.setAttribute("aria-pressed", String(dark));
 }
 
 function applyLocale(locale: LocalePreference): void {
@@ -1565,13 +1864,21 @@ function bindChrome(): void {
     }
   });
   $("#sideMenu").addEventListener("click", (e) => {
-    const btn = (e.target as HTMLElement).closest<HTMLElement>("[data-module]");
-    const extra = (e.target as HTMLElement).closest<HTMLElement>("[data-extra]");
-    if (btn?.dataset.module) void openModule(btn.dataset.module as ModuleId);
-    else if (extra?.dataset.extra) openExtra(extra.dataset.extra, EXTRA_LABELS[extra.dataset.extra] ?? extra.dataset.extra);
+    const target = e.target as HTMLElement;
+    if (target.closest("[data-back-user-panel]")) { chooseServer(); return; }
+    if (target.closest("[data-theme-toggle]")) { toggleTheme(); return; }
+    if (target.closest("[data-session]")) { openSessionModal(); return; }
+    const btn = target.closest<HTMLElement>("[data-module]");
+    const extra = target.closest<HTMLElement>("[data-extra]");
+    if (btn?.dataset.module && !(btn as HTMLButtonElement).disabled) {
+      void openModule(btn.dataset.module as ModuleId, btn.dataset.navSub ?? null);
+    } else if (extra?.dataset.extra && !(extra as HTMLButtonElement).disabled) {
+      openExtra(extra.dataset.extra, EXTRA_LABELS[extra.dataset.extra] ?? extra.dataset.extra);
+    }
   });
-  $<HTMLSelectElement>("#guildSelect").addEventListener("change", (e) => {
-    void enterGuild((e.target as HTMLSelectElement).value);
+  document.addEventListener("change", (e) => {
+    const select = (e.target as HTMLElement).closest<HTMLSelectElement>("#guildSelect");
+    if (select) void enterGuild(select.value);
   });
   $("#breadcrumb").addEventListener("click", (e) => {
     const btn = (e.target as HTMLElement).closest<HTMLElement>("[data-breadcrumb]");
@@ -1582,11 +1889,7 @@ function bindChrome(): void {
       void openModule("visao-geral");
     }
   });
-  $("#themeBtn").addEventListener("click", () => {
-    const theme: ThemePreference = document.body.classList.contains("dark") ? "light" : "dark";
-    applyTheme(theme);
-    void savePreferences({ theme });
-  });
+  $("#themeBtn").addEventListener("click", toggleTheme);
   $<HTMLSelectElement>("#langSelect").addEventListener("change", (e) => {
     const locale = (e.target as HTMLSelectElement).value as LocalePreference;
     applyLocale(locale);

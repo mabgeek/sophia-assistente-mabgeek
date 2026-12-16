@@ -94,6 +94,31 @@ export interface SessionInfo {
   expires_at: string;
 }
 
+export interface UserSession {
+  /** Referência opaca (não é o session_id). */
+  id: string;
+  user_id: string;
+  current: boolean;
+  device_label: string;
+  user_agent: string;
+  /** Epoch em segundos. */
+  issued_at: number;
+  last_seen_at: number;
+  expires_at: number;
+  rolling_ttl_seconds: number;
+  persistent: boolean;
+}
+
+export interface SessionsContract {
+  list_url: string;
+  revoke_url_template: string;
+  revoke_all_url: string;
+  csrf_header: string;
+  active_count: number;
+  current: UserSession | null;
+  sessions: UserSession[];
+}
+
 export interface FrontendBootstrap {
   demo: false;
   user: SsoUser;
@@ -103,7 +128,12 @@ export interface FrontendBootstrap {
     logout_url: string;
     scopes: string[];
     csrf_header: string;
+    sessions_url?: string;
+    state_url?: string;
+    bootstrap_url?: string;
   };
+  /** Contrato de sessões/dispositivos (PR nº 36), quando presente. */
+  sessions?: SessionsContract;
   session: SessionInfo;
   guilds: PanelGuild[];
   invite_url: string;
@@ -221,6 +251,7 @@ export const LOGIN_PATH = "/auth/discord/login";
 export const LOGOUT_PATH = "/auth/logout";
 export const BOOTSTRAP_PATH = "/api/frontend/bootstrap";
 export const STATE_PATH = "/api/frontend/state";
+export const SESSIONS_PATH = "/api/frontend/sessions";
 
 export function modulePath(guildId: string, moduleId: ModuleId): string {
   return `/api/guilds/${encodeURIComponent(guildId)}/modules/${moduleId}`;
@@ -373,6 +404,26 @@ export class SophiaApi {
       `/api/guilds/${encodeURIComponent(guildId)}/reaction-roles/${encodeURIComponent(panelId)}/publish`,
       { method: "POST", body: {} },
     );
+  }
+
+  /** Sessões ativas/dispositivos do usuário (PR nº 36). */
+  sessions(): Promise<SessionsContract> {
+    return this.request<SessionsContract>(SESSIONS_PATH);
+  }
+
+  /** Revoga uma sessão própria pela referência opaca (CSRF). */
+  revokeSession(id: string): Promise<{ ok: boolean; revoked: boolean; current: boolean; id: string }> {
+    return this.request(`${SESSIONS_PATH}/${encodeURIComponent(id)}`, { method: "DELETE" });
+  }
+
+  /** Encerra todas as sessões; `keepCurrent` preserva a atual (CSRF). */
+  revokeAllSessions(keepCurrent: boolean): Promise<{
+    ok: boolean; revoked: number; kept_current: boolean; active: number; current_revoked: boolean;
+  }> {
+    return this.request(`${SESSIONS_PATH}/revoke-all`, {
+      method: "POST",
+      body: { keep_current: keepCurrent },
+    });
   }
 
   async logout(): Promise<void> {

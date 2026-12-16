@@ -126,3 +126,26 @@ img{max-width:100%}
 #sideMenu button.subfunction:disabled{opacity:.45;cursor:not-allowed}
 .subfunctions{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 18px}
 .subfunctions button:disabled{opacity:.45;cursor:not-allowed}
+
+/* Painel do servidor: cabeçalho, seções e rodapé (identidade Sophia) */
+.server-head{display:flex;flex-direction:column;align-items:center;gap:6px;text-align:center;padding:6px 6px 16px;border-bottom:1px solid rgba(255,255,255,.18);margin-bottom:12px}
+.server-head-icon{width:84px;height:84px;border-radius:50%;object-fit:cover;display:flex;align-items:center;justify-content:center;font-family:"Baloo 2",sans-serif;font-size:34px;font-weight:800;color:#fff;background:linear-gradient(135deg,var(--pink),var(--purple),var(--cyan));box-shadow:0 10px 26px rgba(0,0,0,.3)}
+.server-head-name{font-family:"Baloo 2",sans-serif;font-size:24px;line-height:1.15;color:#7dd3fc}
+.server-head small{opacity:.85;font-weight:700}
+.back-user-panel{width:100%;border:1px solid rgba(255,255,255,.35);background:rgba(255,255,255,.08);color:#fff;font:inherit;font-weight:800;padding:10px 14px;border-radius:12px;cursor:pointer}
+.back-user-panel:hover{background:rgba(255,255,255,.18)}
+#sideMenu button:disabled{opacity:.45;cursor:not-allowed}
+.side-footer{position:sticky;bottom:-22px;display:flex;align-items:center;gap:8px;margin-top:18px;padding:12px 4px;background:rgba(22,8,51,.92);border-top:1px solid rgba(255,255,255,.18)}
+#sideMenu .side-user{flex:1;min-width:0;padding:8px}
+.side-user span{display:flex;flex-direction:column;min-width:0}
+.side-user strong,.side-user small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.side-user small{opacity:.75;font-weight:700}
+#sideMenu .side-theme{border:1px solid rgba(255,255,255,.35);background:rgba(255,255,255,.08);padding:9px 14px}
+.overview-hero{display:flex;align-items:center;justify-content:space-between;gap:24px;margin-bottom:8px}
+.overview-art{position:relative;font-size:110px;line-height:1;filter:drop-shadow(0 16px 24px rgba(42,10,94,.3))}
+.overview-art span{position:absolute;right:-8px;bottom:6px;font-size:42px}
+@media(max-width:900px){.overview-art{font-size:72px}.side-footer{bottom:0}}
+.subfunction-bar{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:14px}
+.subfunction-chip{background:var(--surface);border:1px solid var(--line);border-radius:999px;padding:6px 12px;font-weight:800;font-size:13px}
+.session-current{outline:3px solid var(--cyan);outline-offset:2px}
+.confirm-box{border:2px solid var(--pink);margin-bottom:16px}

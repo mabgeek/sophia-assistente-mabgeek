@@ -313,6 +313,22 @@ export const MODULE_SUBFUNCTIONS: Record<string, Subfunction[]> = {
     { id: "assinatura", label: "Assinatura", write: false },
     { id: "catalogo", label: "Planos disponíveis", write: false },
   ],
+  parceiros: [{ id: "lista-parceiros", label: "Comunidades parceiras", write: false }],
+  "bau-estrelas": [
+    { id: "saldo-bau", label: "Saldo do baú", write: false },
+    { id: "resgatar-bau", label: "Resgatar recompensa", write: true },
+  ],
+  "comandos-sophia": [{ id: "catalogo-comandos", label: "Catálogo de comandos", write: false }],
+  "comandos-prefixo": [{ id: "prefixo", label: "Prefixo do servidor", write: true }],
+  "canais-comandos": [{ id: "canais-permitidos", label: "Canais permitidos", write: true }],
+  "comandos-personalizados": [
+    { id: "lista-personalizados", label: "Comandos criados", write: false },
+    { id: "criar-personalizado", label: "Criar comando", write: true },
+  ],
+  "contador-membros": [
+    { id: "canal-contador", label: "Canal do contador", write: true },
+    { id: "modelo-contador", label: "Modelo da mensagem", write: true },
+  ],
 };
 
 export interface VisibleSubfunction extends Subfunction {
@@ -344,4 +360,108 @@ export function visibleSubfunctions(
     }
     return { ...sub, enabled: true, reason: null };
   });
+}
+
+/* ---------------- Painel do servidor (referência visual, identidade Sophia) ---------------- */
+
+export interface ServerNavItem {
+  id: string;
+  icon: string;
+  label: string;
+  kind: "module" | "extra";
+  moduleId?: string;
+  subId?: string;
+  /** Escrita exige gestão no guild_id; leitura acompanha o perfil. */
+  write: boolean;
+}
+
+export interface ServerNavSection {
+  title: string | null;
+  items: ServerNavItem[];
+}
+
+/**
+ * Navegação do painel do servidor selecionado: cabeçalho do servidor,
+ * Visão geral/Premium/Auditoria/Parceiros/Baú, COMANDOS e COMUNIDADE,
+ * mais a gestão restante — sem duplicar módulos já representados acima.
+ * Nomes próprios da Sophia; nenhum texto/marca de terceiros.
+ */
+export const SERVER_PANEL_NAV: ServerNavSection[] = [
+  { title: null, items: [
+    { id: "visao-geral", icon: "▦", label: "Visão geral", kind: "module", moduleId: "visao-geral", write: false },
+    { id: "premium-servidores", icon: "👑", label: "Premium para Servidores", kind: "module", moduleId: "plano", subId: "assinatura", write: false },
+    { id: "registro-auditoria", icon: "🔭", label: "Registro de Auditoria", kind: "module", moduleId: "registros", subId: "auditoria", write: false },
+    { id: "parceiros", icon: "💞", label: "Parceiros da Sophia", kind: "extra", write: false },
+    { id: "bau-estrelas", icon: "⭐", label: "Baú de Estrelas", kind: "extra", write: true },
+  ]},
+  { title: "Comandos", items: [
+    { id: "comandos-sophia", icon: "⌨️", label: "Comandos da Sophia", kind: "extra", write: false },
+    { id: "comandos-prefixo", icon: "➕", label: "Comandos por Prefixo", kind: "extra", write: true },
+    { id: "canais-comandos", icon: "#️⃣", label: "Canais de Comandos", kind: "extra", write: true },
+    { id: "comandos-personalizados", icon: "</>", label: "Comandos Personalizados", kind: "extra", write: true },
+  ]},
+  { title: "Comunidade do servidor", items: [
+    { id: "entrada-saida", icon: "👋", label: "Mensagens de Entrada/Saída", kind: "module", moduleId: "engajamento", subId: "boas-vindas", write: true },
+    { id: "autorole", icon: "🏷️", label: "Autorole", kind: "module", moduleId: "comunidade", subId: "cargos-reacao", write: true },
+    { id: "contador-membros", icon: "🔢", label: "Contador de Membros", kind: "extra", write: true },
+    { id: "permissoes-servidor", icon: "🔐", label: "Permissões", kind: "module", moduleId: "seguranca", subId: "acesso", write: false },
+  ]},
+  { title: "Gestão", items: [
+    { id: "moderacao", icon: "🛡️", label: "Moderação", kind: "module", moduleId: "moderacao", write: true },
+    { id: "suporte", icon: "🎧", label: "Suporte", kind: "module", moduleId: "suporte", write: false },
+    { id: "conteudo", icon: "🎨", label: "Conteúdo", kind: "module", moduleId: "conteudo", write: true },
+    { id: "voz", icon: "🎙️", label: "Voz", kind: "module", moduleId: "voz", write: true },
+    { id: "conta", icon: "👤", label: "Conta", kind: "module", moduleId: "conta", write: false },
+  ]},
+];
+
+export interface VisibleServerNavItem extends ServerNavItem {
+  enabled: boolean;
+  reason: string | null;
+  comingSoon: boolean;
+}
+
+/**
+ * Menu × Funcionalidade × Subfuncionalidade do servidor: módulo fora do
+ * catálogo some; sem gestão, só leitura da conta (visao-geral/conta/plano)
+ * e itens de leitura ficam habilitados; escrita sem gestão, em somente
+ * leitura (401/403) ou sem back-end fica desabilitada com o motivo.
+ * No demo sinalizado, tudo interage só em memória.
+ */
+export function visibleServerNav(
+  access: { canManage: boolean; readOnly: boolean; demo: boolean },
+  catalog: ReadonlyArray<{ id: string; status: string }> | null,
+): Array<{ title: string | null; items: VisibleServerNavItem[] }> {
+  const readOnlyModules = new Set(["visao-geral", "conta", "plano"]);
+  return SERVER_PANEL_NAV.map((section) => ({
+    title: section.title,
+    items: section.items.flatMap((item) => {
+      const catalogItem = item.moduleId
+        ? catalog?.find((c) => c.id === item.moduleId)
+        : undefined;
+      if (!access.demo && item.moduleId && catalog !== null && !catalogItem) return [];
+      const comingSoon = catalogItem?.status === "not_implemented"
+        || (!access.demo && item.kind === "extra" && item.id !== "comandos-sophia");
+      let enabled = true;
+      let reason: string | null = null;
+      if (!access.demo && item.write) {
+        if (comingSoon) { enabled = false; reason = "Aguardando back-end"; }
+        else if (!access.canManage) { enabled = false; reason = "Sem permissão de gestão neste servidor"; }
+        else if (access.readOnly) { enabled = false; reason = "Somente leitura"; }
+      }
+      if (!access.demo && !access.canManage && item.moduleId
+          && !readOnlyModules.has(item.moduleId) && item.write) {
+        enabled = false;
+        reason = reason ?? "Sem permissão de gestão neste servidor";
+      }
+      return [{ ...item, enabled, reason, comingSoon }];
+    }),
+  })).filter((section) => section.items.length > 0);
+}
+
+/** Iniciais do servidor para o cabeçalho quando não há ícone. */
+export function guildInitials(name: string): string {
+  const words = name.trim().split(/\s+/).filter(Boolean);
+  if (!words.length) return "🦉";
+  return words.slice(0, 2).map((w) => [...w][0]?.toUpperCase() ?? "").join("");
 }

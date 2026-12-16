@@ -93,3 +93,44 @@ test("favoritos: salvar favorite_guild_ids com CSRF e recarregar estado", async 
   await api.saveState({ favorite_guild_ids: [] });
   assert.deepEqual((await api.getState()).state.favorite_guild_ids, []);
 });
+
+test("sessões: listar, revogar uma e revoke-all com CSRF (PR nº 36)", async () => {
+  const calls = [];
+  const api = new SophiaApi(async (path, init) => {
+    calls.push({ path, init });
+    if (path === "/api/frontend/bootstrap") {
+      return fakeResponse(200, { csrf_token: "token-de-teste", sessions: { active_count: 1 } });
+    }
+    if (path === "/api/frontend/sessions") {
+      return fakeResponse(200, { active_count: 2, current: { id: "abc", current: true }, sessions: [] });
+    }
+    if (path.endsWith("/revoke-all")) {
+      return fakeResponse(200, { ok: true, revoked: 1, kept_current: true, active: 1, current_revoked: false });
+    }
+    return fakeResponse(200, { ok: true, revoked: true, current: false, id: "abc" });
+  });
+  await api.bootstrap();
+  const contract = await api.sessions();
+  assert.equal(contract.active_count, 2);
+  await api.revokeSession("abc");
+  const result = await api.revokeAllSessions(true);
+  assert.equal(result.kept_current, true);
+  const del = calls.find((c) => c.init.method === "DELETE");
+  assert.equal(del.path, "/api/frontend/sessions/abc");
+  assert.equal(del.init.headers["X-CSRF-Token"], "token-de-teste");
+  const all = calls.find((c) => c.path.endsWith("/revoke-all"));
+  assert.deepEqual(JSON.parse(all.init.body), { keep_current: true });
+  assert.equal(all.init.headers["X-CSRF-Token"], "token-de-teste");
+});
+
+test("sessões: 401 limpa o CSRF (sessão expirada)", async () => {
+  const api = new SophiaApi(async (path) => {
+    if (path === "/api/frontend/bootstrap") {
+      return fakeResponse(200, { csrf_token: "token-de-teste" });
+    }
+    return fakeResponse(401, { error: "Sessão expirada." });
+  });
+  await api.bootstrap();
+  await assert.rejects(() => api.sessions(), (e) => e.status === 401);
+  assert.equal(api.hasCsrfToken, false);
+});
