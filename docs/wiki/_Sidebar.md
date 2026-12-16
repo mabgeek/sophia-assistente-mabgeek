@@ -8,6 +8,7 @@
 - [Banco de dados e MER](Banco-de-dados-MER.md)
 - [CI/CD e Docker](CI-CD-e-Docker.md)
 - [Pipelines e ambientes](Pipelines-e-ambientes.md)
+- [Ambientes e URLs](Ambientes-e-URLs.md)
 - [Monitoramento](Monitoramento.md)
 - [Escalabilidade](Escalabilidade.md)
 - [Segurança](Seguranca.md)

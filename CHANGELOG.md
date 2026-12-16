@@ -7,6 +7,15 @@ Todas as mudanças relevantes deste projeto são registradas aqui, seguindo
 ## [Não lançado]
 
 ### Adicionado
+- Documento de ambientes e URLs (`docs/ambientes-urls.md`, pedido do
+  Sr. Cléo em 2026-12-16): fonte única das URLs dev/tst/hml/produção
+  blue/green com front/back separados (PR nº 41), responsáveis
+  (Rebeca front, Dohko back, Paulo produção/bootstrap) e estado
+  honesto — homologação sem URL no ar (URL nativa a publicar pelo
+  Paulo após o bootstrap; `dash-hml.sophia.com.br` planejado), tst
+  preparado/manual, produção desligada até GMUD aprovado
+  (`dash.sophia.com.br` planejado). Ligado em `docs/README.md` e na
+  wiki (`docs/wiki/Ambientes-e-URLs.md`, Home e sidebar).
 - Pipelines separadas front-end (Rebeca) x back-end (Dohko) para
   dev/tst/hml (decisão do Sr. Cléo, 2026-12-16): CI próprios
   (`ci-frontend.yml`, `ci-backend.yml`) e deploys próprios por

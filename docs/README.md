@@ -93,6 +93,7 @@ junto ao código.
 | [docker.md](docker.md) | Docker: Dockerfile + Compose (bot, painel, MongoDB, PostgreSQL), subir/atualizar com um comando, logs e troubleshooting |
 | [ci-cd.md](ci-cd.md) | CI/CD: GitHub Actions (testes, varredura de segredos, artefato baseline) e atualização automática da VM via timer/systemd |
 | [pipelines.md](pipelines.md) | Pipelines/esteiras: desenvolvimento, teste, homologação e produção blue/green (gatilhos, gates, OIDC/SSM, rollback, ativação AWS e GMUD) |
+| [ambientes-urls.md](ambientes-urls.md) | Ambientes e URLs: fonte única das URLs dev/tst/hml/produção blue/green, front/back separados, responsáveis e estado honesto (a publicar/no ar) |
 | [api.md](api.md) | Referência completa da API: rotas HTTP do painel/SSO, CLI, bot, formatos JSON, variáveis de ambiente, limites e teste de saúde/online |
 | [openapi.yaml](openapi.yaml) | Especificação OpenAPI 3.0.3 das rotas HTTP do painel/SSO |
 | [wiki/Home.md](wiki/Home.md) | Wiki do projeto versionada no repositório (Home, arquitetura, instalação, painel, banco/MER, CI/CD/Docker, monitoramento, contribuição) + guia para publicar na aba Wiki do GitHub |
