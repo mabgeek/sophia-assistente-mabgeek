@@ -178,3 +178,27 @@ details pre{white-space:pre-wrap;font-size:12px}
 #sideMenu .side-theme{flex:0 0 auto;margin-left:auto;white-space:nowrap}
 .user-chip{display:inline-flex;align-items:center;gap:8px;max-width:100%}
 .chip-name{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+
+/* Catálogo detalhado de Comandos da Sophia */
+.command-intro{margin-bottom:22px}
+.command-shortcuts{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(200px,100%),1fr));gap:6px 22px;margin:10px 0 18px}
+.command-shortcuts button{border:0;background:none;font:inherit;font-weight:800;color:var(--purple);text-align:left;padding:8px 10px;border-radius:10px;cursor:pointer;min-height:44px}
+.command-shortcuts button::before{content:"• "}
+.command-shortcuts button:hover,.command-shortcuts button.active{background:#f1e7ff;color:var(--deep)}
+body.dark .command-shortcuts button{color:#ff8ddd}
+body.dark .command-shortcuts button:hover,body.dark .command-shortcuts button.active{background:#3b1d73;color:#fff}
+.command-group{margin-top:26px}
+.command-group>h3{font-size:28px;margin:0 0 12px}
+.command-list{display:grid;gap:14px}
+.command-card{border-left:6px solid var(--cyan)}
+.command-card-head{display:flex;align-items:flex-start;justify-content:space-between;gap:16px}
+.command-card-head h3{margin:0;font-size:22px;overflow-wrap:anywhere}
+.command-card code{background:#efe6ff;color:var(--deep);border-radius:8px;padding:2px 8px;font-weight:800}
+body.dark .command-card code{background:#1d0b42;color:#7dd3fc}
+.command-synonyms{overflow-wrap:anywhere}
+.command-badges{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:0}
+.badge-pocket{background:#ffe3f4;color:#8a104f;font-size:12px;font-weight:800;border-radius:999px;padding:3px 10px}
+body.dark .badge-pocket{background:#4b1199;color:#ffd3ec}
+.command-card .badge-soon{background:#efe6ff;color:var(--deep)}
+body.dark .command-card .badge-soon{background:#1d0b42;color:#f5f0ff}
+.command-card .switch input:disabled{cursor:not-allowed}

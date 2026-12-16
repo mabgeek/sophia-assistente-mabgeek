@@ -86,6 +86,18 @@ cliente existente), testes em `tests/test_patch_notes.py`.
 
 ## Não lançado (`develop`)
 
+### 2026-12-16 — Catálogo detalhado de Comandos da Sophia (PR nº 31)
+
+- A tela Comandos da Sophia ganhou atalhos de categoria, busca e cards
+  com descrição, sinônimos pelo prefixo do servidor, selo Sophia de
+  Bolso e ativar/desativar por servidor — incluindo `/sophia …`,
+  `/webhook …`, `/user …`, `/expressions …`, `/servidor …` e menus de
+  contexto.
+- Impacto: dá para validar o catálogo completo no ambiente de teste;
+  salvar ativar/desativar de verdade depende do endpoint do back-end
+  (no painel real, somente leitura com o motivo).
+- Detalhe técnico: PR nº 31 · `docs/frontend-telas-sophia.md`.
+
 ### 2026-12-16 — Mapa das 35 funcionalidades e 5 telas novas (PR nº 31)
 
 - Sugestões, Enquetes, Lembretes e Aniversários, Verificação/Antirraid e

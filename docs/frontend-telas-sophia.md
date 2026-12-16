@@ -418,8 +418,9 @@ selecionado passou a ter, sem copiar marca/personagem/textos de terceiros:
   `plano`), **Registro de Auditoria** (`registros`), **Parceiros da
   Sophia** e **Baú de Estrelas** (equivalente próprio do loot, ligado às
   Estrelas da Sophia).
-- **COMANDOS**: Comandos da Sophia (catálogo do produto), Comandos por
-  Prefixo, Canais de Comandos e Comandos Personalizados.
+- **COMANDOS**: Comandos da Sophia (catálogo detalhado do produto, ver
+  abaixo), Comandos por Prefixo, Canais de Comandos e Comandos
+  Personalizados.
 - **COMUNIDADE**: Mensagens de Entrada/Saída (`engajamento`), Autorole
   (`comunidade` — cargos por reação/botões), Contador de Membros e
   Permissões (`seguranca`).
@@ -440,7 +441,8 @@ prefixo, canais, comandos personalizados e contador ainda **não têm
 endpoint**: no modo demonstração sinalizado interagem só em memória; com
 back-end, ficam desabilitados/estado vazio honesto com selo "em breve" —
 nenhum endpoint foi inventado. Comandos da Sophia exibe o catálogo do
-produto também com back-end. i18n PT-BR/EN/ES e acessibilidade (botões
+produto também com back-end, em somente leitura honesto (busca e atalhos
+funcionam; toggle desabilitado com o motivo). i18n PT-BR/EN/ES e acessibilidade (botões
 reais, `aria-current`, motivos em `title`/selo, foco visível, mobile sem
 overflow) cobrem as telas novas.
 
@@ -533,3 +535,45 @@ direita, sem sobrepor nome/`@username` (texto trunca com reticências).
 > Especificação de UX de todo o projeto: [`especificacao-ux-sophia.md`](especificacao-ux-sophia.md).
 
 > Mapa das 35 funcionalidades e leva de telas novas: [`mapa-35-funcionalidades.md`](mapa-35-funcionalidades.md).
+
+
+## Catálogo detalhado de Comandos da Sophia (referências de 2026-12-16)
+
+A tela **Comandos da Sophia** detalha o catálogo do produto com
+identidade própria, a partir das referências enviadas pela Rebeca:
+
+- **Introdução:** controle de quais comandos ficam disponíveis no
+  servidor e a regra da **Sophia de Bolso** — comando desativado, mas
+  disponível no privado, ainda pode ser usado no servidor por quem tem a
+  Sophia instalada na conta; sem permissão de aplicativos externos no
+  canal, a resposta é efêmera.
+- **Atalhos de categoria** ("Sem tempo? Pule diretamente para uma
+  categoria!"): Todas, Discord, Moderação, Comunidade, Suporte,
+  Conteúdo, Experiência, Geral e Menus de contexto, com busca (nome,
+  descrição, categoria e sinônimos, sem acento/caixa) e contador de
+  resultados.
+- **Cards por comando:** slash em destaque, descrição, **sinônimos com o
+  prefixo vigente do servidor** (ex.: `s!sophia ping`, `s!ping`), selo
+  **Disponível na Sophia de Bolso** quando aplicável, estado
+  ativado/desativado neste servidor e **toggle** acessível.
+- **Comandos das referências:** `/sophia info|ping|clusters|nerd|apelo|
+  convidar`, `/webhook enviar simples|json`, `/webhook repostar`,
+  `/webhook editar json`, `/user avatar|banner|info`, `/expressions
+  sticker|emoji add|remove`, `/servidor icone|banner|splash|info|cargo
+  info|canal info`, `/emoji info`, `/convite info`,
+  `/verificarmensagem url|arquivo`, `/notificarmensagem` e os menus de
+  contexto Ver avatar/informações/perfil, Ver figurinha da mensagem,
+  Salvar Mensagem (Enviar Aqui/na DM) e Transformar Menções em IDs —
+  além do catálogo já existente (cargo, ticket, ban, silenciar, aviso,
+  boas-vindas, anúncio, nível, ranking, ajuda).
+- **RBAC por `guild_id`:** o toggle é por servidor (desativar num
+  `guild_id` não afeta outro). No modo demonstração sinalizado, muda só
+  em memória; com back-end, escrita exige gestão no `guild_id` e sessão
+  fora de somente leitura (401/403 desabilitam com o motivo) e, mesmo
+  assim, **aguarda endpoint** — nenhum endpoint foi inventado.
+- Lógica pura testável em `panels.ts` (`COMMAND_CATALOG`,
+  `COMMAND_CATEGORIES`, `filterCommands`, `groupCommandsByCategory`,
+  `commandSynonymsWithPrefix`, `commandToggleKey`,
+  `commandToggleAccess`); i18n PT-BR/EN/ES e acessibilidade (atalhos e
+  toggle são botões/checkbox reais com rótulo, foco visível, contagem em
+  `role="status"`, mobile sem overflow).

@@ -600,26 +600,190 @@ export function auditCsv(rows: AuditRow[]): string {
   ].join("\n");
 }
 
-export interface CatalogCommand { name: string; description: string; category: string }
+export type CatalogCommandKind = "slash" | "context-user" | "context-message";
 
+export interface CatalogCommand {
+  /** Nome exibido: "/sophia info" ou, em menu de contexto, "Ver avatar". */
+  name: string;
+  description: string;
+  category: string;
+  /** Sinônimos sem prefixo; a tela junta o prefixo do servidor (ex.: s!). */
+  synonyms: string[];
+  /** Disponível também na Sophia de Bolso (comandos no privado). */
+  pocket: boolean;
+  kind: CatalogCommandKind;
+}
+
+/** Atalhos de categoria do catálogo, na ordem da tela. */
+export const COMMAND_CATEGORIES = [
+  "Discord", "Moderação", "Comunidade", "Suporte", "Conteúdo",
+  "Experiência", "Geral", "Menus de contexto",
+] as const;
+
+const slash = (
+  name: string, description: string, category: string,
+  synonyms: string[] = [], pocket = false,
+): CatalogCommand => ({ name, description, category, synonyms, pocket, kind: "slash" });
+
+const contextMenu = (
+  name: string, kind: "context-user" | "context-message",
+): CatalogCommand => ({
+  name,
+  description: kind === "context-user"
+    ? "Ação do menu de contexto de um usuário."
+    : "Ação do menu de contexto de uma mensagem.",
+  category: "Menus de contexto", synonyms: [], pocket: true, kind,
+});
+
+/**
+ * Catálogo detalhado dos Comandos da Sophia (referências da Rebeca em
+ * 2026-12-16, identidade própria): cards com slash, descrição, sinônimos
+ * por prefixo, selo Sophia de Bolso e toggle por servidor. É catálogo do
+ * produto — ativar/desativar por guild_id aguarda endpoint do back-end;
+ * no demo sinalizado, o toggle muda só em memória.
+ */
 export const COMMAND_CATALOG: CatalogCommand[] = [
-  { name: "/cargo", description: "Mostra e gerencia os cargos do membro", category: "Comunidade" },
-  { name: "/ticket", description: "Abre um ticket de suporte", category: "Suporte" },
-  { name: "/ban", description: "Bane um membro do servidor", category: "Moderação" },
-  { name: "/silenciar", description: "Silencia um membro por um tempo", category: "Moderação" },
-  { name: "/aviso", description: "Registra um aviso para um membro", category: "Moderação" },
-  { name: "/boas-vindas", description: "Configura a mensagem de boas-vindas", category: "Comunidade" },
-  { name: "/anuncio", description: "Publica um anúncio formatado", category: "Conteúdo" },
-  { name: "/nivel", description: "Mostra o nível e o XP do membro", category: "Experiência" },
-  { name: "/ranking", description: "Ranking de XP do servidor", category: "Experiência" },
-  { name: "/ajuda", description: "Lista todos os comandos da Sophia", category: "Geral" },
+  // Discord — a própria Sophia
+  slash("/sophia info", "Mostra informações sobre a Sophia e esta instância.", "Discord",
+    ["sophia info", "botinfo"], true),
+  slash("/sophia ping", "Mostra a latência da Sophia até o Discord.", "Discord",
+    ["sophia ping", "ping"], true),
+  slash("/sophia clusters", "Mostra os clusters e réplicas que atendem a Sophia.", "Discord",
+    ["sophia clusters", "ping clusters"], true),
+  slash("/sophia nerd", "Estatísticas técnicas da instância atual da Sophia.", "Discord",
+    ["sophia nerd", "botinfo extended"], true),
+  slash("/sophia apelo", "Envia um apelo para pedir uma segunda chance após um banimento.", "Discord",
+    ["sophia apelo", "apelo", "appeal"], true),
+  slash("/sophia convidar", "Envia o convite para adicionar a Sophia a outros servidores.", "Discord",
+    ["sophia convidar", "invite", "convidar", "convidarbot", "invitebot", "convite"], true),
+  // Discord — webhooks
+  slash("/webhook enviar simples", "Envia uma mensagem simples através de um webhook.", "Discord",
+    ["webhook enviar simples"]),
+  slash("/webhook enviar json", "Envia uma mensagem em formato JSON através de um webhook.", "Discord",
+    ["webhook enviar json"]),
+  slash("/webhook repostar", "Reposta o conteúdo de uma mensagem existente através de um webhook.", "Discord",
+    ["webhook enviar repostar"]),
+  slash("/webhook editar json", "Edita, em JSON, uma mensagem já enviada por webhook.", "Discord",
+    ["webhook editar json"]),
+  // Discord — usuário
+  slash("/user avatar", "Mostra o avatar do seu perfil ou do perfil de outro usuário.", "Discord",
+    ["user avatar", "avatar"], true),
+  slash("/user banner", "Mostra o banner do seu perfil ou do perfil de outro usuário.", "Discord",
+    ["user banner", "banner"], true),
+  slash("/user info", "Mostra as informações da sua conta ou da conta de outro usuário.", "Discord",
+    ["user info", "userinfo", "memberinfo"], true),
+  // Discord — expressões do servidor
+  slash("/expressions sticker add", "Adiciona uma figurinha ao servidor.", "Discord",
+    ["expressions sticker add", "addsticker", "adicionarfigurinha"]),
+  slash("/expressions sticker remove", "Remove uma figurinha do servidor.", "Discord",
+    ["expressions sticker remove", "removesticker", "removerfigurinha"]),
+  slash("/expressions emoji add", "Adiciona um emoji ao servidor.", "Discord",
+    ["expressions emoji add", "addemoji", "adicionaremoji"]),
+  slash("/expressions emoji remove", "Remove um emoji do servidor.", "Discord",
+    ["expressions emoji remove", "removeemoji", "removeremoji", "delemoji"]),
+  // Discord — servidor, emoji e convite
+  slash("/servidor icone", "Mostra o ícone do servidor.", "Discord",
+    ["servidor icone", "servericon", "guildicon"]),
+  slash("/servidor banner", "Mostra o banner do servidor.", "Discord",
+    ["servidor banner", "serverbanner", "guildbanner"]),
+  slash("/servidor splash", "Mostra o fundo de convites do servidor.", "Discord",
+    ["servidor splash", "serversplash"]),
+  slash("/servidor info", "Mostra informações do servidor.", "Discord",
+    ["servidor info", "serverinfo", "guildinfo"]),
+  slash("/servidor cargo info", "Mostra informações de um cargo do servidor.", "Discord",
+    ["servidor cargo info", "roleinfo"]),
+  slash("/servidor canal info", "Mostra informações de um canal do servidor.", "Discord",
+    ["servidor canal info", "channelinfo"]),
+  slash("/emoji info", "Mostra as informações de um emoji.", "Discord",
+    ["emoji info", "emojiinfo", "emoji"]),
+  slash("/convite info", "Mostra informações sobre um convite do servidor.", "Discord",
+    ["convite info", "inviteinfo"]),
+  // Discord — mensagens salvas e avisos
+  slash("/verificarmensagem url", "Verifica uma mensagem previamente salva pela Sophia a partir da URL.", "Discord",
+    ["verificarmensagem url"], true),
+  slash("/verificarmensagem arquivo", "Verifica uma mensagem previamente salva pela Sophia a partir de um arquivo.", "Discord",
+    ["verificarmensagem arquivo"], true),
+  slash("/notificarmensagem", "Avisa você no privado quando uma mensagem for enviada em um canal específico.", "Discord",
+    ["notificarmensagem"]),
+  // Menus de contexto (usuário e mensagem)
+  contextMenu("Ver avatar", "context-user"),
+  contextMenu("Ver informações", "context-user"),
+  contextMenu("Ver perfil", "context-user"),
+  contextMenu("Ver figurinha da mensagem", "context-message"),
+  contextMenu("Salvar Mensagem (Enviar Aqui)", "context-message"),
+  contextMenu("Salvar Mensagem (Enviar na DM)", "context-message"),
+  contextMenu("Transformar Menções em IDs", "context-message"),
+  // Catálogo já existente do painel
+  slash("/cargo", "Mostra e gerencia os cargos do membro", "Comunidade", ["cargo"]),
+  slash("/boas-vindas", "Configura a mensagem de boas-vindas", "Comunidade", ["boas-vindas"]),
+  slash("/ticket", "Abre um ticket de suporte", "Suporte", ["ticket"]),
+  slash("/ban", "Bane um membro do servidor", "Moderação", ["ban", "banir"]),
+  slash("/silenciar", "Silencia um membro por um tempo", "Moderação", ["silenciar", "mute"]),
+  slash("/aviso", "Registra um aviso para um membro", "Moderação", ["aviso", "warn"]),
+  slash("/anuncio", "Publica um anúncio formatado", "Conteúdo", ["anuncio"]),
+  slash("/nivel", "Mostra o nível e o XP do membro", "Experiência", ["nivel", "rank"]),
+  slash("/ranking", "Ranking de XP do servidor", "Experiência", ["ranking"]),
+  slash("/ajuda", "Lista todos os comandos da Sophia", "Geral", ["ajuda", "help"], true),
 ];
 
+const normalizeSearch = (value: string): string =>
+  value.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+
+/** Busca por nome, descrição, categoria e sinônimos (sem acento/caixa). */
 export function filterCommands(query: string, category: string): CatalogCommand[] {
-  const q = query.trim().toLowerCase();
+  const q = normalizeSearch(query.trim());
   return COMMAND_CATALOG.filter((c) =>
     (category === "Todas" || c.category === category)
-    && (!q || `${c.name} ${c.description}`.toLowerCase().includes(q)));
+    && (!q || normalizeSearch(
+      `${c.name} ${c.description} ${c.category} ${c.synonyms.join(" ")}`,
+    ).includes(q)));
+}
+
+/** Agrupa por categoria na ordem dos atalhos, omitindo categorias vazias. */
+export function groupCommandsByCategory(
+  commands: CatalogCommand[],
+): Array<{ category: string; commands: CatalogCommand[] }> {
+  return COMMAND_CATEGORIES
+    .map((category) => ({
+      category,
+      commands: commands.filter((c) => c.category === category),
+    }))
+    .filter((group) => group.commands.length > 0);
+}
+
+/** Sinônimos exibidos com o prefixo vigente do servidor (ex.: s!ping). */
+export function commandSynonymsWithPrefix(
+  command: CatalogCommand, prefix: string,
+): string[] {
+  const clean = prefix.trim() || "s!";
+  return command.synonyms.map((synonym) => `${clean}${synonym}`);
+}
+
+/** Chave do toggle por servidor: desativar num guild_id não afeta outro. */
+export function commandToggleKey(guildId: string | null, name: string): string {
+  return `${guildId ?? "sem-servidor"}:${name}`;
+}
+
+export interface CommandToggleAccess { enabled: boolean; reason: string | null }
+
+/**
+ * RBAC do toggle: no demo sinalizado interage em memória; com back-end,
+ * escrita exige gestão no guild_id e sessão fora de somente leitura
+ * (401/403), e mesmo assim aguarda endpoint — catálogo somente leitura,
+ * sem inventar rota.
+ */
+export function commandToggleAccess(access: {
+  demo: boolean; canManage: boolean; readOnly: boolean;
+}): CommandToggleAccess {
+  if (access.demo) return { enabled: true, reason: null };
+  if (!access.canManage) {
+    return { enabled: false, reason: "Sem permissão de gestão neste servidor" };
+  }
+  if (access.readOnly) return { enabled: false, reason: "Somente leitura" };
+  return {
+    enabled: false,
+    reason: "Ativar/desativar comandos aguarda endpoint; catálogo somente leitura.",
+  };
 }
 
 /** Limites por plano (tabela Premium); null = ilimitado. */

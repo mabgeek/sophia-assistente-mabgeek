@@ -7,6 +7,12 @@ Todas as mudanças relevantes deste projeto são registradas aqui, seguindo
 ## [Não lançado]
 
 ### Adicionado
+- Catálogo detalhado de Comandos da Sophia no painel (PR nº 31): atalhos
+  de categoria, busca por nome/descrição/sinônimos, cards slash com
+  sinônimos pelo prefixo do servidor, selo Sophia de Bolso, menus de
+  contexto e toggle por `guild_id` (demonstração sinalizada em memória;
+  com back-end, somente leitura honesto até endpoint, RBAC 401/403 com
+  motivo), i18n PT-BR/EN/ES e acessibilidade.
 - Mapa das 35 funcionalidades (`docs/mapa-35-funcionalidades.md`, lista
   oficial ainda a validar) e telas de Sugestões, Enquetes, Lembretes e
   Aniversários, Verificação/Antirraid e Ranking de XP no painel

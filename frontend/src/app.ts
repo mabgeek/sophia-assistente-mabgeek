@@ -38,7 +38,9 @@ import {
   DAILY_REWARD, NOTIFICATION_OPTIONS, OAUTH_SCOPE_LABELS, SHOP_ITEMS,
   buyItem, claimDaily, guildAccess, loginAction, nextOnboardingStep,
   normalizeFavoriteGuildIds, onboardingCanFinish, shipScore,
-  COMMAND_CATALOG, MODERATION_PANELS, PAYMENT_METHODS, PERMISSION_MATRIX,
+  COMMAND_CATEGORIES, MODERATION_PANELS, PAYMENT_METHODS, PERMISSION_MATRIX,
+  commandSynonymsWithPrefix, commandToggleAccess, commandToggleKey,
+  groupCommandsByCategory, type CatalogCommand,
   PLAN_LIMITS, PREMIUM_COMPARISON, PREMIUM_PLANS, auditCsv, auditModuleOf,
   filterAudit, filterCommands, formatBrl, withinPlanLimit, type AuditRow,
   guildInitials, planAnnualTotal, planMonthlyPrice, pollPercent, sortFavoritesFirst,
@@ -826,21 +828,69 @@ function extraDemoView(id: string): string {
         <p>${t("Recompensas da comunidade guardadas no baú deste servidor.")}</p>
         <button class="btn btn-pink" id="claimLoot" ${d.lootClaimed ? "disabled" : ""}>${d.lootClaimed ? t("Baú já aberto hoje ✅") : t("Abrir baú (+150 Estrelas)")}</button></article>`;
     case "comandos-sophia": {
-      const categories = ["Todas", ...new Set(COMMAND_CATALOG.map((c) => c.category))];
+      const categories = ["Todas", ...COMMAND_CATEGORIES];
       const found = filterCommands(d.commandQuery, d.commandCategory);
+      const groups = groupCommandsByCategory(found);
       const demo = state.mode === "demo";
-      return `<h2>⌨️ ${t("Comandos da Sophia")}</h2>
-        <p class="subtitle">${demo ? `🧪 ${t("Demonstração")} — ` : ""}${t("Catálogo de comandos da Sophia neste servidor.")}</p>
-        <article class="card"><div class="filter-row">
-          <label>${t("Buscar")}<input type="search" id="cmdSearch" value="${esc(d.commandQuery)}" placeholder="/ban, cargo…"></label>
-          <label>${t("Categoria")}<select id="cmdCategory">${categories.map((c) =>
-            `<option ${c === d.commandCategory ? "selected" : ""}>${esc(t(c))}</option>`).join("")}</select></label>
-        </div>
-        ${found.map((c) => `<div class="row row-soft"><span><code>${esc(c.name)}</code> <span class="badge-soon">${esc(t(c.category))}</span><small>${esc(t(c.description))}</small></span>
-          <label class="switch"><input type="checkbox" data-cmd-toggle="${esc(c.name)}" ${d.disabledCommands.has(c.name) ? "" : "checked"} ${demo ? "" : "disabled"}><span></span></label></div>`).join("")
-          || `<p>${t("Nenhum comando encontrado.")}</p>`}
-        ${demo ? "" : `<p><small>${t("Ativar/desativar comandos aguarda endpoint; catálogo somente leitura.")}</small></p>`}
+      const guild = state.guilds.find((g) => g.id === state.selectedGuildId);
+      const toggleAccess = commandToggleAccess({
+        demo,
+        canManage: demo || (guild ? guildAccess(guild).canManage : false),
+        readOnly: state.readOnly,
+      });
+      const commandCard = (c: CatalogCommand): string => {
+        const key = commandToggleKey(state.selectedGuildId, c.name);
+        const enabled = !d.disabledCommands.has(key);
+        const synonyms = commandSynonymsWithPrefix(c, d.prefix);
+        const kindLabel = c.kind === "slash" ? null
+          : c.kind === "context-user" ? "Menu de contexto do usuário"
+          : "Menu de contexto da mensagem";
+        return `<article class="card command-card">
+          <div class="command-card-head">
+            <h3><code>${esc(c.name)}</code></h3>
+            <label class="switch">
+              <input type="checkbox" data-cmd-toggle="${esc(c.name)}"
+                aria-label="${esc(t("Ativar ou desativar"))} ${esc(c.name)}"
+                ${enabled ? "checked" : ""} ${toggleAccess.enabled ? "" : "disabled"}>
+              <span></span>
+            </label>
+          </div>
+          <p>${esc(t(c.description))}</p>
+          ${synonyms.length ? `<p class="command-synonyms"><strong>${t("Sinônimos")}:</strong> ${
+            synonyms.map((syn) => `<code>${esc(syn)}</code>`).join(", ")}</p>` : ""}
+          <p class="command-badges">
+            ${kindLabel ? `<span class="badge-soon">${esc(t(kindLabel))}</span>` : ""}
+            ${c.pocket ? `<span class="badge-pocket">📱 ${t("Disponível na Sophia de Bolso")}</span>` : ""}
+            <span class="badge-soon">${esc(t(enabled ? "Ativado neste servidor" : "Desativado neste servidor"))}</span>
+          </p>
         </article>`;
+      };
+      return `<h2>⌨️ ${t("Comandos da Sophia")}</h2>
+        <p class="subtitle">${demo ? `🧪 ${t("Demonstração")} — ` : ""}${t("Controle quais comandos da Sophia estão disponíveis neste servidor.")}</p>
+        <article class="card command-intro">
+          <p>${t("Comandos desativados que estão disponíveis pela Sophia de Bolso (comandos no privado) ainda poderão ser usados neste servidor se a pessoa tiver a Sophia instalada na conta; sem a permissão de usar aplicativos externos no canal, a resposta aparece de forma efêmera.")}</p>
+          <h3>${t("Sem tempo? Pule diretamente para uma categoria!")}</h3>
+          <nav class="command-shortcuts" aria-label="${esc(t("Categorias de comandos"))}">
+            ${categories.map((c) => `<button type="button" data-cmd-category="${esc(c)}"
+              class="${c === d.commandCategory ? "active" : ""}"
+              ${c === d.commandCategory ? 'aria-current="true"' : ""}>${esc(t(c))}</button>`).join("")}
+          </nav>
+          <div class="filter-row">
+            <label for="cmdSearch">${t("Buscar")}
+              <input type="search" id="cmdSearch" value="${esc(d.commandQuery)}"
+                placeholder="/sophia ping, webhook, avatar…" autocomplete="off"></label>
+            <label for="cmdCategory">${t("Categoria")}
+              <select id="cmdCategory">${categories.map((c) =>
+                `<option value="${esc(c)}" ${c === d.commandCategory ? "selected" : ""}>${esc(t(c))}</option>`).join("")}</select></label>
+          </div>
+          <p role="status">${found.length} ${t("comando(s) encontrado(s)")}</p>
+          ${toggleAccess.enabled ? "" : `<p><small>🔒 ${esc(t(toggleAccess.reason ?? "Somente leitura"))}</small></p>`}
+        </article>
+        ${groups.map((group) => `<section class="command-group" aria-labelledby="cmd-cat-${esc(group.category)}">
+          <h3 id="cmd-cat-${esc(group.category)}">${esc(t(group.category))}</h3>
+          <div class="command-list">${group.commands.map(commandCard).join("")}</div>
+        </section>`).join("")
+          || `<article class="card"><p>${t("Nenhum comando encontrado.")}</p></article>`}`;
     }
     case "comandos-prefixo":
       return `<h2>➕ ${t("Comandos por Prefixo")}</h2><p class="subtitle">🧪 ${t("Demonstração")}.</p>
@@ -1134,17 +1184,21 @@ function bindExtra(id: string): void {
     input.focus(); input.setSelectionRange(pos, pos);
   });
   document.querySelector("#cmdCategory")?.addEventListener("change", (e) => {
-    // select mostra rótulo traduzido; volta para a chave PT-BR
-    const label = (e.target as HTMLSelectElement).value;
-    state.demo.commandCategory = ["Todas", ...new Set(COMMAND_CATALOG.map((c) => c.category))]
-      .find((c) => t(c) === label) ?? "Todas";
+    state.demo.commandCategory = (e.target as HTMLSelectElement).value;
     openExtra(id, EXTRA_LABELS[id] ?? id);
+  });
+  document.querySelectorAll<HTMLButtonElement>("[data-cmd-category]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      state.demo.commandCategory = btn.dataset.cmdCategory ?? "Todas";
+      openExtra(id, EXTRA_LABELS[id] ?? id);
+    });
   });
   document.querySelectorAll<HTMLInputElement>("[data-cmd-toggle]").forEach((input) => {
     input.addEventListener("change", () => {
       const name = input.dataset.cmdToggle ?? "";
-      if (input.checked) state.demo.disabledCommands.delete(name);
-      else state.demo.disabledCommands.add(name);
+      const key = commandToggleKey(state.selectedGuildId, name);
+      if (input.checked) state.demo.disabledCommands.delete(key);
+      else state.demo.disabledCommands.add(key);
       toast(`${name} ${input.checked ? t("ativado") : t("desativado")} (${t("demonstração")})`);
     });
   });
@@ -1421,6 +1475,7 @@ function openExtra(id: string, label: string): void {
     // Catálogo do produto (não é dado do servidor): pode exibir com back-end.
     $("#workspace").innerHTML = subfunctionBar(id) + extraDemoView(id);
     enhanceAccessibility($("#workspace"));
+    bindExtra(id);
     return;
   }
   if (state.mode === "demo") {

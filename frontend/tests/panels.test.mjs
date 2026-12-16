@@ -224,3 +224,54 @@ test("mapa das 35 funcionalidades e lógica das telas novas", () => {
   assert.equal(validReminder("Live", "2027-01-10 20:00"), true);
   assert.equal(validReminder("Oi", "amanhã"), false);
 });
+
+import {
+  COMMAND_CATALOG, COMMAND_CATEGORIES, commandSynonymsWithPrefix,
+  commandToggleAccess, commandToggleKey, groupCommandsByCategory,
+} from "../dist/app/panels.js";
+
+test("catálogo detalhado: referências, categorias, sinônimos e Bolso", () => {
+  const names = COMMAND_CATALOG.map((c) => c.name);
+  for (const name of [
+    "/sophia info", "/sophia ping", "/sophia clusters", "/sophia nerd",
+    "/sophia apelo", "/sophia convidar", "/webhook enviar simples",
+    "/webhook enviar json", "/webhook repostar", "/webhook editar json",
+    "/user avatar", "/user banner", "/user info",
+    "/expressions sticker add", "/expressions sticker remove",
+    "/expressions emoji add", "/expressions emoji remove",
+    "/servidor icone", "/servidor banner", "/servidor splash",
+    "/servidor info", "/servidor cargo info", "/servidor canal info",
+    "/emoji info", "/convite info", "/verificarmensagem url",
+    "/verificarmensagem arquivo", "/notificarmensagem",
+    "Ver avatar", "Ver informações", "Ver perfil",
+    "Ver figurinha da mensagem", "Salvar Mensagem (Enviar Aqui)",
+    "Salvar Mensagem (Enviar na DM)", "Transformar Menções em IDs",
+  ]) assert.ok(names.includes(name), name);
+  assert.equal(new Set(names).size, names.length);
+  const groups = groupCommandsByCategory(COMMAND_CATALOG);
+  assert.deepEqual(groups.map((g) => g.category), [...COMMAND_CATEGORIES]);
+  assert.equal(groups.reduce((n, g) => n + g.commands.length, 0), COMMAND_CATALOG.length);
+  const ping = COMMAND_CATALOG.find((c) => c.name === "/sophia ping");
+  assert.equal(ping.pocket, true);
+  assert.deepEqual(commandSynonymsWithPrefix(ping, "s!"), ["s!sophia ping", "s!ping"]);
+  assert.deepEqual(commandSynonymsWithPrefix(ping, "  "), ["s!sophia ping", "s!ping"]);
+  assert.equal(COMMAND_CATALOG.find((c) => c.name === "/webhook enviar json").pocket, false);
+  assert.equal(COMMAND_CATALOG.filter((c) => c.kind !== "slash").length, 7);
+  // Busca alcança sinônimo e ignora acento/caixa.
+  assert.ok(filterCommands("BOTINFO", "Todas").some((c) => c.name === "/sophia info"));
+  assert.ok(filterCommands("figurinha", "Menus de contexto").length >= 1);
+  assert.ok(filterCommands("icone", "Discord").some((c) => c.name === "/servidor icone"));
+});
+
+test("toggle de comando: RBAC por guild_id e demo em memória", () => {
+  assert.notEqual(commandToggleKey("111", "/ban"), commandToggleKey("222", "/ban"));
+  assert.equal(commandToggleAccess({ demo: true, canManage: false, readOnly: true }).enabled, true);
+  const member = commandToggleAccess({ demo: false, canManage: false, readOnly: false });
+  assert.equal(member.enabled, false);
+  assert.match(member.reason, /gestão/);
+  assert.equal(commandToggleAccess({ demo: false, canManage: true, readOnly: true }).reason,
+    "Somente leitura");
+  const manager = commandToggleAccess({ demo: false, canManage: true, readOnly: false });
+  assert.equal(manager.enabled, false);
+  assert.match(manager.reason, /aguarda endpoint/);
+});
