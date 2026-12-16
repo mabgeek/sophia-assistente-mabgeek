@@ -180,3 +180,19 @@ test("premium: valores vigentes e anual -20% calculado", () => {
   assert.equal(formatBrl(planAnnualTotal(completo)), "575,90");
   assert.equal(completo.recommended, true);
 });
+
+import { auditCsv, filterAudit, filterCommands, withinPlanLimit } from "../dist/app/panels.js";
+
+test("auditoria filtra e exporta CSV; comandos buscam por categoria", () => {
+  const rows = [
+    { id: "1", occurred_at: "2026-12-16", actor_name: "Rebeca", action: "config.update", target: "#geral", module: "config", details: {} },
+    { id: "2", occurred_at: "2026-12-16", actor_name: "AutoMod", action: "moderacao.ban", target: "@spam", module: "moderacao", details: {} },
+  ];
+  assert.equal(filterAudit(rows, "rebeca", "todos").length, 1);
+  assert.equal(filterAudit(rows, "", "moderacao").length, 1);
+  assert.match(auditCsv(rows), /"Rebeca","config\.update"/);
+  assert.ok(filterCommands("ban", "Moderação").some((c) => c.name === "/ban"));
+  assert.equal(filterCommands("", "Experiência").length, 2);
+  assert.equal(withinPlanLimit(5, 5), false);
+  assert.equal(withinPlanLimit(99, null), true);
+});

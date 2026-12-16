@@ -38,7 +38,9 @@ import {
   DAILY_REWARD, NOTIFICATION_OPTIONS, OAUTH_SCOPE_LABELS, SHOP_ITEMS,
   buyItem, claimDaily, guildAccess, loginAction, nextOnboardingStep,
   normalizeFavoriteGuildIds, onboardingCanFinish, shipScore,
-  PAYMENT_METHODS, PREMIUM_COMPARISON, PREMIUM_PLANS, formatBrl,
+  COMMAND_CATALOG, MODERATION_PANELS, PAYMENT_METHODS, PERMISSION_MATRIX,
+  PLAN_LIMITS, PREMIUM_COMPARISON, PREMIUM_PLANS, auditCsv, auditModuleOf,
+  filterAudit, filterCommands, formatBrl, withinPlanLimit, type AuditRow,
   guildInitials, planAnnualTotal, planMonthlyPrice, sortFavoritesFirst,
   toggleFavoriteGuildId, type BillingCycle,
   visibleModuleIds, visibleServerNav, visibleSubfunctions, type OnboardingStep,
@@ -136,6 +138,19 @@ interface DemoState {
   memberCounter: { channel: string; template: string };
   lootClaimed: boolean;
   sessions: Array<{ id: string; device_label: string; current: boolean; last_seen_at: number }>;
+  disabledCommands: Set<string>;
+  commandQuery: string;
+  commandCategory: string;
+  auditQuery: string;
+  auditModule: string;
+  reasons: string[];
+  punishments: Array<{ member: string; type: string; reason: string; when: string }>;
+  levelRoles: Array<{ level: number; role: string }>;
+  levelMessage: string;
+  xpResetDone: boolean;
+  socialAlerts: Array<{ platform: string; account: string; channel: string; message: string; on: boolean }>;
+  dreams: number;
+  trinkets: Array<{ name: string; price: number; owned: boolean }>;
 }
 
 const state = {
@@ -179,6 +194,33 @@ const state = {
     customCommands: [{ name: "regras", reply: "Leia as regras em #regras 📜" }],
     memberCounter: { channel: "#contador", template: "👥 Somos {total} membros!" },
     lootClaimed: false,
+    disabledCommands: new Set(),
+    commandQuery: "",
+    commandCategory: "Todas",
+    auditQuery: "",
+    auditModule: "todos",
+    reasons: ["Spam", "Link suspeito", "Linguagem ofensiva", "Flood"],
+    punishments: [
+      { member: "@tech_user", type: "Aviso", reason: "Spam", when: "hoje, 14:32" },
+      { member: "@link_spam", type: "Silêncio 10min", reason: "Link suspeito", when: "hoje, 13:05" },
+    ],
+    levelRoles: [
+      { level: 5, role: "🌱 Iniciante" }, { level: 10, role: "⭐ Veterano" },
+      { level: 25, role: "👑 Lenda" },
+    ],
+    levelMessage: "🎉 {usuario} subiu para o nível {nivel}!",
+    xpResetDone: false,
+    dreams: 1250,
+    trinkets: [
+      { name: "🧸 Corujinha de pelúcia", price: 300, owned: false },
+      { name: "🎩 Chapéu de festa", price: 150, owned: true },
+      { name: "🔮 Bola de cristal", price: 800, owned: false },
+      { name: "🪄 Varinha de estrelas", price: 500, owned: false },
+    ],
+    socialAlerts: [
+      { platform: "YouTube", account: "@MABGEEK", channel: "#anuncios", message: "📺 Vídeo novo de {conta}: {titulo} {link}", on: true },
+      { platform: "Twitch", account: "mabgeek", channel: "#anuncios", message: "🔴 {conta} está ao vivo: {titulo} {link}", on: true },
+    ],
     sessions: [
       { id: "demo-atual", device_label: "Chrome · Windows", current: true, last_seen_at: Date.now() / 1000 },
       { id: "demo-celular", device_label: "Safari · iPhone", current: false, last_seen_at: Date.now() / 1000 - 86400 },
@@ -552,6 +594,7 @@ const EXTRA_SECTIONS: Array<{ title: string; items: Array<[string, string, strin
     ["premium-pessoal", "💎", "Premium pessoal"],
     ["sophia-de-bolso", "📱", "Sophia de Bolso"],
     ["dispositivos-sessoes", "🔐", "Dispositivos e sessões"],
+    ["sair", "🚪", "Sair"],
   ]},
   { title: "Estrelas da Sophia", items: [
     ["lojinha", "🛍️", "Lojinha de Estrelas"],
@@ -626,7 +669,7 @@ function renderSideMenu(): void {
   const extras = EXTRA_SECTIONS.map((section) => `
     <p class="side-section">${esc(t(section.title))}</p>
     ${section.items.map(([id, icon, label]) =>
-      `<button data-extra="${id}" class="${id === state.currentExtraId ? "active" : ""}" ${id === state.currentExtraId ? 'aria-current="page"' : ""}>${icon} ${esc(t(label))}${["notificacoes", "insignias", "colecoes"].includes(id) ? ` <span class="badge-new">${t("NOVO!")}</span>` : ""}${state.mode === "auth" && !["seus-servidores", "premium-pessoal", "dispositivos-sessoes"].includes(id) ? ` <span class="badge-soon">${t("em breve")}</span>` : ""}</button>`).join("")}`).join("");
+      `<button data-extra="${id}" class="${id === state.currentExtraId ? "active" : ""}" ${id === state.currentExtraId ? 'aria-current="page"' : ""}>${icon} ${esc(t(label))}${["notificacoes", "insignias", "colecoes"].includes(id) ? ` <span class="badge-new">${t("NOVO!")}</span>` : ""}${state.mode === "auth" && !["seus-servidores", "premium-pessoal", "dispositivos-sessoes", "sair"].includes(id) ? ` <span class="badge-soon">${t("em breve")}</span>` : ""}</button>`).join("")}`).join("");
   const footer = `
     <div class="side-footer">
       <button class="side-user" data-session aria-label="${esc(t("Sessão do portal"))}">
@@ -646,6 +689,10 @@ const SERVER_EXTRA_LABELS: Record<string, string> = {
   "canais-comandos": "Canais de Comandos",
   "comandos-personalizados": "Comandos Personalizados",
   "contador-membros": "Contador de Membros",
+  "experiencia": "Experiência",
+  "alertas-sociais": "Alertas Sociais",
+  "eventos-sophia": "Eventos da Sophia",
+  "loja-bugigangas": "Loja de Bugigangas",
 };
 const EXTRA_LABELS: Record<string, string> = {
   ...Object.fromEntries(
@@ -746,14 +793,28 @@ function extraDemoView(id: string): string {
         <article class="card"><p class="metric">⭐ ${d.stars}</p>
         <p>${t("Recompensas da comunidade guardadas no baú deste servidor.")}</p>
         <button class="btn btn-pink" id="claimLoot" ${d.lootClaimed ? "disabled" : ""}>${d.lootClaimed ? t("Baú já aberto hoje ✅") : t("Abrir baú (+150 Estrelas)")}</button></article>`;
-    case "comandos-sophia":
-      return `<h2>⌨️ ${t("Comandos da Sophia")}</h2><p class="subtitle">${t("Catálogo de comandos da Sophia neste servidor.")}</p>
-        <div class="cards">${COMMANDS.map(([c, desc]) => `<article class="card"><h3>${esc(c)}</h3><p>${esc(t(desc))}</p></article>`).join("")}</div>`;
+    case "comandos-sophia": {
+      const categories = ["Todas", ...new Set(COMMAND_CATALOG.map((c) => c.category))];
+      const found = filterCommands(d.commandQuery, d.commandCategory);
+      const demo = state.mode === "demo";
+      return `<h2>⌨️ ${t("Comandos da Sophia")}</h2>
+        <p class="subtitle">${demo ? `🧪 ${t("Demonstração")} — ` : ""}${t("Catálogo de comandos da Sophia neste servidor.")}</p>
+        <article class="card"><div class="filter-row">
+          <label>${t("Buscar")}<input type="search" id="cmdSearch" value="${esc(d.commandQuery)}" placeholder="/ban, cargo…"></label>
+          <label>${t("Categoria")}<select id="cmdCategory">${categories.map((c) =>
+            `<option ${c === d.commandCategory ? "selected" : ""}>${esc(t(c))}</option>`).join("")}</select></label>
+        </div>
+        ${found.map((c) => `<div class="row row-soft"><span><code>${esc(c.name)}</code> <span class="badge-soon">${esc(t(c.category))}</span><small>${esc(t(c.description))}</small></span>
+          <label class="switch"><input type="checkbox" data-cmd-toggle="${esc(c.name)}" ${d.disabledCommands.has(c.name) ? "" : "checked"} ${demo ? "" : "disabled"}><span></span></label></div>`).join("")
+          || `<p>${t("Nenhum comando encontrado.")}</p>`}
+        ${demo ? "" : `<p><small>${t("Ativar/desativar comandos aguarda endpoint; catálogo somente leitura.")}</small></p>`}
+        </article>`;
+    }
     case "comandos-prefixo":
       return `<h2>➕ ${t("Comandos por Prefixo")}</h2><p class="subtitle">🧪 ${t("Demonstração")}.</p>
         <article class="card"><label for="prefixInput">${t("Prefixo do servidor")}</label>
         <input type="text" id="prefixInput" value="${esc(d.prefix)}" maxlength="5">
-        <p>${t("Exemplo")}: <code>${esc(d.prefix)}ajuda</code> · ${t("comandos de barra (/) continuam funcionando.")}</p>
+        <p>${t("Prévia")}: <code id="prefixPreview">${esc(d.prefix)}ajuda</code> · ${t("comandos de barra (/) continuam funcionando.")}</p>
         <button class="btn btn-pink" id="savePrefix">${t("Salvar prefixo")}</button></article>`;
     case "canais-comandos": {
       const channels = ["#geral", "#comandos", "#anuncios", "#suporte"];
@@ -762,23 +823,111 @@ function extraDemoView(id: string): string {
         <article class="card">${channels.map((ch) =>
           demoSwitch(`cmdchan-${ch}`, ch, t(d.commandChannels.has(ch) ? "Comandos liberados" : "Comandos bloqueados"))).join("")}</article>`;
     }
-    case "comandos-personalizados":
+    case "comandos-personalizados": {
+      const limit = PLAN_LIMITS.gratis.customCommands;
+      const full = !withinPlanLimit(d.customCommands.length, limit);
       return `<h2>&lt;/&gt; ${t("Comandos Personalizados")}</h2><p class="subtitle">🧪 ${t("Demonstração")}.</p>
-        <div class="panel-grid"><article class="card"><h3>${t("Comandos criados")} (${d.customCommands.length})</h3>
-          ${d.customCommands.map((c) => `<div class="row row-soft"><span><code>/${esc(c.name)}</code><small>${esc(c.reply)}</small></span></div>`).join("")}
+        <div class="panel-grid"><article class="card"><h3>${t("Comandos criados")} (${d.customCommands.length}/${limit} ${t("no plano Grátis")})</h3>
+          ${d.customCommands.map((c, i) => `<div class="row row-soft"><span><code>/${esc(c.name)}</code><small>${esc(c.reply)}</small></span>
+            <span><button class="btn btn-ghost" data-custom-edit="${i}">✏️</button>
+            <button class="btn btn-ghost" data-custom-delete="${i}" aria-label="${esc(t("Excluir"))} /${esc(c.name)}">🗑️</button></span></div>`).join("")}
+          ${full ? `<p>⚠️ ${t("Limite do plano Grátis atingido; Premium libera mais comandos.")}</p>` : ""}
           </article>
           <article class="card"><h3>${t("Criar comando")}</h3>
           <label for="customName">${t("Nome do comando")}</label><input type="text" id="customName" placeholder="Ex.: site">
           <label for="customReply">${t("Resposta da Sophia")}</label><textarea id="customReply" rows="3"></textarea>
-          <button class="btn btn-pink" id="createCustom">${t("Criar comando")}</button></article></div>`;
+          <button class="btn btn-pink" id="createCustom" ${full ? "disabled" : ""}>${t("Criar comando")}</button></article></div>`;
+    }
     case "contador-membros":
       return `<h2>🔢 ${t("Contador de Membros")}</h2><p class="subtitle">🧪 ${t("Demonstração")}.</p>
+        <p class="subtitle">${t("Plano Grátis")}: 1/${PLAN_LIMITS.gratis.memberCounters} ${t("contador")} · Básico: ${PLAN_LIMITS.basico.memberCounters} · Completo: ${t("Ilimitado")}</p>
         <div class="panel-grid"><article class="card">
           <label for="counterChannel">${t("Canal do contador")}</label><input type="text" id="counterChannel" value="${esc(d.memberCounter.channel)}">
           <label for="counterTemplate">${t("Modelo da mensagem")}</label><input type="text" id="counterTemplate" value="${esc(d.memberCounter.template)}">
           <button class="btn btn-pink" id="saveCounter">${t("Salvar contador")}</button></article>
           <article class="card"><h3>${t("Prévia")}</h3><div class="embed"><span class="tag">Sophia · BOT</span>
           <p>${esc(d.memberCounter.template.replaceAll("{total}", "1.284"))}</p></div></article></div>`;
+    case "experiencia":
+      return `<h2>🌟 ${t("Experiência")}</h2><p class="subtitle">🧪 ${t("Demonstração")} — ${t("XP por mensagens e em call, unificados.")}</p>
+        <div class="panel-grid">
+        <article class="card"><h3>${t("Recompensas de XP")}</h3>
+          ${demoSwitch("xp-messages", "XP por mensagens", "XP ao conversar nos canais.")}
+          ${demoSwitch("xp-voice", "XP em call", "XP por tempo em canais de voz.")}
+          <label>${t("XP por mensagem")}</label><input type="number" value="15" min="1">
+          <label>${t("XP por minuto em call")}</label><input type="number" value="5" min="1">
+          <h4>${t("Cargos por nível")} (${d.levelRoles.length}/${PLAN_LIMITS.gratis.levelRoles} ${t("no plano Grátis")})</h4>
+          ${d.levelRoles.map((r) => `<div class="row row-soft"><span>${t("Nível")} ${r.level}<small>${esc(r.role)}</small></span></div>`).join("")}
+        </article>
+        <article class="card"><h3>${t("Bônus e multiplicadores")}</h3>
+          <label>${t("Multiplicador em call")}</label><select class="inline"><option>1×</option><option>1,5×</option><option>2×</option></select>
+          <label>${t("Cargo com bônus")}</label><select class="inline"><option>@Premium</option><option>@Veterano</option></select>
+          <h4>${t("Bloqueios")}</h4>
+          ${demoSwitch("xp-block-channel", "Bloquear XP em #off-topic", "Canal sem ganho de XP.")}
+          ${demoSwitch("xp-block-role", "Bloquear XP do cargo @Bot", "Cargo sem ganho de XP.")}
+        </article>
+        <article class="card"><h3>${t("Mensagem ao subir de nível")}</h3>
+          <label>${t("Modelo")} ({usuario}, {nivel})</label>
+          <input type="text" id="levelMessage" value="${esc(d.levelMessage)}">
+          <div class="embed"><span class="tag">Sophia · BOT</span>
+          <p id="levelPreview">${esc(d.levelMessage.replaceAll("{usuario}", "@novo-membro").replaceAll("{nivel}", "10"))}</p></div>
+          <button class="btn btn-pink" id="saveLevelMessage">${t("Salvar mensagem")}</button>
+        </article>
+        <article class="card"><h3>⚠️ ${t("Resetar XP")}</h3>
+          <p>${t("Apaga o XP e os níveis de todos os membros. Não tem volta.")}</p>
+          <label>${t("Digite RESETAR para confirmar")}</label>
+          <input type="text" id="xpResetConfirm" placeholder="RESETAR" ${d.xpResetDone ? "disabled" : ""}>
+          <button class="btn btn-pink" id="xpReset" disabled>${d.xpResetDone ? t("XP resetado (demonstração) ✅") : t("Resetar XP de todos")}</button>
+        </article></div>`;
+    case "alertas-sociais": {
+      const limit = 1;
+      const full = !withinPlanLimit(d.socialAlerts.length, limit);
+      return `<h2>📣 ${t("Alertas Sociais")}</h2>
+        <p class="subtitle">🧪 ${t("Demonstração")} — YouTube, Twitch e Bluesky.</p>
+        <p class="subtitle">${t("Plano Grátis")}: ${d.socialAlerts.length}/${limit} ${t("canal social")} · Básico: 5 · Completo: ${t("Ilimitado")}</p>
+        <div class="panel-grid">
+        <article class="card"><h3>${t("Contas conectadas")}</h3>
+          ${d.socialAlerts.map((a, i) => `<div class="row row-soft"><span>${a.platform === "YouTube" ? "📺" : a.platform === "Twitch" ? "🔴" : "🦋"} ${esc(a.platform)} · ${esc(a.account)}
+            <small>${t("Destino")}: ${esc(a.channel)} — ${esc(a.message.replaceAll("{conta}", a.account).replaceAll("{titulo}", "…").replaceAll("{link}", ""))}</small></span>
+            <label class="switch"><input type="checkbox" data-social-toggle="${i}" ${a.on ? "checked" : ""}><span></span></label></div>`).join("")}
+          ${full ? `<p>⚠️ ${t("Limite do plano Grátis atingido; Premium libera mais contas.")}</p>` : ""}
+        </article>
+        <article class="card"><h3>${t("Adicionar conta")}</h3>
+          <label>${t("Plataforma")}</label><select class="inline" id="socialPlatform">
+            <option>YouTube</option><option>Twitch</option><option>Bluesky</option></select>
+          <label>${t("Conta")}</label><input type="text" id="socialAccount" placeholder="@canal">
+          <label>${t("Canal de destino")}</label><select class="inline" id="socialChannel">
+            <option>#anuncios</option><option>#geral</option><option>#lives</option></select>
+          <label>${t("Mensagem")} ({conta}, {titulo}, {link})</label>
+          <input type="text" id="socialMessage" value="📣 {conta} postou: {titulo} {link}">
+          <div class="embed"><span class="tag">Sophia · BOT</span><p id="socialPreview"></p></div>
+          <button class="btn btn-pink" id="addSocial" ${full ? "disabled" : ""}>${t("Adicionar conta")}</button>
+        </article></div>`;
+    }
+    case "eventos-sophia":
+      return `<h2>🎉 ${t("Eventos da Sophia")}</h2><p class="subtitle">🧪 ${t("Demonstração")}.</p>
+        <div class="panel-grid">
+        <article class="card"><h3>${t("Reações do evento")}</h3>
+          ${demoSwitch("event-reactions", "Reagir a mensagens", "A Sophia reage com emojis em mensagens do canal.")}
+          <label>${t("Emojis")}</label><input type="text" value="🦉 ⭐ 🎉">
+          ${demoSwitch("event-mentions", "Responder a menções", "Frases divertidas ao ser mencionada.")}
+        </article>
+        <article class="card"><h3>🎁 ${t("Drops")}</h3>
+          ${demoSwitch("event-drops", "Drops de Estrelas", "Presentes aleatórios para quem pegar primeiro.")}
+          <label>${t("Canal dos drops")}</label><select class="inline"><option>#geral</option><option>#eventos</option></select>
+          <label>${t("Frequência")}</label><select class="inline">
+            <option>${t("A cada 2 horas")}</option><option>${t("A cada 6 horas")}</option><option>${t("1× por dia")}</option></select>
+          <label>${t("Valor do drop (Estrelas)")}</label><input type="number" value="50" min="1">
+          <button class="btn btn-pink" data-demo-toast="Eventos salvos (demonstração) ✅">${t("Salvar eventos")}</button>
+        </article></div>`;
+    case "loja-bugigangas":
+      return `<h2>🧸 ${t("Loja de Bugigangas")}</h2>
+        <p class="subtitle">🧪 ${t("Demonstração")} — ${t("seu saldo")}: <strong>💭 ${d.dreams} ${t("Sonhos")}</strong></p>
+        <div class="panel-grid">${d.trinkets.map((item, i) => `
+          <article class="card"><h3>${esc(item.name)}</h3>
+          <p class="price">💭 ${item.price} <span>${t("Sonhos")}</span></p>
+          <button class="btn ${item.owned ? "btn-ghost" : "btn-pink"}" data-trinket="${i}" ${item.owned ? "disabled" : ""}>
+            ${item.owned ? t("Já é seu ✅") : t("Comprar com Sonhos")}</button></article>`).join("")}
+        </div>`;
     default:
       return `<h2>${esc(EXTRA_LABELS[id] ?? id)}</h2><p class="subtitle">🧪 Demonstração.</p>`;
   }
@@ -851,6 +1000,108 @@ function bindExtra(id: string): void {
     toast("Chave de demonstração gerada 🔑");
     openExtra(id, EXTRA_LABELS[id] ?? id);
   });
+  document.querySelector("#cmdSearch")?.addEventListener("input", (e) => {
+    state.demo.commandQuery = (e.target as HTMLInputElement).value;
+    const pos = (e.target as HTMLInputElement).selectionStart;
+    openExtra(id, EXTRA_LABELS[id] ?? id);
+    const input = $<HTMLInputElement>("#cmdSearch");
+    input.focus(); input.setSelectionRange(pos, pos);
+  });
+  document.querySelector("#cmdCategory")?.addEventListener("change", (e) => {
+    // select mostra rótulo traduzido; volta para a chave PT-BR
+    const label = (e.target as HTMLSelectElement).value;
+    state.demo.commandCategory = ["Todas", ...new Set(COMMAND_CATALOG.map((c) => c.category))]
+      .find((c) => t(c) === label) ?? "Todas";
+    openExtra(id, EXTRA_LABELS[id] ?? id);
+  });
+  document.querySelectorAll<HTMLInputElement>("[data-cmd-toggle]").forEach((input) => {
+    input.addEventListener("change", () => {
+      const name = input.dataset.cmdToggle ?? "";
+      if (input.checked) state.demo.disabledCommands.delete(name);
+      else state.demo.disabledCommands.add(name);
+      toast(`${name} ${input.checked ? t("ativado") : t("desativado")} (${t("demonstração")})`);
+    });
+  });
+  document.querySelector("#prefixInput")?.addEventListener("input", (e) => {
+    const el = $("#prefixPreview");
+    if (el) el.textContent = `${(e.target as HTMLInputElement).value || "s!"}ajuda`;
+  });
+  document.querySelectorAll<HTMLElement>("[data-custom-delete]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      state.demo.customCommands.splice(Number(btn.dataset.customDelete), 1);
+      toast("Comando excluído (demonstração) 🗑️");
+      openExtra(id, EXTRA_LABELS[id] ?? id);
+    });
+  });
+  document.querySelectorAll<HTMLElement>("[data-custom-edit]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const cmd = state.demo.customCommands[Number(btn.dataset.customEdit)];
+      if (!cmd) return;
+      $<HTMLInputElement>("#customName").value = cmd.name;
+      $<HTMLTextAreaElement>("#customReply").value = cmd.reply;
+      state.demo.customCommands.splice(Number(btn.dataset.customEdit), 1);
+      toast("Editando comando: salve para aplicar (demonstração).");
+    });
+  });
+  document.querySelector("#levelMessage")?.addEventListener("input", (e) => {
+    const el = $("#levelPreview");
+    if (el) el.textContent = (e.target as HTMLInputElement).value
+      .replaceAll("{usuario}", "@novo-membro").replaceAll("{nivel}", "10");
+  });
+  document.querySelector("#saveLevelMessage")?.addEventListener("click", () => {
+    state.demo.levelMessage = $<HTMLInputElement>("#levelMessage").value;
+    toast("Mensagem de nível salva (demonstração) ✅");
+  });
+  document.querySelector("#xpResetConfirm")?.addEventListener("input", (e) => {
+    $<HTMLButtonElement>("#xpReset").disabled =
+      (e.target as HTMLInputElement).value.trim() !== "RESETAR";
+  });
+  document.querySelector("#xpReset")?.addEventListener("click", () => {
+    state.demo.xpResetDone = true;
+    toast("XP resetado (demonstração) 🌟");
+    openExtra(id, EXTRA_LABELS[id] ?? id);
+  });
+  const socialPreview = () => {
+    const el = $("#socialPreview");
+    if (el) el.textContent = $<HTMLInputElement>("#socialMessage").value
+      .replaceAll("{conta}", $<HTMLInputElement>("#socialAccount").value || "@canal")
+      .replaceAll("{titulo}", "Live de hoje!")
+      .replaceAll("{link}", "https://…");
+  };
+  ["#socialMessage", "#socialAccount"].forEach((sel) =>
+    document.querySelector(sel)?.addEventListener("input", socialPreview));
+  socialPreview();
+  document.querySelectorAll<HTMLInputElement>("[data-social-toggle]").forEach((input) => {
+    input.addEventListener("change", () => {
+      const alert = state.demo.socialAlerts[Number(input.dataset.socialToggle)];
+      if (alert) alert.on = input.checked;
+      toast(`Alerta ${input.checked ? t("ativado") : t("desativado")} (${t("demonstração")})`);
+    });
+  });
+  document.querySelector("#addSocial")?.addEventListener("click", () => {
+    const account = $<HTMLInputElement>("#socialAccount").value.trim();
+    if (!account) { toast("Informe a conta."); return; }
+    state.demo.socialAlerts.push({
+      platform: $<HTMLSelectElement>("#socialPlatform").value,
+      account,
+      channel: $<HTMLSelectElement>("#socialChannel").value,
+      message: $<HTMLInputElement>("#socialMessage").value,
+      on: true,
+    });
+    toast("Conta adicionada (demonstração) 📣");
+    openExtra(id, EXTRA_LABELS[id] ?? id);
+  });
+  document.querySelectorAll<HTMLElement>("[data-trinket]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const item = state.demo.trinkets[Number(btn.dataset.trinket)];
+      if (!item || item.owned) return;
+      if (state.demo.dreams < item.price) { toast("Sonhos insuficientes 💭"); return; }
+      state.demo.dreams -= item.price;
+      item.owned = true;
+      toast(`${item.name} comprado com Sonhos (demonstração) 🧸`);
+      openExtra(id, EXTRA_LABELS[id] ?? id);
+    });
+  });
   document.querySelector("#claimLoot")?.addEventListener("click", () => {
     if (state.demo.lootClaimed) return;
     state.demo.lootClaimed = true;
@@ -869,6 +1120,9 @@ function bindExtra(id: string): void {
     const name = $<HTMLInputElement>("#customName").value.trim().replace(/^\//, "");
     const reply = $<HTMLTextAreaElement>("#customReply").value.trim();
     if (!name || !reply) { toast("Informe nome e resposta do comando."); return; }
+    if (!withinPlanLimit(state.demo.customCommands.length, PLAN_LIMITS.gratis.customCommands)) {
+      toast("Limite do plano Grátis atingido."); return;
+    }
     state.demo.customCommands.unshift({ name, reply });
     toast("Comando criado (demonstração) ✅");
     openExtra(id, EXTRA_LABELS[id] ?? id);
@@ -1027,6 +1281,7 @@ async function confirmRevoke(): Promise<void> {
 function openExtra(id: string, label: string): void {
   if (id === "seus-servidores") { chooseServer(); return; }
   if (id === "premium-pessoal") { void openModule("plano"); return; }
+  if (id === "sair") { void logout(); return; }
   if (id === "dispositivos-sessoes") {
     state.currentExtraId = id;
     pendingRevoke = null;
@@ -1210,6 +1465,8 @@ async function openModule(moduleId: ModuleId, subId: string | null = null): Prom
     enhanceAccessibility(workspace);
     bindDemo(moduleId);
     if (moduleId === "plano") bindPremium(() => void openModule("plano"));
+  if (moduleId === "registros") bindAudit(lastAuditRows, () => void openModule("registros"));
+    if (moduleId === "registros") bindAudit(DEMO_AUDIT, () => void openModule("registros"));
     return;
   }
 
@@ -1272,6 +1529,7 @@ function emptyState(label: string, reason?: string): string {
 }
 
 let billingCycle: BillingCycle = "mensal";
+let lastAuditRows: AuditRow[] = [];
 
 function premiumView(demo: boolean): string {
   const toggle = `<div class="billing-toggle" role="group" aria-label="${esc(t("Período de cobrança"))}">
@@ -1302,7 +1560,22 @@ function premiumView(demo: boolean): string {
       <div class="table-wrap"><table class="compare-table">
         <thead><tr><th scope="col">${t("Recurso")}</th><th scope="col">${t("Grátis")}</th>
         <th scope="col">${t("Básico")}</th><th scope="col">${t("Completo")}</th></tr></thead>
-        <tbody>${rows}</tbody></table></div></article>`;
+        <tbody>${rows}</tbody></table></div></article>
+    <div class="panel-grid">
+      <article class="card"><h3>🔑 ${t("Ativar chave Premium")}</h3>
+        <label>${t("Chave")}</label><input type="text" id="premiumKey" placeholder="SOPHIA-XXXX-XXXX" ${demo ? "" : "disabled"}>
+        <button class="btn btn-pink" id="activateKey" ${demo ? "" : "disabled"}>${t("Ativar chave")}</button>
+        <p><small>${demo ? t("Demonstração: qualquer chave ativa o Completo por 30 dias, sem cobrança.")
+          : t("Ativação de chaves aguarda endpoint; somente o dono gerencia o Premium.")}</small></p>
+        <p id="keyStatus"></p></article>
+      <article class="card"><h3>🏅 ${t("Insígnia personalizada")}</h3>
+        <label>${t("Texto da insígnia")}</label><input type="text" id="badgeText" value="⭐ Premium" ${demo ? "" : "disabled"}>
+        <p>${t("Prévia")}: <span class="badge-new" id="badgePreview">⭐ Premium</span></p></article>
+      <article class="card"><h3>🎁 ${t("Benefícios ativos")}</h3>
+        <p>💭 ${t("Multiplicador da recompensa diária")}: <strong>2×</strong> (${t("Completo")})</p>
+        <p>⭐ ${t("Drops da Sophia")}: <strong>${t("ligados")}</strong></p>
+        <p>🛍️ ${t("Dias sem taxas na lojinha")}: <strong>30 ${t("dias/mês")}</strong></p></article>
+    </div>`;
 }
 
 function bindPremium(rerender: () => void): void {
@@ -1312,12 +1585,91 @@ function bindPremium(rerender: () => void): void {
       rerender();
     });
   });
+  $("#activateKey")?.addEventListener("click", () => {
+    const key = $<HTMLInputElement>("#premiumKey").value.trim();
+    if (!key) { toast("Informe a chave Premium."); return; }
+    const until = new Date(Date.now() + 30 * 86400000).toLocaleDateString(currentLocale);
+    const el = $("#keyStatus");
+    if (el) el.innerHTML = `✅ ${t("Premium Completo ativo até")} <strong>${esc(until)}</strong> (${t("demonstração")})`;
+    toast("Chave ativada (demonstração) 🔑");
+  });
+  $("#badgeText")?.addEventListener("input", (e) => {
+    const el = $("#badgePreview");
+    if (el) el.textContent = (e.target as HTMLInputElement).value || "⭐ Premium";
+  });
   document.querySelectorAll<HTMLElement>("[data-buy-plan]").forEach((btn) => {
     btn.addEventListener("click", () => {
       const plan = PREMIUM_PLANS.find((p) => p.id === btn.dataset.buyPlan);
       toast(`${t("Compra de demonstração")}: ${t(plan?.label ?? "")} ${t(billingCycle)} — ${t("nenhuma cobrança foi feita")} 🧪`);
     });
   });
+}
+
+const DEMO_AUDIT: AuditRow[] = [
+  { id: "a1", occurred_at: "2026-12-16 14:32", actor_name: "AutoMod", action: "moderacao.spam_removido", target: "@tech_user", module: "moderacao", details: { canal: "#geral", motivo: "Spam" } },
+  { id: "a2", occurred_at: "2026-12-16 13:05", actor_name: "Sophia", action: "comunidade.painel_publicado", target: "#pegar-cargos", module: "comunidade", details: { pares: 4 } },
+  { id: "a3", occurred_at: "2026-12-16 11:48", actor_name: "Rebeca", action: "config.boas_vindas", target: "#boas-vindas", module: "config", details: { campo: "welcome_title" } },
+  { id: "a4", occurred_at: "2026-12-16 10:20", actor_name: "Dohko", action: "auth.sessao_revogada", target: "dispositivo", module: "auth", details: { atual: false } },
+];
+
+function auditView(rows: AuditRow[], demo: boolean): string {
+  const modules = ["todos", ...new Set(rows.map((r) => r.module))];
+  const filtered = filterAudit(rows, state.demo.auditQuery, state.demo.auditModule);
+  return `<h2>🔭 ${t("Registro de Auditoria")}</h2>
+    <p class="subtitle">${demo ? `🧪 ${t("Demonstração")} — ` : ""}${t("Quem fez o quê, onde e quando neste servidor.")}</p>
+    <article class="card">
+      <div class="filter-row">
+        <label>${t("Buscar")}<input type="search" id="auditSearch" value="${esc(state.demo.auditQuery)}" placeholder="${esc(t("quem, ação ou alvo"))}"></label>
+        <label>${t("Módulo")}<select id="auditModule">${modules.map((m) =>
+          `<option value="${esc(m)}" ${m === state.demo.auditModule ? "selected" : ""}>${esc(m === "todos" ? t("Todos") : m)}</option>`).join("")}</select></label>
+        <button class="btn btn-ghost" id="auditExport">⬇️ ${t("Exportar CSV")}</button>
+      </div>
+      <div class="table-wrap"><table class="compare-table">
+        <thead><tr><th scope="col">${t("Data")}</th><th scope="col">${t("Quem")}</th>
+        <th scope="col">${t("Ação")}</th><th scope="col">${t("Alvo")}</th>
+        <th scope="col">${t("Módulo")}</th><th scope="col">${t("Detalhe")}</th></tr></thead>
+        <tbody>${filtered.map((r) => `<tr><td>${esc(r.occurred_at)}</td><td>${esc(r.actor_name)}</td>
+          <td><code>${esc(r.action)}</code></td><td>${esc(r.target)}</td><td>${esc(r.module)}</td>
+          <td><details><summary>${t("Ver")}</summary><pre>${esc(JSON.stringify(r.details, null, 2))}</pre></details></td></tr>`).join("")
+          || `<tr><td colspan="6">${t("Nenhum evento encontrado.")}</td></tr>`}</tbody>
+      </table></div>
+      <p><small>${filtered.length} ${t("evento(s)")} · ${t("somente leitura; exportar baixa apenas o que está na tela.")}</small></p>
+    </article>`;
+}
+
+function bindAudit(rows: AuditRow[], rerender: () => void): void {
+  $("#auditSearch")?.addEventListener("input", (e) => {
+    state.demo.auditQuery = (e.target as HTMLInputElement).value;
+    const pos = (e.target as HTMLInputElement).selectionStart;
+    rerender();
+    const input = $<HTMLInputElement>("#auditSearch");
+    input.focus(); input.setSelectionRange(pos, pos);
+  });
+  $("#auditModule")?.addEventListener("change", (e) => {
+    state.demo.auditModule = (e.target as HTMLSelectElement).value;
+    rerender();
+  });
+  $("#auditExport")?.addEventListener("click", () => {
+    const blob = new Blob([auditCsv(filterAudit(rows, state.demo.auditQuery, state.demo.auditModule))],
+      { type: "text/csv;charset=utf-8" });
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = "auditoria-sophia.csv";
+    a.click();
+    URL.revokeObjectURL(a.href);
+  });
+}
+
+function permissionMatrixView(): string {
+  const cell = (ok: boolean) => ok ? "✅" : "—";
+  return `<article class="card"><h3>🔐 ${t("Matriz perfil × funcionalidade")}</h3>
+    <div class="table-wrap"><table class="compare-table">
+    <thead><tr><th scope="col">${t("Funcionalidade")}</th><th scope="col">${t("Dono")}</th>
+    <th scope="col">${t("Administrador")}</th><th scope="col">${t("Moderador")}</th><th scope="col">${t("Membro")}</th></tr></thead>
+    <tbody>${PERMISSION_MATRIX.map((r) => `<tr><th scope="row">${esc(t(r.feature))}</th>
+      <td>${cell(r.dono)}</td><td>${cell(r.admin)}</td><td>${cell(r.moderador)}</td><td>${cell(r.membro)}</td></tr>`).join("")}</tbody>
+    </table></div>
+    <p><small>${t("Leitura da matriz; a escrita segue o RBAC do servidor por guild_id (401/403 = somente leitura).")}</small></p></article>`;
 }
 
 function realView<M extends ModuleId>(
@@ -1381,7 +1733,7 @@ function realView<M extends ModuleId>(
           <p>🔒 Acesso: <strong>dono, Administrador ou Gerenciar servidor</strong>, com a Sophia presente (${d.sophia_present ? "sim" : "não"}).</p>
           <p>🛡️ Escritas exigem CSRF da sessão: <strong>${d.csrf_required_for_writes ? "sim" : "não"}</strong>. Sem sessão ou sem permissão, o painel fica somente leitura.</p>
           <p>Sessão persistente rolante de 7 dias no servidor; tokens do Discord nunca vão para o navegador.</p>
-        </article>`;
+        </article>` + permissionMatrixView();
     }
     case "engajamento": {
       const d = data as EngajamentoData;
@@ -1403,11 +1755,14 @@ function realView<M extends ModuleId>(
     }
     case "registros": {
       const d = data as RegistrosData;
-      const rows = d.events.length
-        ? d.events.map((e) => `<tr><td>${esc(e.occurred_at.slice(0, 16).replace("T", " "))}</td><td>${esc(e.actor_name)}</td><td>${esc(e.action)}</td></tr>`).join("")
-        : `<tr><td colspan="3">Nenhum evento de auditoria neste servidor ainda.</td></tr>`;
-      return `<h2>Registros</h2><p class="subtitle">Auditoria real deste servidor (últimos 50).</p>
-        <article class="card"><table><tr><th>Quando</th><th>Quem</th><th>Ação</th></tr>${rows}</table></article>`;
+      const rows: AuditRow[] = d.events.map((e) => ({
+        id: e.id, occurred_at: e.occurred_at.slice(0, 16).replace("T", " "),
+        actor_name: e.actor_name, action: e.action,
+        target: String(e.details?.target ?? e.details?.channel ?? e.guild_id ?? "—"),
+        module: auditModuleOf(e.action), details: e.details ?? {},
+      }));
+      lastAuditRows = rows;
+      return auditView(rows, false);
     }
     case "conta": {
       const d = data as ContaData;
@@ -1449,9 +1804,10 @@ function pendingModuleView(moduleId: ModuleId, label: string, reason?: string): 
           <textarea rows="3" ${dis} placeholder="termo1&#10;termo2"></textarea>
           <label>${t("Silêncio padrão (minutos)")}</label><input type="text" ${dis} placeholder="10">
           <button class="btn btn-pink" ${dis}>${t("Salvar moderação")}</button></article>
-        <article class="card"><h3>${t("Ações recentes")}</h3>
+        <article class="card"><h3>${t("Painéis de moderação")}</h3>
+          ${MODERATION_PANELS.map((panel) => `<div class="row row-soft"><span>${panel.icon} ${esc(t(panel.label))}<small>${t("aguardando endpoint")}</small></span></div>`).join("")}
           <p>Nenhuma ação real a exibir ainda. Com o endpoint, punições e
-          automod aparecem aqui e em Registros.</p></article></div>`;
+          automod aparecem aqui e em Registro de Auditoria.</p></article></div>`;
     case "suporte":
       return `<h2>${t("Suporte")}</h2>${banner}<div class="panel-grid">
         <article class="card"><h3>${t("Tickets")}</h3><p>Nenhum ticket real a exibir ainda.</p>
@@ -1618,6 +1974,10 @@ function demoView(moduleId: ModuleId): string {
           ${roles.map((r, i) => `<div class="row" style="background:${esc(r.color)}22"><span>${esc(r.emoji)} ${esc(r.name)}<small>Cor ${esc(r.color)}</small></span>
             <label class="switch"><input type="checkbox" data-demo-role="${i}" ${r.on ? "checked" : ""}><span></span></label></div>`).join("")}
           ${demoSwitch("unique", "Escolha exclusiva (unique)", "Apenas um cargo por vez; o anterior é removido.")}
+          <h4>Autorole</h4>
+          ${demoSwitch("autorole", "Autorole ao entrar", "Entrega cargos automaticamente a novos membros.")}
+          <label>Cargos do autorole</label><input type="text" value="@Membro, @Novato">
+          <label>Delay (segundos)</label><input type="number" value="60" min="0">
           <button class="btn btn-pink" data-demo-toast="Alterações salvas (demonstração) ✅">Salvar alterações</button>
           <button class="btn btn-discord" data-demo-toast="Painel publicado (demonstração) 🎉">Publicar no Discord</button>
         </article>
@@ -1628,27 +1988,40 @@ function demoView(moduleId: ModuleId): string {
         </article></div>`;
     }
     case "moderacao":
-      return `<h2>Moderação</h2>${note}<div class="panel-grid">
-        <article class="card"><h3>Filtros</h3>
+      return `<h2>🛡️ ${t("Moderação")}</h2>${note}
+        <p class="subtitle">${MODERATION_PANELS.map((panel) =>
+          `<span class="subfunction-chip">${panel.icon} ${esc(t(panel.label))}</span>`).join(" ")}</p>
+        <div class="panel-grid">
+        <article class="card"><h3>🚫 ${t("Bloqueador de convites")}</h3>
+          ${demoSwitch("invite-blocker", "Bloquear convites de outros servidores", "Remove links discord.gg não autorizados.")}
           ${demoSwitch("antispam", "Filtro antispam", "Detecta flood e mensagens repetidas.")}
           ${demoSwitch("links", "Bloquear links suspeitos", "Remove links fora da lista permitida.")}
-          ${demoSwitch("words", "Palavras bloqueadas", "12 termos configurados.")}
-          <label>Adicionar palavra bloqueada</label><input type="text" id="blockedWord" placeholder="termo">
-          <label>Silêncio padrão (minutos)</label><input type="text" id="muteMinutes" placeholder="10">
-          <button class="btn btn-pink" data-demo-toast="Moderação salva (demonstração) ✅">Salvar moderação</button>
+          <label>Palavras bloqueadas</label><input type="text" id="blockedWord" placeholder="termo">
         </article>
-        <article class="card"><h3>Ações recentes</h3>
-          <div class="row row-pink-soft"><span>⚠️ @tech_user — spam detectado<small>hoje, 14:32 · AutoMod</small></span></div>
-          <div class="row row-green-soft"><span>✅ Mensagem removida — link suspeito<small>hoje, 13:05 · Sophia</small></span></div>
+        <article class="card"><h3>🪤 ${t("Canais armadilha")}</h3>
+          ${demoSwitch("trap-channel", "Canal armadilha ativo", "Quem postar em #armadilha é silenciado (anti-bot).")}
+          <label>Canal</label><select class="inline"><option>#armadilha</option><option>#verificacao</option></select>
+          <label>Ação</label><select class="inline"><option>Silenciar</option><option>Expulsar</option><option>Banir</option></select>
+        </article>
+        <article class="card"><h3>⚠️ ${t("Punições e avisos")}</h3>
+          <label>Membro</label><input type="text" id="punishMember" placeholder="@membro">
+          <label>Tipo</label><select class="inline" id="punishType"><option>Aviso</option><option>Silêncio 10min</option><option>Expulsão</option><option>Banimento</option></select>
+          <label>Motivo</label><select class="inline" id="punishReason">${state.demo.reasons.map((r) => `<option>${esc(r)}</option>`).join("")}</select>
+          <button class="btn btn-pink" id="applyPunishment">Aplicar punição</button>
+          <h4>📝 ${t("Motivos predefinidos")}</h4>
+          ${state.demo.reasons.map((r, i) => `<div class="row row-soft"><span>${esc(r)}</span>
+            <button class="btn btn-ghost" data-reason-delete="${i}" aria-label="Excluir motivo ${esc(r)}">🗑️</button></div>`).join("")}
+          <label>Novo motivo</label><input type="text" id="newReason" placeholder="Ex.: Divulgação">
+          <button class="btn btn-ghost" id="addReason">Adicionar motivo</button>
+        </article>
+        <article class="card"><h3>📕 ${t("Registro de punições")}</h3>
+          ${state.demo.punishments.map((x) => `<div class="row row-pink-soft"><span>⚠️ ${esc(x.member)} — ${esc(x.type)}<small>${esc(x.when)} · ${esc(x.reason)}</small></span></div>`).join("")}
+          <h4>🧾 ${t("Registro de eventos")}</h4>
+          <p><small>Eventos completos em <strong>Registro de Auditoria</strong> no menu do servidor.</small></p>
         </article></div>`;
     case "seguranca":
-      return `<h2>Segurança</h2>${note}<article class="card">
-        <table><tr><th>Perfil</th><th>Menus visíveis</th><th>Pode publicar</th><th>Status</th></tr>
-        <tr><td>Administrador</td><td>Todos</td><td>Sim</td><td>Ativo</td></tr>
-        <tr><td>Moderador</td><td>Visão geral, Comunidade, Moderação, Suporte, Registros</td><td>Não</td><td>Ativo</td></tr>
-        <tr><td>Membro</td><td>Visão geral, Conta</td><td>Não</td><td>Ativo</td></tr></table>
-        ${demoSwitch("mfa", "Exigir verificação em duas etapas", "Para perfis com permissão de publicação.")}
-        </article>`;
+      return `<h2>${t("Permissões")}</h2>${note}` + permissionMatrixView()
+        + `<article class="card">${demoSwitch("mfa", "Exigir verificação em duas etapas", "Para perfis com permissão de publicação.")}</article>`;
     case "suporte": {
       const tickets = state.demo.tickets;
       return `<h2>Suporte</h2>${note}<div class="panel-grid">
@@ -1677,8 +2050,11 @@ function demoView(moduleId: ModuleId): string {
           <h3 id="postPreviewTitle">Seu título aqui</h3><p id="postPreviewBody">O texto do anúncio aparece nesta prévia.</p></div>
         </article></div>`;
     case "engajamento":
-      return `<h2>Engajamento</h2>${note}<div class="panel-grid">
+      return `<h2>👋 ${t("Mensagens de Entrada/Saída")}</h2>${note}<div class="panel-grid">
         <article class="card"><h3>Mensagem de boas-vindas</h3>
+          <label>Canal de entrada</label><select class="inline"><option>#boas-vindas</option><option>#geral</option></select>
+          <label>Canal de saída</label><select class="inline"><option>#boas-vindas</option><option>#geral</option></select>
+          <p><small>Variáveis: {usuario} · {servidor} · {total}</small></p>
           <label>Texto</label><textarea id="welcomeText" rows="3">${esc(state.demo.welcome)}</textarea>
           <button class="btn btn-pink" id="saveWelcome">Salvar alterações</button>
           ${demoSwitch("levels", "Sistema de níveis", "XP por mensagem e cargos por nível.")}
@@ -1695,11 +2071,7 @@ function demoView(moduleId: ModuleId): string {
           <label>Limite padrão de membros</label><input type="text" placeholder="0 = sem limite">
           <button class="btn btn-pink" data-demo-toast="Voz salva (demonstração) ✅">Salvar voz</button></article></div>`;
     case "registros":
-      return `<h2>Registros</h2>${note}<article class="card">
-        <table><tr><th>Quando</th><th>Quem</th><th>Ação</th></tr>
-        <tr><td>hoje, 14:32</td><td>AutoMod</td><td>Removeu mensagem com spam</td></tr>
-        <tr><td>hoje, 13:05</td><td>Sophia</td><td>Publicou painel de cargos em #pegar-cargos</td></tr>
-        <tr><td>hoje, 11:48</td><td>Rebeca</td><td>Atualizou a mensagem de boas-vindas</td></tr></table></article>`;
+      return note + auditView(DEMO_AUDIT, true);
     case "conta":
       return `<h2>Conta</h2>${note}<article class="card"><h3>👋 Rebeca</h3>
         <p>Servidor principal: <strong>${esc(selectedGuildName())}</strong></p>
@@ -1711,6 +2083,30 @@ function demoView(moduleId: ModuleId): string {
 }
 
 function bindDemo(moduleId: ModuleId): void {
+  document.querySelector("#applyPunishment")?.addEventListener("click", () => {
+    const member = $<HTMLInputElement>("#punishMember").value.trim();
+    if (!member) { toast("Informe o membro."); return; }
+    state.demo.punishments.unshift({
+      member,
+      type: $<HTMLSelectElement>("#punishType").value,
+      reason: $<HTMLSelectElement>("#punishReason").value,
+      when: "agora",
+    });
+    toast("Punição registrada (demonstração) ⚠️");
+    void openModule("moderacao");
+  });
+  document.querySelector("#addReason")?.addEventListener("click", () => {
+    const reason = $<HTMLInputElement>("#newReason").value.trim();
+    if (!reason) return;
+    state.demo.reasons.push(reason);
+    void openModule("moderacao");
+  });
+  document.querySelectorAll<HTMLElement>("[data-reason-delete]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      state.demo.reasons.splice(Number(btn.dataset.reasonDelete), 1);
+      void openModule("moderacao");
+    });
+  });
   document.querySelectorAll<HTMLInputElement>("[data-demo-toggle]").forEach((input) => {
     input.addEventListener("change", () => {
       const key = input.dataset.demoToggle;

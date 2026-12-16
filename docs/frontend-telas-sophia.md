@@ -484,3 +484,39 @@ demonstração sem cobrança; com back-end, assinatura fica "em breve" até
 existir checkout — nenhum endpoint de pagamento foi inventado. O
 catálogo de planos do back-end (`plano`) ainda pode trazer os valores
 antigos e precisa ser atualizado pelo time para não divergir da tela.
+
+## Auditoria, comandos, comunidade, moderação, experiência e Sophia
+
+- **Registro de Auditoria**: eventos reais do módulo `registros`
+  (quem/ação/alvo/data/módulo), busca, filtro por módulo, detalhe
+  expansível e **exportar CSV** do que está na tela; somente leitura.
+- **COMANDOS**: catálogo com busca/categoria e ativar/desativar (demo;
+  com back-end, somente leitura até endpoint), prefixo com prévia ao
+  vivo, canais permitir/bloquear e comandos personalizados com CRUD e
+  limite do plano (Grátis 5, Básico 50, Completo ilimitado).
+- **COMUNIDADE**: entrada/saída com canais, variáveis e prévia;
+  Autorole com cargos e delay; contador com limite do plano;
+  **matriz perfil × funcionalidade** (dono/admin/moderador/membro) em
+  Permissões, escrita sempre pelo RBAC do servidor.
+- **MODERAÇÃO**: bloqueador de convites, canais armadilha, registro de
+  punições, punições/avisos, motivos predefinidos (CRUD demo) e
+  registro de eventos; sem endpoint, painéis desabilitados honestos.
+- **EXPERIÊNCIA** (mensagens + call unificados): recompensas de XP,
+  cargos por nível com limite do plano, bônus/multiplicadores,
+  bloqueios de canais/cargos, mensagem ao subir de nível com prévia e
+  **resetar XP com confirmação forte** (digitar RESETAR).
+- **ALERTAS SOCIAIS** YouTube/Twitch/Bluesky: adicionar conta, destino,
+  mensagem com variáveis e prévia, ativar/desativar, limite do plano.
+- **SOPHIA no servidor**: eventos com reações, drops (canal/frequência)
+  e **Loja de Bugigangas** com itens compráveis em Sonhos (demo).
+- **Premium do servidor**: ativar chave com validade (demo 30 dias;
+  real aguarda endpoint, só dono), insígnia personalizada com prévia,
+  multiplicador daily, drops e dias sem taxas; planos Básico
+  R$ 34,99/mês e Completo R$ 59,99/mês.
+- **Rodapé do menu**: cartão arredondado com avatar, nome e @usuário à
+  esquerda e botão **Tema** à direita; **Sair** fica no menu da conta
+  (Sua conta) e encerra a sessão exigindo nova jornada.
+
+Tudo que ainda não tem endpoint interage só no modo demonstração
+sinalizado (memória) ou fica desabilitado/estado vazio honesto com
+back-end — nenhum endpoint foi inventado.

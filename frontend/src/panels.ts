@@ -279,9 +279,33 @@ export const MODULE_SUBFUNCTIONS: Record<string, Subfunction[]> = {
     { id: "publicar-painel", label: "Publicar painel", write: true },
   ],
   moderacao: [
-    { id: "antispam", label: "Filtro antispam", write: true },
-    { id: "palavras", label: "Palavras bloqueadas", write: true },
-    { id: "acoes", label: "Ações recentes", write: false },
+    { id: "bloqueador-convites", label: "Bloqueador de convites", write: true },
+    { id: "canais-armadilha", label: "Canais armadilha", write: true },
+    { id: "registro-punicoes", label: "Registro de punições", write: false },
+    { id: "punicoes-avisos", label: "Punições e avisos", write: true },
+    { id: "motivos-predefinidos", label: "Motivos predefinidos", write: true },
+    { id: "registro-eventos", label: "Registro de eventos", write: false },
+  ],
+  "eventos-sophia": [
+    { id: "reacoes-evento", label: "Reações do evento", write: true },
+    { id: "drops-evento", label: "Drops", write: true },
+    { id: "frequencia-evento", label: "Canal e frequência", write: true },
+  ],
+  "loja-bugigangas": [
+    { id: "itens-loja", label: "Itens da loja", write: false },
+    { id: "comprar-item", label: "Comprar com Sonhos", write: true },
+  ],
+  "alertas-sociais": [
+    { id: "contas-sociais", label: "Contas conectadas", write: true },
+    { id: "destino-alertas", label: "Canal de destino", write: true },
+    { id: "mensagem-alerta", label: "Mensagem do alerta", write: true },
+  ],
+  experiencia: [
+    { id: "recompensas-xp", label: "Recompensas de XP", write: true },
+    { id: "bonus", label: "Bônus e multiplicadores", write: true },
+    { id: "bloqueios-xp", label: "Bloqueios de canais/cargos", write: true },
+    { id: "mensagem-nivel", label: "Mensagem ao subir de nível", write: true },
+    { id: "resetar-xp", label: "Resetar XP", write: true },
   ],
   seguranca: [
     { id: "acesso", label: "Quem pode administrar", write: false },
@@ -411,6 +435,10 @@ export const SERVER_PANEL_NAV: ServerNavSection[] = [
     { id: "suporte", icon: "🎧", label: "Suporte", kind: "module", moduleId: "suporte", write: false },
     { id: "conteudo", icon: "🎨", label: "Conteúdo", kind: "module", moduleId: "conteudo", write: true },
     { id: "voz", icon: "🎙️", label: "Voz", kind: "module", moduleId: "voz", write: true },
+    { id: "experiencia", icon: "🌟", label: "Experiência", kind: "extra", write: true },
+    { id: "alertas-sociais", icon: "📣", label: "Alertas Sociais", kind: "extra", write: true },
+    { id: "eventos-sophia", icon: "🎉", label: "Eventos da Sophia", kind: "extra", write: true },
+    { id: "loja-bugigangas", icon: "🧸", label: "Loja de Bugigangas", kind: "extra", write: true },
     { id: "conta", icon: "👤", label: "Conta", kind: "module", moduleId: "conta", write: false },
   ]},
 ];
@@ -521,3 +549,84 @@ export const PREMIUM_COMPARISON: Array<{
 ];
 
 export const PAYMENT_METHODS = ["Pix", "Cartão de crédito", "Cartão de débito", "Boleto"] as const;
+
+/* ---------------- Auditoria, comandos, comunidade, moderação, experiência ---------------- */
+
+export interface AuditRow {
+  id: string; occurred_at: string; actor_name: string; action: string;
+  target: string; module: string; details: Record<string, unknown>;
+}
+
+export function auditModuleOf(action: string): string {
+  return action.split(/[._]/)[0] || "geral";
+}
+
+export function filterAudit(rows: AuditRow[], query: string, module: string): AuditRow[] {
+  const q = query.trim().toLowerCase();
+  return rows.filter((r) =>
+    (module === "todos" || r.module === module)
+    && (!q || [r.actor_name, r.action, r.target].join(" ").toLowerCase().includes(q)));
+}
+
+export function auditCsv(rows: AuditRow[]): string {
+  const cell = (v: string) => `"${v.replaceAll('"', '""')}"`;
+  return ["data,quem,acao,alvo,modulo",
+    ...rows.map((r) => [r.occurred_at, r.actor_name, r.action, r.target, r.module].map(cell).join(",")),
+  ].join("\n");
+}
+
+export interface CatalogCommand { name: string; description: string; category: string }
+
+export const COMMAND_CATALOG: CatalogCommand[] = [
+  { name: "/cargo", description: "Mostra e gerencia os cargos do membro", category: "Comunidade" },
+  { name: "/ticket", description: "Abre um ticket de suporte", category: "Suporte" },
+  { name: "/ban", description: "Bane um membro do servidor", category: "Moderação" },
+  { name: "/silenciar", description: "Silencia um membro por um tempo", category: "Moderação" },
+  { name: "/aviso", description: "Registra um aviso para um membro", category: "Moderação" },
+  { name: "/boas-vindas", description: "Configura a mensagem de boas-vindas", category: "Comunidade" },
+  { name: "/anuncio", description: "Publica um anúncio formatado", category: "Conteúdo" },
+  { name: "/nivel", description: "Mostra o nível e o XP do membro", category: "Experiência" },
+  { name: "/ranking", description: "Ranking de XP do servidor", category: "Experiência" },
+  { name: "/ajuda", description: "Lista todos os comandos da Sophia", category: "Geral" },
+];
+
+export function filterCommands(query: string, category: string): CatalogCommand[] {
+  const q = query.trim().toLowerCase();
+  return COMMAND_CATALOG.filter((c) =>
+    (category === "Todas" || c.category === category)
+    && (!q || `${c.name} ${c.description}`.toLowerCase().includes(q)));
+}
+
+/** Limites por plano (tabela Premium); null = ilimitado. */
+export const PLAN_LIMITS = {
+  gratis: { customCommands: 5, memberCounters: 1, levelRoles: 5 },
+  basico: { customCommands: 50, memberCounters: 5, levelRoles: 25 },
+  completo: { customCommands: null, memberCounters: null, levelRoles: null },
+} as const;
+
+export function withinPlanLimit(current: number, limit: number | null): boolean {
+  return limit === null || current < limit;
+}
+
+/** Matriz perfil × funcionalidade (leitura; escrita segue RBAC do servidor). */
+export const PERMISSION_MATRIX: Array<{
+  feature: string; dono: boolean; admin: boolean; moderador: boolean; membro: boolean;
+}> = [
+  { feature: "Visão geral e conta", dono: true, admin: true, moderador: true, membro: true },
+  { feature: "Comandos e prefixo", dono: true, admin: true, moderador: false, membro: false },
+  { feature: "Comunidade (entrada/saída, autorole)", dono: true, admin: true, moderador: false, membro: false },
+  { feature: "Moderação e punições", dono: true, admin: true, moderador: true, membro: false },
+  { feature: "Registro de Auditoria", dono: true, admin: true, moderador: true, membro: false },
+  { feature: "Experiência e níveis", dono: true, admin: true, moderador: false, membro: false },
+  { feature: "Premium e cobrança", dono: true, admin: false, moderador: false, membro: false },
+  { feature: "Permissões e sessões", dono: true, admin: true, moderador: false, membro: false },
+];
+
+export const MODERATION_PANELS = [
+  { id: "bloqueador-convites", icon: "🚫", label: "Bloqueador de convites" },
+  { id: "canais-armadilha", icon: "🪤", label: "Canais armadilha" },
+  { id: "registro-punicoes", icon: "📕", label: "Registro de punições" },
+  { id: "punicoes-avisos", icon: "⚠️", label: "Punições e avisos" },
+  { id: "motivos-predefinidos", icon: "📝", label: "Motivos predefinidos" },
+  { id: "registro-eventos", icon: "🧾", label: "Registro de eventos" },
+] as const;
