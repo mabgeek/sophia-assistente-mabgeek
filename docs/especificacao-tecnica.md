@@ -581,7 +581,12 @@ jornada, com história validada pelo Michel, card, PR, testes e docs.
   economia básica, call temporária, logs por categoria, assinatura e
   recuperação de senha. Parte já está mergeada (§§2–8), parte preparada
   local (§6.4–6.7) e o resto é backlog. Trocar um item exige tirar
-  outro para continuar 35.
+  outro para continuar 35. A Rebeca publicou no PR nº 31 o **mapa das
+  35 funcionalidades** (`docs/mapa-35-funcionalidades.md`, em PR aberto)
+  e 5 telas novas (Sugestões, Enquetes, Lembretes/Aniversários,
+  Verificação/Antirraid e Ranking de XP), testes 27/27; o mapa é fonte
+  do front, sem duplicar aqui, e a **lista oficial das 35 segue a
+  validar** pelo Michel/Sr. Cléo.
 - **Jornadas:** desenvolvimento orientado a jornada (sprint → jornadas →
   atividades do início ao fim). Jornada 1 (primeiro acesso) em
   refinamento com o Michel; Rebeca criou 16 cards de jornada no BACKLOG
@@ -599,14 +604,19 @@ jornada, com história validada pelo Michel, card, PR, testes e docs.
 
 ## 15. Ambientes, pipelines, GMUD e hospedagem
 
-- **Hoje:** Sophia na VM local do Sr. Cléo (Docker Compose, porta 8000,
-  segredos só no `.env` da VM, atualização por `git pull`/timer). AWS
-  decidida e pacote EC2 do Paulo validado localmente (Compose + Caddy
-  HTTPS, bootstrap sem SSH, deploy/backup/rollback, OIDC/SSM), mas a
-  **nuvem não está no ar**: faltam IAM com MFA, role OIDC do
-  repositório, região/tamanho/Elastic IP, domínio `dash.sophia.com.br`/
-  DNS, segredos no Parameter Store e confirmação do entrypoint do bot.
-  Não registrar domínio antes de validar grafia/registro/pagamento.
+- **Decisão de hospedagem:** o Sr. Cléo definiu que a Sophia roda
+  **tudo na AWS, nada na máquina dele** (recado registrado em
+  2026-12-16). A VM local atual (Docker Compose, porta 8000, segredos
+  só no `.env` da VM, atualização por `git pull`/timer) é apenas o
+  **estado transitório** até a subida; não é a hospedagem definitiva.
+  Pacote EC2 do Paulo validado localmente (Compose + Caddy HTTPS,
+  bootstrap sem SSH, deploy/backup/rollback, OIDC/SSM), mas a **nuvem
+  não está no ar**: aguardando confirmação do plano AWS — IAM com MFA,
+  role OIDC do repositório, região/tamanho/Elastic IP, domínio
+  `dash.sophia.com.br`/DNS, segredos no Parameter Store, esteiras com
+  deploy desligado e GMUD aprovado. Não registrar domínio antes de
+  validar grafia/registro/pagamento, nem desligar a VM antes de
+  validar a nuvem.
 - **Pipelines — Mergeado (PR nº 37), deploy real desligado:** teste =
   CI em PR/push sem deploy; desenvolvimento = merge na `develop`;
   homologação = `release/**`/tag rc/manual para validação; produção
@@ -622,6 +632,10 @@ jornada, com história validada pelo Michel, card, PR, testes e docs.
 - **GMUD como gate:** artefato do Paulo em
   `docs/gmud/gmud-esteiras-sophia.md`, aguardando aprovação de Sr. Cléo,
   Nones e TL. **Sem GMUD aprovado, não se ativa deploy em produção.**
+  Junto dele, o Paulo publicou na `develop` o GMUD fácil e a proposta
+  de janelas de subida estilo Spotify em
+  `docs/gmud/gmud-facil-janelas-subida-sophia.md`, também aguardando
+  validação de Sr. Cléo, Nones e TL.
 - **Docker/systemd — Mergeado:** Compose sobe bot, painel, MongoDB e
   PostgreSQL com healthchecks; alternativa systemd com timer de
   atualização na VM. Guias em [docker.md](docker.md) e
