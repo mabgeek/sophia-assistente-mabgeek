@@ -87,3 +87,5 @@ Menu × funcionalidade × subfuncionalidade segue o perfil por
 `guild_id`: escrita só com gestão, módulo implementado e fora de
 somente leitura. **Sair** chama `POST /auth/logout` com CSRF, limpa
 sessão/perfil/permissões/CSRF em memória e exige toda a jornada de novo.
+
+> Jornadas de UX completas (fluxos, estados, RBAC e critérios de aceite, base para épicos/estórias): [`docs/ux-jornadas-sophia.md`](../docs/ux-jornadas-sophia.md).

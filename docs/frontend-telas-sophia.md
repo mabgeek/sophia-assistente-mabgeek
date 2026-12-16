@@ -520,3 +520,5 @@ antigos e precisa ser atualizado pelo time para não divergir da tela.
 Tudo que ainda não tem endpoint interage só no modo demonstração
 sinalizado (memória) ou fica desabilitado/estado vazio honesto com
 back-end — nenhum endpoint foi inventado.
+
+> Jornadas de UX completas (fluxos, estados, RBAC e critérios de aceite, base para épicos/estórias do Michel): [`ux-jornadas-sophia.md`](ux-jornadas-sophia.md).
