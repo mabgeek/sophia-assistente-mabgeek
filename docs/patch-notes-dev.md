@@ -196,7 +196,7 @@ Regras:
 
 | Data/hora | Etapa | Commit/PR | Pipeline/run | Ambiente/URL | Smoke/validação | Aprovações | Responsável | Limitações |
 |---|---|---|---|---|---|---|---|---|
-| 2026-12-16 17:11 -03 | merge develop | `5b2fab1`, até PR nº 49 | CI dos PRs nº 47–49 (runs no GitHub Actions) | `develop` | CI verde nos merges | Dohko (TL) | Dohko/Rebeca | — |
+| 2026-12-16 17:11 -03 | merge develop | `5b2fab1`, até PR nº 49 | CI dos PRs nº 47–49; este documento: run [49903367538](https://github.com/mabgeek/sophia-assistente-mabgeek/actions/runs/49903367538) | `develop` | CI verde nos merges | Dohko (TL) | Dohko/Rebeca | — |
 | 2026-12-16 17:16 -03 | promoção tst | `5b2fab1` | manual (gateway AWS) | http://sophia-gateway-2059247578.us-east-2.elb.amazonaws.com:8080/ | smoke `/`, `styles.css`, `dist/app/app.js`, assets e `/healthz` 200; asset inexistente 404 após correção | — | Paulo | sem HTTPS/domínio; bot não iniciado; validação visual da Rebeca pendente |
 | 2026-12-16 17:16 -03 | promoção hml | `5b2fab1` | manual (gateway AWS) | http://sophia-gateway-2059247578.us-east-2.elb.amazonaws.com:8081/ | idem tst | — | Paulo | idem tst |
 | — | promoção dev | `5b2fab1` (ou posterior registrado) | a registrar (run ID/link ou manual) | a publicar | a registrar | — | Dohko/Paulo | URL DEV ainda não publicada |
