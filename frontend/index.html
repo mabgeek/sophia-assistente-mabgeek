@@ -21,9 +21,9 @@
     <button data-nav="support">Suporte</button>
   </nav>
   <div class="top-actions">
-    <select id="langSelect" aria-label="Idioma"><option value="pt">PT-BR</option><option value="en">EN</option><option value="es">ES</option></select>
+    <select id="langSelect" aria-label="Idioma"><option value="pt-BR">PT-BR</option><option value="en-US">EN</option><option value="es-ES">ES</option></select>
     <button id="themeBtn" class="btn btn-ghost" aria-label="Alternar tema claro/escuro">🌙</button>
-    <span id="userChip" class="user-chip" hidden></span>
+    <button id="userChip" class="user-chip" hidden></button>
     <button id="loginBtn" class="btn btn-discord" data-i18n="login">Entrar com Discord</button>
     <button id="logoutBtn" class="btn btn-ghost" hidden>Sair</button>
   </div>
@@ -38,7 +38,7 @@
       <div class="hero-cta">
         <button class="btn btn-pink btn-lg" id="addBtn" data-i18n="invite">Convidar a Sophia</button>
         <button class="btn btn-green btn-lg" id="learnBtn" data-i18n="learn">Saiba mais</button>
-        <button class="btn btn-discord btn-lg" data-login data-i18n="clientView">Painel de controle</button>
+        <button class="btn btn-discord btn-lg" id="panelBtn" data-i18n="clientView">Painel de controle</button>
       </div>
       <ul class="hero-stats">
         <li><strong>12.500+</strong><span>Servidores ativos</span></li>
@@ -88,25 +88,23 @@
       <strong>Sophia</strong>
       <span class="online">● Online</span>
       <label class="guild-label">Servidor
-        <select id="guildSelect"><option>MAB GEEK</option><option>Comunidade de testes</option></select>
+        <select id="guildSelect"></select>
       </label>
     </div>
     <nav id="sideMenu"></nav>
   </aside>
-  <section class="workspace" id="workspace" aria-live="polite"></section>
+  <div class="workspace-wrap"><nav id="breadcrumb" class="breadcrumb" aria-label="Trilha de navegação"></nav><section class="workspace" id="workspace" aria-live="polite"></section></div>
 </main>
 
 <div id="serverModal" class="modal" hidden role="dialog" aria-modal="true" aria-labelledby="serverTitle">
   <div class="modal-card">
     <h2 id="serverTitle">Escolha um servidor</h2>
-    <p>Servidores onde você é administrador. Entrar com Discord é só autenticação; convidar a Sophia é um fluxo separado.</p>
-    <div class="row" style="background:#f6efff"><span>🟣 MAB GEEK<small>Sophia ativa neste servidor</small></span><button class="btn btn-pink" data-server="MAB GEEK">Entrar</button></div>
-    <div class="row" style="background:#e8fbff"><span>🎮 Comunidade de testes<small>Sophia ativa neste servidor</small></span><button class="btn btn-pink" data-server="Comunidade de testes">Entrar</button></div>
-    <div class="row" style="background:#fff3d6"><span>🌱 Novo servidor<small>Sophia ainda não está aqui</small></span><button class="btn btn-ghost" id="inviteFromModal">Convidar a Sophia</button></div>
+    <p>Servidores onde você é dono, Administrador ou tem Gerenciar servidor. Entrar com Discord é só autenticação; convidar a Sophia é um fluxo separado.</p>
+    <div id="serverList"></div>
+    <button class="btn btn-ghost" id="closeServerModal">Fechar</button>
   </div>
 </div>
 <div id="toast" role="status" hidden></div>
-<script src="config.js"></script>
-<script src="app.js"></script>
+<script type="module" src="dist/app/app.js"></script>
 </body>
 </html>

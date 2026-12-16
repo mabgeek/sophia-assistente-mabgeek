@@ -106,17 +106,141 @@ Para rodar localmente: sirva a pasta `frontend/` com qualquer servidor estático
 - Tema claro/escuro e internacionalização PT-BR/EN/ES.
 - Sem botões laranja e sem botão Painel no topo: apenas 3 botões centrais —
   rosa **Convidar a Sophia** (convite do bot, fluxo separado), verde **Saiba
-  mais** e roxo **Visão do cliente** (exige SSO antes, se deslogado).
+  mais** e roxo **Painel de controle** (exige SSO antes, se deslogado; ao clicar,
+  redireciona para a janela de escolha dos servidores do usuário
+  autenticado e só depois exibe a janela do cliente daquele servidor).
 - **Entrar com Discord é só autenticação**, sem convidar/instalar o bot.
 - Após o login, **janela de escolha do servidor** (servidores onde é admin,
   com status da Sophia) antes de entrar no painel/gestão.
 
+## Migração para TypeScript e integração real (2026-12-16)
+
+Na ordem combinada com o Dohko (TypeScript → sinalização do modo
+demonstração → API por `guild_id`), com a API pronta nos PRs nº 32 e nº 33
+(mergeados na `develop`: bootstrap, módulos por `guild_id`, sessão
+persistente rolante de 7 dias, CSRF nas escritas, RBAC por `guild_id`,
+breadcrumb e estado no servidor):
+
+- **TypeScript:** as telas saíram de `frontend/app.js`/`config.js` para
+  `frontend/src/app.ts` + `frontend/src/api.ts` (cliente tipado do
+  contrato), seguindo a stack existente (`frontend/package.json`,
+  `src/index.ts` sem alteração). `tsconfig.app.json` compila o app do
+  navegador (ESM) para `dist/app/`; o CI continua rodando `tsc --noEmit`.
+- **Modo demonstração sinalizado:** só quando não há back-end alcançável
+  na mesma origem (protótipo estático) — banner na tela e dados de exemplo
+  só em memória. Com back-end, `401` mostra a página pública com login e
+  `403` deixa o painel somente leitura; nenhum dado fictício como real.
+- **API por `guild_id`:** bootstrap (usuário, CSRF, guilds administráveis,
+  catálogo de módulos, breadcrumb, estado e preferências), módulos
+  `GET /api/guilds/<guild_id>/modules/<modulo>`, estado
+  `GET|PUT /api/frontend/state` e escritas existentes com `X-CSRF-Token`
+  (config/boas-vindas, criar/publicar painel de cargos por reação).
+  Sem token no front nem no proxy; nada de sessão/estado/formulário em
+  `localStorage`/`sessionStorage` — o não salvo é perdido (regra do Dohko).
+- **Publicação (Paulo):** Caddy same-origin repassando o cookie de sessão,
+  sem token no proxy; painel somente leitura até o go-live.
+- `backend/panel_api.py` segue apenas como apoio local do protótipo
+  (loopback/token), nunca como API real exposta.
+
+## Matriz comparativa Loritta × Sophia (pedido do Sr. Cléo, 2026-12-16)
+
+O Sr. Cléo pediu implementar na Sophia o máximo de funcionalidades do bot
+Loritta (referência de mercado citada por ele). A matriz abaixo é um
+levantamento de **categorias de funcionalidade** para priorização com o
+Dohko — sem copiar marca, personagem, textos ou telas da Loritta; a Sophia
+mantém identidade, mascote e textos próprios. "Viabilidade" considera o
+contrato atual por `guild_id` (bootstrap + módulos + escritas existentes):
+**alta** = cabe no contrato/config por servidor; **média** = precisa de
+módulo/endpoint novo no back-end com persistência por `guild_id`;
+**baixa** = depende de gateway/voz, economia transacional ou integrações
+externas. Liberação por etapas no ambiente de teste, validando com o
+Sr. Cléo a cada etapa.
+
+| Funcionalidade (categoria) | Sophia hoje | Viabilidade no contrato atual | Prioridade sugerida |
+|---|---|---|---|
+| Página principal + painel web por servidor | Já temos | Alta (entregue) | — |
+| Login SSO Discord + escolha do servidor | Já temos | Alta (entregue) | — |
+| Boas-vindas/despedida personalizáveis | Já temos (Engajamento) | Alta (entregue) | — |
+| Cargos por reação (modo unique) e botões de cargo | Já temos (Comunidade) | Alta (entregue) | — |
+| Logs/auditoria do servidor | Já temos (Registros) | Alta (entregue) | — |
+| Planos/assinatura (catálogo) | Parcial (sem assinatura ativa) | Média (cobrança) | P2 |
+| Tema claro/escuro e idiomas | Parcial (PT-BR/EN/ES nos textos principais) | Alta | P1 |
+| Moderação: antispam, links, palavras bloqueadas, punições | Falta no back-end (módulo `moderacao` vazio) | Média (módulo novo + gateway) | P1 |
+| Verificação/antirraid (captcha, autorole) | Falta | Média | P1 |
+| Suporte: tickets | Falta no back-end (módulo `suporte` vazio) | Média | P1 |
+| Conteúdo: embeds e mensagens programadas no servidor | Parcial (gerador de embeds; agendamento só local) | Média | P1 |
+| Níveis/XP e ranking | Falta | Média (persistência por guild) | P1 |
+| Sugestões, enquetes e votações | Falta | Média | P1 |
+| Comandos customizados por servidor | Falta | Média | P2 |
+| Lembretes e aniversários | Falta | Média (agendador no servidor) | P2 |
+| Perfil/cartão do usuário e reputação | Parcial (Conta) | Média | P2 |
+| Economia: moedas, loja, recompensas | Falta | Baixa (transacional, antifraude) | P2 |
+| Notificações de redes sociais (lives/vídeos) | Falta | Baixa (integrações externas) | P2 |
+| Utilidades (info de servidor/usuário, avatar) | Parcial | Alta | P2 |
+| Voz: estatísticas e canais temporários | Falta no back-end (módulo `voz` vazio) | Média | P2 |
+| Música em canais de voz | Falta | Baixa (infra/licenciamento) | P3 |
+| Jogos, diversão e minigames | Falta | Média | P3 |
+| Sorteios | Falta (fora do MVP original — reavaliar com Sr. Cléo/Dohko) | Média | P3 |
+
+Nesta entrega já entrou no front o que o contrato permite: módulos reais
+(Visão geral, Comunidade com criar/publicar painel de cargos por reação e
+toggles de config, Segurança, Engajamento com salvar boas-vindas,
+Registros, Conta, Plano com catálogo) e estado vazio honesto nos módulos
+sem back-end. O restante segue priorizado acima, para o Dohko validar a
+ordem por viabilidade no contrato `guild_id` e liberar por etapas.
+
+### Referências públicas consultadas (vídeos, imagens e tutoriais)
+
+Pedido complementar do Sr. Cléo (2026-12-16, 02:08): usar vídeos, imagens
+e tutoriais da Loritta como referência e **meta de janeiro** para o máximo
+de funcionalidades. Referências públicas localizadas para estudo de
+categorias/fluxos (consultar as imagens e telas nas próprias páginas, sem
+copiar marca, personagem, textos ou layout):
+
+- Tutorial de instalação, configuração no painel e comandos:
+  <https://thelinuxcode.com/add-and-use-loritta-bot-on-discord/>
+  (moderação, música, minigames, níveis, dashboard, comandos customizados).
+- Comparativo de funcionalidades (economia, perfis, reputação, tickets,
+  cargos por reação, boas-vindas, idiomas):
+  <https://peakbot.pro/compare/loritta>
+- Boas-vindas/despedida com templates e painel web:
+  <https://psverso.com.br/listas/bots-de-boas-vindas-do-discord/>
+- Categorias de comandos e dashboard (moderação, níveis, música, diversão):
+  <https://www.saashub.com/compare-mee6-vs-loritta-bot>
+- Tutorial em vídeo de boas-vindas no Discord (referência de fluxo):
+  <https://www.youtube.com/watch?v=nIPRz9IdNlY>
+
+Não foi localizado vídeo oficial confiável da Loritta nesta busca; quando o
+Paulo/Sr. Cléo indicarem vídeos/imagens específicos, anexar os links aqui e
+revisar a matriz. Nenhuma imagem de terceiro foi versionada neste
+repositório.
+
+### Meta de janeiro (etapas sugeridas)
+
+Meta registrada pelo Sr. Cléo: avançar em **janeiro/2027** para o máximo de
+funcionalidades da matriz, liberando por etapas no ambiente de teste e
+validando com ele a cada etapa. Ordem sugerida (Dohko valida por
+viabilidade no contrato `guild_id`):
+
+1. **Semana 1 — P1 núcleo:** moderação (automod/punições) e suporte
+   (tickets) com endpoints por `guild_id`; front troca o estado vazio.
+2. **Semana 2 — P1 engajamento:** conteúdo (embeds/mensagens programadas no
+   servidor) e níveis/XP com ranking e cargos por nível.
+3. **Semana 3 — P1 comunidade:** verificação/autorole, sugestões e
+   enquetes; idiomas completos nas telas principais.
+4. **Semana 4 — fechamento:** polimento UX/ilustração, testes, documentação
+   e validação do Sr. Cléo no ambiente de teste para o go-live.
+5. **Depois de janeiro — P2/P3:** comandos customizados, lembretes,
+   aniversários, perfil/reputação, economia, notificações sociais, voz,
+   música, jogos e sorteios (reavaliando o fora-do-MVP original).
+
 ## Próximos passos
 
-1. Configurar a aplicação no Discord Developer Portal (Client ID + redirect)
-   e o endpoint de back-end que troca o `code` do OAuth2 por sessão.
-2. Ligar os módulos à API da Sophia (dados por `guild_id`), começando por
-   Cargos por reação e Boas-vindas.
+1. Dohko validar a matriz acima e a ordem P1 (moderação, suporte, conteúdo,
+   níveis/XP) com o Sr. Cléo; cada módulo novo nasce com endpoint por
+   `guild_id`, RBAC e CSRF, e o front troca o estado vazio pelos dados reais.
+2. Publicar atrás do Caddy same-origin (cookie repassado, sem token no
+   proxy), painel somente leitura até o go-live; depois liberar escritas.
 3. Filtrar o menu lateral pela matriz de responsabilidade (perfil × permissão).
 4. Versionar os arquivos finais da mascote/identidade e substituir os emojis
    de referência pelas ilustrações oficiais.
