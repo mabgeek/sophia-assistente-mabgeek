@@ -705,3 +705,24 @@ comando por `guild_id` (estado + escrita com CSRF/RBAC), implementação
 dos comandos catalogados no bot (hoje só `!ping`/`!status`/`!help`,
 cargos e menção) e `DELETE .../reaction-roles/<id>` para excluir
 painel real. Testes 35/35, typecheck limpo, smoke HTTP 200.
+
+## Contrato PR nº 39 ligado ao front (2026-12-16)
+
+- **Embed entregue:** `/embed` e sinônimo por prefixo publicam embed
+  único (gerenciar mensagens/servidor; DM recusada). Card/prévia
+  atualizados; parâmetros slash `titulo`, `descricao`, `cor`, `imagem`,
+  `rodape`, `imagem_rodape` e campo `Nome=Valor` no prefixo. Falta
+  teste real no Discord após deploy/sync.
+- **Toggle por comando:** tela Comandos da Sophia carrega
+  `GET /api/guilds/<guild_id>/commands` e mostra o catálogo real
+  (`ping`/`status`/`help`/`embed`) com `enabled` do servidor; toggle
+  grava `PUT .../commands {command, enabled}` com CSRF/RBAC e usa o
+  payload devolvido — **sem estado local como verdade**. Cards do
+  catálogo amplo seguem planejados e sem toggle no modo real.
+  Simulador respeita `disabled_commands` do servidor.
+- **Anti-spam de menção:** Canais de Comandos (real) escolhe
+  `mention_channel_id` entre canais reais e `mention_reply_enabled`,
+  salvando via `PUT .../config`; sem canal = silêncio a menções.
+- **Cargos por reação:** excluir painel real via
+  `DELETE .../reaction-roles/<id>` com confirmação e RBAC, além de
+  criar/editar/publicar já ligados.

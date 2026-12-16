@@ -21,7 +21,7 @@ import {
   type BreadcrumbItem,
   type ComunidadeData,
   type ContaData,
-  type EngajamentoData,
+  type EngajamentoData, type GuildCommands,
   type FrontendBootstrap,
   type LocalePreference,
   type ModuleDataById,
@@ -189,6 +189,11 @@ const state = {
   currentExtraId: null as string | null,
   favoriteGuildIds: [] as string[],
   readOnly: false,
+  guildCommands: null as GuildCommands | null,
+  guildCommandsGuildId: null as string | null,
+  guildCommandsError: null as string | null,
+  mentionChannels: [] as Array<{ id: string; name: string }>,
+  mentionChannelsGuildId: null as string | null,
   demo: {
     loggedIn: false,
     roles: [
@@ -872,10 +877,12 @@ function extraDemoView(id: string): string {
       const demo = state.mode === "demo";
       const guild = state.guilds.find((g) => g.id === state.selectedGuildId);
       const canManage = demo || (guild ? guildAccess(guild).canManage : false);
-      const prefix = demo ? d.prefix : (guild?.config?.prefix || d.prefix);
+      const realCommands = !demo && state.guildCommandsGuildId === state.selectedGuildId
+        ? state.guildCommands : null;
+      const prefix = demo ? d.prefix : (realCommands?.prefix || guild?.config?.prefix || d.prefix);
       const commandsEnabled = demo
         ? (d.toggles["commands-global"] ?? true)
-        : (guild?.config?.commands_enabled ?? true);
+        : (realCommands?.commands_enabled ?? guild?.config?.commands_enabled ?? true);
       const globalAccess = demo || (canManage && !state.readOnly && Boolean(guild?.config));
       const toggleAccess = commandToggleAccess({
         demo, canManage, readOnly: state.readOnly,
@@ -893,7 +900,7 @@ function extraDemoView(id: string): string {
             <label class="switch">
               <input type="checkbox" data-cmd-toggle="${esc(c.name)}"
                 aria-label="${esc(t("Ativar ou desativar"))} ${esc(c.name)}"
-                ${enabled ? "checked" : ""} ${toggleAccess.enabled ? "" : "disabled"}>
+                ${enabled ? "checked" : ""} ${demo && toggleAccess.enabled ? "" : "disabled"}>
               <span></span>
             </label>
           </div>
@@ -905,7 +912,7 @@ function extraDemoView(id: string): string {
             ${c.pocket ? `<span class="badge-pocket">📱 ${t("Disponível na Sophia de Bolso")}</span>` : ""}
             <span class="badge-soon">${esc(t(demo
               ? (enabled ? "Ativado neste servidor" : "Desativado neste servidor")
-              : "Estado por comando aguardando endpoint"))}</span>
+              : "Planejado — ainda não é comando real do bot"))}</span>
             <button type="button" class="btn btn-ghost" data-cmd-test="${esc(c.name)}">${t("Testar comando")}</button>
           </p>
         </article>`;
@@ -952,10 +959,25 @@ function extraDemoView(id: string): string {
             ? `<article class="card"><p><strong>${esc(t("Resposta simulada"))}:</strong> ${esc(t(d.commandTestResult.reply))}</p></article>`
             : ""}</div>
         </article>
+        ${demo ? "" : `<article class="card">
+          <h3>${t("Comandos reais do bot neste servidor")}</h3>
+          <p><small>${t("Catálogo e estado vêm do servidor por guild_id (GET/PUT /commands); o front não guarda toggle local.")}</small></p>
+          ${state.guildCommandsError ? `<p role="status">⚠️ ${esc(state.guildCommandsError)}</p>`
+            : !realCommands ? `<p role="status">${t("Carregando catálogo do servidor…")}</p>`
+            : `<div class="command-list">${realCommands.commands.map((c) => `
+              <article class="card command-card"><div class="command-card-head">
+                <h3><code>/${esc(c.id)}</code> · <code>${esc(prefix)}${esc(c.id)}</code></h3>
+                <label class="switch"><input type="checkbox" data-real-cmd-toggle="${esc(c.id)}"
+                  aria-label="${esc(t("Ativar ou desativar"))} ${esc(c.label)}"
+                  ${c.enabled ? "checked" : ""} ${toggleAccess.enabled ? "" : "disabled"}><span></span></label></div>
+                <p>${esc(t(c.description))}</p>
+                <p><small>${esc(t(c.category))} · <code>${esc(c.usage)}</code> · ${esc(t(c.enabled ? "Ativado neste servidor" : "Desativado neste servidor"))}</small></p>
+              </article>`).join("")}</div>`}
+        </article>`}
         <article class="card">
           <h3>🖼️ <code>${EMBED_COMMAND.slash}</code> · <code>${esc(prefix)}${EMBED_COMMAND.prefixSynonym}</code></h3>
           <p>${t("Cria e publica uma embed personalizada (título, descrição, campos, imagem, rodapé e cor) no canal.")}</p>
-          <p><small>🔒 ${esc(t(EMBED_COMMAND.backendRequirement))}</small></p>
+          <p><small>✅ ${esc(t(EMBED_COMMAND.backendRequirement))}</small></p>
           <p><small>${t("Permissão de quem invoca")}: ${esc(t(EMBED_COMMAND.permission))} · ${t("Parâmetros")}: ${EMBED_COMMAND.parameters.map((param) => `<code>${esc(param.name)}</code>`).join(", ")}</small></p>
           <h4>${t("Prévia — embed de boas-vindas")}</h4>
           ${messagePreviewHtml(welcomeEmbedExample(), placeholderContext())}
@@ -973,6 +995,30 @@ function extraDemoView(id: string): string {
         <p>${t("Prévia")}: <code id="prefixPreview">${esc(d.prefix)}ajuda</code> · ${t("comandos de barra (/) continuam funcionando.")}</p>
         <button class="btn btn-pink" id="savePrefix">${t("Salvar prefixo")}</button></article>`;
     case "canais-comandos": {
+      if (state.mode !== "demo") {
+        const guild = state.guilds.find((g) => g.id === state.selectedGuildId);
+        const canManage = guild ? guildAccess(guild).canManage : false;
+        const write = canManage && !state.readOnly;
+        const current = guild?.config?.mention_channel_id == null
+          ? "" : String(guild.config.mention_channel_id);
+        const channels = state.mentionChannelsGuildId === state.selectedGuildId
+          ? state.mentionChannels : [];
+        return `<h2>#️⃣ ${t("Canais de Comandos")}</h2>
+          <p class="subtitle">${t("Anti-spam de menção: a Sophia só responde a menção e ajuda completa no canal escolhido; sem canal, silêncio no servidor.")}</p>
+          <article class="card">
+            <label for="mentionChannel">${t("Canal de menção e ajuda (mention_channel_id)")}</label>
+            <select class="inline" id="mentionChannel" ${write ? "" : "disabled"}>
+              <option value="" ${current === "" ? "selected" : ""}>${t("Nenhum — não responder a menções")}</option>
+              ${channels.map((c) => `<option value="${esc(c.id)}" ${c.id === current ? "selected" : ""}>#${esc(c.name)}</option>`).join("")}
+              ${current && !channels.some((c) => c.id === current)
+                ? `<option value="${esc(current)}" selected>#${esc(current)}</option>` : ""}
+            </select>
+            <div class="row row-soft"><span>${t("Responder a menções neste canal")}<small>${t("mention_reply_enabled na configuração do servidor; cooldown de 30s por canal no bot.")}</small></span>
+              <label class="switch"><input type="checkbox" id="mentionReplyEnabled"
+                ${guild?.config?.mention_reply_enabled ? "checked" : ""} ${write ? "" : "disabled"}><span></span></label></div>
+            ${write ? "" : `<p><small>🔒 ${esc(t(canManage ? "Somente leitura" : "Sem permissão de gestão neste servidor"))}</small></p>`}
+          </article>`;
+      }
       const channels = ["#geral", "#comandos", "#anuncios", "#suporte"];
       channels.forEach((ch) => { d.toggles[`cmdchan-${ch}`] = d.commandChannels.has(ch); });
       return `<h2>#️⃣ ${t("Canais de Comandos")}</h2><p class="subtitle">🧪 ${t("Demonstração")} — ${t("onde a Sophia responde a comandos.")}</p>
@@ -1148,6 +1194,85 @@ function extraDemoView(id: string): string {
 }
 
 function bindExtra(id: string): void {
+  if (state.mode === "auth" && state.selectedGuildId
+    && (id === "comandos-sophia" || id === "canais-comandos")) {
+    const guildId = state.selectedGuildId;
+    if (id === "comandos-sophia" && state.guildCommandsGuildId !== guildId) {
+      state.guildCommandsGuildId = guildId;
+      state.guildCommands = null; state.guildCommandsError = null;
+      void api.guildCommands(guildId).then((payload) => {
+        if (state.selectedGuildId !== guildId) return;
+        state.guildCommands = payload;
+        const guild = state.guilds.find((g) => g.id === guildId);
+        if (guild?.config) {
+          guild.config.commands_enabled = payload.commands_enabled;
+          guild.config.prefix = payload.prefix;
+          guild.config.disabled_commands = payload.disabled_commands;
+        }
+        if (state.currentExtraId === id) openExtra(id, EXTRA_LABELS[id] ?? id);
+      }).catch((error) => {
+        state.guildCommandsError = error instanceof ApiError
+          ? error.message : "Não foi possível carregar os comandos do servidor.";
+        handleApiError(error, state.guildCommandsError);
+        if (state.currentExtraId === id && state.mode === "auth") {
+          openExtra(id, EXTRA_LABELS[id] ?? id);
+        }
+      });
+    }
+    if (id === "canais-comandos" && state.mentionChannelsGuildId !== guildId) {
+      state.mentionChannelsGuildId = guildId;
+      void api.channels(guildId).then(({ channels }) => {
+        state.mentionChannels = channels.map((c) => ({ id: c.id, name: c.name }));
+        if (state.currentExtraId === id) openExtra(id, EXTRA_LABELS[id] ?? id);
+      }).catch((error) => handleApiError(error, "Não foi possível listar canais."));
+    }
+  }
+  document.querySelectorAll<HTMLInputElement>("[data-real-cmd-toggle]").forEach((input) => {
+    input.addEventListener("change", async () => {
+      const command = input.dataset.realCmdToggle ?? "";
+      if (!state.selectedGuildId) { input.checked = !input.checked; return; }
+      input.disabled = true;
+      try {
+        state.guildCommands = await api.updateGuildCommand(
+          state.selectedGuildId, command, input.checked);
+        state.guildCommandsGuildId = state.selectedGuildId;
+        toast(`/${command} ${input.checked ? t("ativado") : t("desativado")} ${t("neste servidor")} ✅`);
+        openExtra(id, EXTRA_LABELS[id] ?? id);
+      } catch (error) {
+        input.checked = !input.checked; input.disabled = false;
+        handleApiError(error, "Não foi possível salvar o comando.");
+      }
+    });
+  });
+  document.querySelector<HTMLSelectElement>("#mentionChannel")?.addEventListener("change", async (e) => {
+    const select = e.target as HTMLSelectElement;
+    const guild = state.guilds.find((g) => g.id === state.selectedGuildId);
+    if (!guild || !state.selectedGuildId) return;
+    try {
+      const { config } = await api.updateConfig(state.selectedGuildId,
+        { mention_channel_id: select.value || null });
+      guild.config = config;
+      toast(select.value ? t("Canal de menção salvo ✅") : t("Menções desligadas neste servidor"));
+      openExtra(id, EXTRA_LABELS[id] ?? id);
+    } catch (error) {
+      handleApiError(error, "Não foi possível salvar o canal de menção.");
+      openExtra(id, EXTRA_LABELS[id] ?? id);
+    }
+  });
+  document.querySelector<HTMLInputElement>("#mentionReplyEnabled")?.addEventListener("change", async (e) => {
+    const input = e.target as HTMLInputElement;
+    const guild = state.guilds.find((g) => g.id === state.selectedGuildId);
+    if (!guild || !state.selectedGuildId) { input.checked = !input.checked; return; }
+    try {
+      const { config } = await api.updateConfig(state.selectedGuildId,
+        { mention_reply_enabled: input.checked });
+      guild.config = config;
+      toast(input.checked ? t("Resposta a menções ativada ✅") : t("Resposta a menções desativada"));
+    } catch (error) {
+      input.checked = !input.checked;
+      handleApiError(error, "Não foi possível salvar a resposta a menções.");
+    }
+  });
   document.querySelectorAll<HTMLElement>("[data-suggestion-vote]").forEach((b)=>b.addEventListener("click",()=>{
     const i=Number(b.dataset.suggestionVote); const x=state.demo.suggestions[i]; if(x) state.demo.suggestions[i]=voteSuggestion(x);
     openExtra(id, EXTRA_LABELS[id] ?? id);
@@ -1275,11 +1400,15 @@ function bindExtra(id: string): void {
       .map((key) => key.slice(key.indexOf(":") + 1)));
     state.demo.commandTestInput = value;
     state.demo.commandTestResult = simulateCommandTest(value, {
-      prefix: demo ? state.demo.prefix : (guild?.config?.prefix || state.demo.prefix),
-      disabledNames: demo ? disabledNames : new Set(),
+      prefix: demo ? state.demo.prefix
+        : (state.guildCommands?.prefix || guild?.config?.prefix || state.demo.prefix),
+      disabledNames: demo ? disabledNames
+        : new Set(state.guildCommandsGuildId === state.selectedGuildId
+          ? state.guildCommands?.disabled_commands ?? [] : []),
       commandsEnabled: demo
         ? (state.demo.toggles["commands-global"] ?? true)
-        : (guild?.config?.commands_enabled ?? true),
+        : (state.guildCommands?.commands_enabled
+          ?? guild?.config?.commands_enabled ?? true),
     });
     openExtra(id, EXTRA_LABELS[id] ?? id);
     document.querySelector<HTMLInputElement>("#cmdTestInput")?.focus();
@@ -1320,6 +1449,7 @@ function bindExtra(id: string): void {
   });
   document.querySelectorAll<HTMLInputElement>("[data-cmd-toggle]").forEach((input) => {
     input.addEventListener("change", () => {
+      if (state.mode !== "demo") return;
       const name = input.dataset.cmdToggle ?? "";
       const key = commandToggleKey(state.selectedGuildId, name);
       if (input.checked) state.demo.disabledCommands.delete(key);
@@ -1599,7 +1729,7 @@ function openExtra(id: string, label: string): void {
   }
   state.currentExtraId = id;
   renderSideMenu();
-  if (id === "comandos-sophia" && state.mode !== "demo") {
+  if ((id === "comandos-sophia" || id === "canais-comandos") && state.mode !== "demo") {
     // Catálogo do produto (não é dado do servidor): pode exibir com back-end.
     $("#workspace").innerHTML = subfunctionBar(id) + extraDemoView(id);
     enhanceAccessibility($("#workspace"));
@@ -2113,9 +2243,8 @@ function realView<M extends ModuleId>(
               <p>
                 <button class="btn btn-ghost" data-edit-panel="${esc(panel.id)}" ${writeEnabled ? "" : "disabled"}>${t("Editar")}</button>
                 <button class="btn btn-pink" data-publish-panel="${esc(panel.id)}" ${writeEnabled ? "" : "disabled"}>${t("Publicar")}</button>
-                <button class="btn btn-ghost" disabled title="${esc(t("Excluir painel aguarda endpoint no back-end."))}">${t("Excluir")}</button>
+                <button class="btn btn-ghost" data-delete-panel="${esc(panel.id)}" ${writeEnabled ? "" : "disabled"}>${t("Excluir")}</button>
               </p>
-              <p><small>🔒 ${t("Excluir painel aguarda endpoint no back-end.")}</small></p>
             </article>`;
           }).join("")
         : `<article class="card"><p>${t("Nenhum painel de cargos por reação ainda. Crie o primeiro no formulário.")}</p></article>`;
@@ -2389,6 +2518,18 @@ function bindReal<M extends ModuleId>(
           await openModule("comunidade");
         } catch (error) {
           handleApiError(error, "Não foi possível publicar o painel.");
+        }
+      });
+    });
+    document.querySelectorAll<HTMLButtonElement>("[data-delete-panel]").forEach((btn) => {
+      btn.addEventListener("click", async () => {
+        if (!window.confirm(t("Excluir este painel de cargos por reação?"))) return;
+        try {
+          await api.deleteReactionRolePanel(guildId, btn.dataset.deletePanel ?? "");
+          toast(t("Painel excluído ✅"));
+          await openModule("comunidade");
+        } catch (error) {
+          handleApiError(error, "Não foi possível excluir o painel.");
         }
       });
     });

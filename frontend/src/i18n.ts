@@ -608,6 +608,16 @@ export const EN: Record<string, string> = {
   "Permissão de quem invoca": "Invoker permission",
   "Parâmetros": "Parameters",
   "Prévia — embed de boas-vindas": "Preview — welcome embed",
+  "Comandos reais do bot neste servidor": "Real bot commands in this server",
+  "Catálogo e estado vêm do servidor por guild_id (GET/PUT /commands); o front não guarda toggle local.": "Catalog and state come from the server per guild_id (GET/PUT /commands); the front keeps no local toggle.",
+  "Carregando catálogo do servidor…": "Loading server catalog…",
+  "Planejado — ainda não é comando real do bot": "Planned — not a real bot command yet",
+  "Anti-spam de menção: a Sophia só responde a menção e ajuda completa no canal escolhido; sem canal, silêncio no servidor.": "Mention anti-spam: Sophia only answers mentions and full help in the chosen channel; with no channel, silence in the server.",
+  "Canal de menção e ajuda (mention_channel_id)": "Mention and help channel (mention_channel_id)",
+  "Nenhum — não responder a menções": "None — do not answer mentions",
+  "Responder a menções neste canal": "Answer mentions in this channel",
+  "Canal de menção salvo ✅": "Mention channel saved ✅",
+  "Painel excluído ✅": "Panel deleted ✅",
 };
 
 export const ES: Record<string, string> = {
@@ -1210,6 +1220,16 @@ export const ES: Record<string, string> = {
   "Permissão de quem invoca": "Permiso de quien lo invoca",
   "Parâmetros": "Parámetros",
   "Prévia — embed de boas-vindas": "Vista previa — embed de bienvenida",
+  "Comandos reais do bot neste servidor": "Comandos reales del bot en este servidor",
+  "Catálogo e estado vêm do servidor por guild_id (GET/PUT /commands); o front não guarda toggle local.": "El catálogo y el estado vienen del servidor por guild_id (GET/PUT /commands); el front no guarda toggle local.",
+  "Carregando catálogo do servidor…": "Cargando catálogo del servidor…",
+  "Planejado — ainda não é comando real do bot": "Planeado — aún no es un comando real del bot",
+  "Anti-spam de menção: a Sophia só responde a menção e ajuda completa no canal escolhido; sem canal, silêncio no servidor.": "Anti-spam de mención: Sophia solo responde menciones y ayuda completa en el canal elegido; sin canal, silencio en el servidor.",
+  "Canal de menção e ajuda (mention_channel_id)": "Canal de mención y ayuda (mention_channel_id)",
+  "Nenhum — não responder a menções": "Ninguno — no responder menciones",
+  "Responder a menções neste canal": "Responder menciones en este canal",
+  "Canal de menção salvo ✅": "Canal de mención guardado ✅",
+  "Painel excluído ✅": "Panel eliminado ✅",
 };
 
 const DICTS: Record<Locale, Record<string, string>> = {

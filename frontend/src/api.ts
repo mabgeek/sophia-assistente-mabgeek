@@ -222,6 +222,14 @@ export interface ContaData {
   guild_name: string;
 }
 
+export interface GuildCommand {
+  id: string; label: string; description: string; category: string;
+  usage: string; enabled: boolean;
+}
+export interface GuildCommands {
+  guild_id: string; commands_enabled: boolean; prefix: string;
+  disabled_commands: string[]; commands: GuildCommand[];
+}
 export interface PlanoData {
   subscription: null;
   catalog: Array<{
@@ -365,6 +373,20 @@ export class SophiaApi {
     });
   }
 
+  /** Catálogo real + enabled por comando neste guild_id (PR nº 39). */
+  guildCommands(guildId: string): Promise<GuildCommands> {
+    return this.request(`/api/guilds/${encodeURIComponent(guildId)}/commands`);
+  }
+
+  /** Toggle persistido no servidor; devolve o payload atualizado (PR nº 39). */
+  updateGuildCommand(
+    guildId: string, command: string, enabled: boolean,
+  ): Promise<GuildCommands> {
+    return this.request(`/api/guilds/${encodeURIComponent(guildId)}/commands`, {
+      method: "PUT", body: { command, enabled },
+    });
+  }
+
   channels(guildId: string): Promise<{ channels: PanelChannel[] }> {
     return this.request(
       `/api/guilds/${encodeURIComponent(guildId)}/channels`,
@@ -403,6 +425,15 @@ export class SophiaApi {
     return this.request(
       `/api/guilds/${encodeURIComponent(guildId)}/reaction-roles/${encodeURIComponent(panelId)}/publish`,
       { method: "POST", body: {} },
+    );
+  }
+
+  deleteReactionRolePanel(
+    guildId: string, panelId: string,
+  ): Promise<{ ok?: boolean }> {
+    return this.request(
+      `/api/guilds/${encodeURIComponent(guildId)}/reaction-roles/${encodeURIComponent(panelId)}`,
+      { method: "DELETE" },
     );
   }
 

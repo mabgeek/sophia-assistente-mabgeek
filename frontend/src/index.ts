@@ -105,6 +105,9 @@ export interface GuildConfig {
   reaction_roles_enabled: boolean;
   welcome_enabled: boolean;
   mention_message: string;
+  /** Canal único de menção/ajuda (anti-spam PR nº 39); null = silêncio. */
+  mention_channel_id?: number | string | null;
+  disabled_commands?: string[];
   /** Canal do embed de boas-vindas (null = não postar). */
   welcome_channel_id: number | null;
   welcome_title: string;
@@ -184,6 +187,7 @@ export interface PanelGuildDetail {
 export interface GuildConfigUpdate {
   prefix?: string;
   mention_message?: string;
+  mention_channel_id?: string | null;
   commands_enabled?: boolean;
   mention_reply_enabled?: boolean;
   button_roles_enabled?: boolean;

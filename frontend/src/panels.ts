@@ -839,8 +839,8 @@ export interface CommandToggleAccess { enabled: boolean; reason: string | null }
 /**
  * RBAC do toggle: no demo sinalizado interage em memória; com back-end,
  * escrita exige gestão no guild_id e sessão fora de somente leitura
- * (401/403), e mesmo assim aguarda endpoint — catálogo somente leitura,
- * sem inventar rota.
+ * (401/403). Contrato do PR nº 39: GET/PUT .../commands persiste
+ * disabled_commands no servidor — sem toggle local como verdade.
  */
 export function commandToggleAccess(access: {
   demo: boolean; canManage: boolean; readOnly: boolean;
@@ -850,10 +850,7 @@ export function commandToggleAccess(access: {
     return { enabled: false, reason: "Sem permissão de gestão neste servidor" };
   }
   if (access.readOnly) return { enabled: false, reason: "Somente leitura" };
-  return {
-    enabled: false,
-    reason: "Ativar/desativar comandos aguarda endpoint; catálogo somente leitura.",
-  };
+  return { enabled: true, reason: null };
 }
 
 /* ---------------- Teste de comando e cargos por reação ----------------
@@ -866,7 +863,7 @@ export function commandToggleAccess(access: {
  */
 
 /** Comandos que o bot atual já responde (verificado em 2026-12-16). */
-export const BOT_LIVE_COMMANDS = ["ping", "status", "help"] as const;
+export const BOT_LIVE_COMMANDS = ["ping", "status", "help", "embed"] as const;
 
 export type CommandTestStatus =
   | "vazio" | "desconhecido" | "desativado" | "global-desativado"
@@ -919,7 +916,8 @@ export function simulateCommandTest(
     return { status: "global-desativado", command,
       reply: "Comandos desativados neste servidor: a Sophia não responderia." };
   }
-  if (opts.disabledNames.has(command.name)) {
+  if (opts.disabledNames.has(command.name)
+    || command.synonyms.some((s) => opts.disabledNames.has(normalizeSearch(s)))) {
     return { status: "desativado", command,
       reply: `${command.name} está desativado neste servidor: a Sophia não responderia.` };
   }
@@ -929,7 +927,9 @@ export function simulateCommandTest(
     return { status: "disponivel", command,
       reply: command.name.includes("ping")
         ? "Pong! 🏓 Sophia respondendo (simulação)."
-        : "Ajuda da Sophia: !ping, !status, !help, cargos e menção (simulação)." };
+        : command.name === "/embed"
+          ? "Embed publicada no canal (simulação) — no Discord, /embed e o sinônimo por prefixo publicam embed único para quem gerencia mensagens/servidor."
+          : "Ajuda da Sophia: ping, status, help e embed (simulação)." };
   }
   return { status: "aguardando-bot", command,
     reply: `${command.name} está catalogado, mas o bot ainda não executa este comando — aguardando implementação no back-end. Nada foi postado no Discord.` };
@@ -1522,7 +1522,7 @@ export function joinLeaveAccess(access: {
 export const JOIN_LEAVE_PENDING_REASON =
   "Aguardando endpoint: ainda não persiste no back-end.";
 
-/* ---------------- Comando /embed (requisito de back-end) ----------------
+/* ---------------- Comando /embed (entregue no PR nº 39) ----------------
  * Verificado em 2026-12-16 no servidor da MAB GEEK: o bot Sophia atual
  * só responde !ping, !status, !help, botões de cargos e menção — não há
  * comando de embed (!embed sem resposta; slash /embed só de outros bots).
@@ -1540,22 +1540,18 @@ export const EMBED_COMMAND = {
   prefixSynonym: "embed",
   category: "Conteúdo",
   /** Permissão mínima de quem invoca (equipe), checada no back-end. */
-  permission: "Gerenciar mensagens",
-  backendStatus: "pendente",
+  permission: "Gerenciar mensagens ou o servidor",
+  backendStatus: "entregue",
   backendRequirement:
-    "Back-end: implementar /embed e o sinônimo por prefixo (!embed) no bot Sophia — hoje o bot não tem comando de embed, então a embed de boas-vindas não pôde ser postada por ele.",
+    "Entregue no PR nº 39: /embed e o sinônimo por prefixo publicam embed único no canal, só para quem gerencia mensagens/servidor; DM recusada. Falta teste real no Discord após deploy/sync da slash.",
   parameters: [
-    { name: "canal", description: "Canal onde a embed será postada (padrão: canal atual).", required: false },
-    { name: "titulo", description: "Título da embed.", required: false },
-    { name: "descricao", description: "Texto principal da embed (aceita placeholders).", required: false },
-    { name: "campo_nome", description: "Nome do campo (ex.: Primeiros passos); repetível até 25.", required: false },
-    { name: "campo_valor", description: "Valor do campo correspondente.", required: false },
-    { name: "campo_inline", description: "Campo lado a lado com os vizinhos.", required: false },
+    { name: "titulo", description: "Título da embed (slash e prefixo).", required: false },
+    { name: "descricao", description: "Texto principal da embed.", required: false },
+    { name: "cor", description: "Cor da barra lateral em #RRGGBB.", required: false },
     { name: "imagem", description: "URL http(s) da imagem grande da embed.", required: false },
-    { name: "thumbnail", description: "URL http(s) da miniatura (ex.: {user.avatar}).", required: false },
     { name: "rodape", description: "Texto do rodapé da embed.", required: false },
-    { name: "cor", description: "Cor da barra lateral em #RRGGBB (padrão: roxo Sophia).", required: false },
-    { name: "conteudo", description: "Texto fora da embed (ex.: menção de boas-vindas).", required: false },
+    { name: "imagem_rodape", description: "URL http(s) da imagem do rodapé (slash).", required: false },
+    { name: "campo", description: "Campo Nome=Valor no sinônimo por prefixo (segmento campo:).", required: false },
   ] as EmbedCommandParameter[],
 } as const;
 

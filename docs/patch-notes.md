@@ -201,6 +201,14 @@ cliente existente), testes em `tests/test_patch_notes.py`.
   contrato em `docs/backend-frontend.md`.
 
 
+### 2026-12-16 — Painel ligado aos comandos reais (PR nº 31 + nº 39)
+
+- Comandos da Sophia mostra os comandos reais do bot com liga/desliga
+  salvo no servidor; embed já pode ser usado no Discord por quem
+  gerencia mensagens/servidor (teste real pendente).
+- Canais de Comandos define onde a Sophia responde a menções
+  (anti-spam) e painéis de cargos por reação podem ser excluídos.
+
 ### 2026-12-16 — Página principal sem números inventados (PR nº 31)
 
 - Removidas as métricas fictícias da página principal (servidores,

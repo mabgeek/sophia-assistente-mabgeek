@@ -578,3 +578,10 @@ inventado no front. Alternativa até lá: autorizar outro bot de embed.
 - Cargos por reação: CRUD de painel com pares emoji → cargo dinâmicos,
   validação, prévia e simulação `unique`; real cria/edita/publica pela
   API existente, excluir aguarda `DELETE` no back-end.
+
+### Atualização PR nº 39 (2026-12-16)
+
+Toggle por comando usa `GET|PUT /api/guilds/<guild_id>/commands`
+(catálogo real e `enabled` do servidor, sem verdade local); embed
+entregue; `mention_channel_id` anti-spam editável em Canais de
+Comandos; exclusão de painel de cargos por reação ligada ao DELETE.
