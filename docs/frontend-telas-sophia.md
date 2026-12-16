@@ -154,7 +154,13 @@ contrato atual por `guild_id` (bootstrap + módulos + escritas existentes):
 módulo/endpoint novo no back-end com persistência por `guild_id`;
 **baixa** = depende de gateway/voz, economia transacional ou integrações
 externas. Liberação por etapas no ambiente de teste, validando com o
-Sr. Cléo a cada etapa.
+Sr. Cléo a cada etapa. **Ordem proposta pelo Paulo a partir do resumo do
+catálogo da Loritta compartilhado no Slack: núcleo vendável primeiro** —
+o que uma comunidade paga para ter (painel, boas-vindas, cargos,
+moderação, suporte, conteúdo, registros e plano) antes de diversão,
+economia e jogos. O levantamento completo do catálogo, quando o Paulo
+compartilhar, deve ser cruzado com as telas atuais (front/UX) e esta
+matriz revisada linha a linha.
 
 | Funcionalidade (categoria) | Sophia hoje | Viabilidade no contrato atual | Prioridade sugerida |
 |---|---|---|---|
@@ -222,8 +228,10 @@ funcionalidades da matriz, liberando por etapas no ambiente de teste e
 validando com ele a cada etapa. Ordem sugerida (Dohko valida por
 viabilidade no contrato `guild_id`):
 
-1. **Semana 1 — P1 núcleo:** moderação (automod/punições) e suporte
+1. **Semana 1 — núcleo vendável:** moderação (automod/punições) e suporte
    (tickets) com endpoints por `guild_id`; front troca o estado vazio.
+   É o que falta para o pacote vendável ficar completo junto do que já
+   existe (painel, boas-vindas, cargos por reação, registros, plano).
 2. **Semana 2 — P1 engajamento:** conteúdo (embeds/mensagens programadas no
    servidor) e níveis/XP com ranking e cargos por nível.
 3. **Semana 3 — P1 comunidade:** verificação/autorole, sugestões e
