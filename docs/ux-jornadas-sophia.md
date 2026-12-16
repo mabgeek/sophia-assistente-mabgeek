@@ -264,3 +264,5 @@ Matriz completa perfil × funcionalidade na tela **Permissões**
   (34,99/59,99, anual -20%).
 - Artes finais da mascote; ambiente em nuvem/domínio
   (`dash.sophia.com.br`) pendente de infraestrutura.
+
+> Especificação de UX de todo o projeto: [`especificacao-ux-sophia.md`](especificacao-ux-sophia.md).

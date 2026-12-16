@@ -89,3 +89,5 @@ somente leitura. **Sair** chama `POST /auth/logout` com CSRF, limpa
 sessão/perfil/permissões/CSRF em memória e exige toda a jornada de novo.
 
 > Jornadas de UX completas (fluxos, estados, RBAC e critérios de aceite, base para épicos/estórias): [`docs/ux-jornadas-sophia.md`](../docs/ux-jornadas-sophia.md).
+
+> Especificação de UX de todo o projeto: [`docs/especificacao-ux-sophia.md`](../docs/especificacao-ux-sophia.md) (artefatos em [`docs/artefatos/`](../docs/artefatos/README.md)).

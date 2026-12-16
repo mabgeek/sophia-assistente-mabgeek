@@ -529,3 +529,5 @@ identidade de exemplo consistente ("Você (demonstração)", `@voce#0001`)
 em todos os lugares; ao Sair, a sessão em memória é limpa e nenhum dado
 do usuário anterior permanece. Botão Tema do rodapé lateral fica à
 direita, sem sobrepor nome/`@username` (texto trunca com reticências).
+
+> Especificação de UX de todo o projeto: [`especificacao-ux-sophia.md`](especificacao-ux-sophia.md).
