@@ -299,3 +299,82 @@ test("toggle de comando: RBAC por guild_id e demo em memória", () => {
   assert.equal(manager.enabled, false);
   assert.match(manager.reason, /aguarda endpoint/);
 });
+
+import {
+  MESSAGE_PLACEHOLDERS, MESSAGE_TEMPLATES, defaultJoinLeaveConfig, emptyEmbed,
+  emptyJoinLeaveMessage, formatMessageJson, joinLeaveAccess, messageFromJson,
+  messageTemplateById, messageToJson, renderPlaceholders,
+  validDeleteAfterSeconds, validateJoinLeaveMessage,
+} from "../dist/app/panels.js";
+
+test("entrada/saída: padrão, templates e placeholders", () => {
+  const config = defaultJoinLeaveConfig();
+  assert.equal(config.joinEnabled, true);
+  assert.equal(config.leaveEnabled, false);
+  assert.equal(config.dmEnabled, false);
+  assert.equal(config.deleteAfterSeconds, 0);
+  assert.match(config.messages.entrada.content, /\{@user\}/);
+  assert.equal(MESSAGE_TEMPLATES.length, 8);
+  assert.equal(messageTemplateById("embed-avatar").label, "Embed com Avatar");
+  assert.equal(messageTemplateById("inexistente"), null);
+  const ctx = {
+    userMention: "@Sophia", userName: "Sophia", userAvatar: "https://cdn.example/a.png",
+    userId: "123", userDiscriminator: "0000", userTag: "@sophia",
+    guildName: "MAB GEEK", guildSize: "226", guildIcon: "https://cdn.example/i.png",
+  };
+  assert.equal(
+    renderPlaceholders("Bem-vindo(a) : {@user}! {guild.name} tem {guild.size}. {desconhecido}", ctx),
+    "Bem-vindo(a) : @Sophia! MAB GEEK tem 226. {desconhecido}");
+  assert.equal(renderPlaceholders("{usuario} em {servidor}: {total}", ctx),
+    "@Sophia em MAB GEEK: 226");
+  assert.ok(MESSAGE_PLACEHOLDERS.some((x) => x.placeholder.includes("{@user}")));
+  assert.ok(MESSAGE_PLACEHOLDERS.some((x) => x.placeholder.includes("{guild.icon}")));
+});
+
+test("editor: importar JSON, formatar, round-trip e validação", () => {
+  const imported = messageFromJson(JSON.stringify({
+    embed: { title: "Oi", description: "A Sophia é muito fofa!", color: 0x8b32ff,
+      fields: [{ name: "A", value: "B", inline: true }] },
+  }));
+  assert.equal(imported.embeds[0].title, "Oi");
+  assert.equal(imported.embeds[0].color, "#8b32ff");
+  assert.equal(imported.embeds[0].fields[0].inline, true);
+  const bare = messageFromJson('{"title":"Só embed","color":"#FF42AA"}');
+  assert.equal(bare.embeds[0].color, "#ff42aa");
+  const full = messageFromJson(messageToJson(emptyJoinLeaveMessage({
+    mode: "components-v2", content: "Bem-vindo(a) : {@user}!",
+    embeds: [emptyEmbed({ title: "T", description: "D" })],
+    buttonRows: [[{ label: "Regras", url: "https://discord.com", emoji: "📜" }]],
+  })));
+  assert.equal(full.mode, "components-v2");
+  assert.equal(full.buttonRows[0][0].label, "Regras");
+  assert.match(formatMessageJson('{"content":"oi","embeds":[]}'), /"content": "oi"/);
+  assert.throws(() => messageFromJson("{quebrado"), /JSON inválido/);
+  assert.throws(() => messageFromJson("{}"), /JSON vazio/);
+  assert.deepEqual(validateJoinLeaveMessage(emptyJoinLeaveMessage({ content: "oi" })), []);
+  assert.ok(validateJoinLeaveMessage(emptyJoinLeaveMessage()).length >= 1);
+  assert.ok(validateJoinLeaveMessage(emptyJoinLeaveMessage({
+    content: "x".repeat(2001),
+  })).some((e) => e.includes("2.000")));
+  assert.ok(validateJoinLeaveMessage(emptyJoinLeaveMessage({
+    embeds: [emptyEmbed({ color: "roxo", imageUrl: "ftp://x" })],
+  })).length >= 2);
+  assert.ok(validateJoinLeaveMessage(emptyJoinLeaveMessage({
+    content: "oi",
+    buttonRows: [[{ label: "", url: "sem-url", emoji: "" }]],
+  })).length >= 2);
+  assert.equal(validDeleteAfterSeconds(0), true);
+  assert.equal(validDeleteAfterSeconds(60), true);
+  assert.equal(validDeleteAfterSeconds(-1), false);
+  assert.equal(validDeleteAfterSeconds(1.5), false);
+});
+
+test("entrada/saída: RBAC por guild_id, demo em memória e real honesto", () => {
+  assert.equal(joinLeaveAccess({ demo: true, canManage: false, readOnly: true }).enabled, true);
+  const member = joinLeaveAccess({ demo: false, canManage: false, readOnly: false });
+  assert.equal(member.enabled, false);
+  assert.match(member.reason, /gestão/);
+  assert.equal(joinLeaveAccess({ demo: false, canManage: true, readOnly: true }).reason,
+    "Somente leitura");
+  assert.equal(joinLeaveAccess({ demo: false, canManage: true, readOnly: false }).enabled, true);
+});

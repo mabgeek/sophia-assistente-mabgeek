@@ -594,3 +594,48 @@ identidade própria, a partir das referências enviadas pela Rebeca:
   `commandToggleAccess`); i18n PT-BR/EN/ES e acessibilidade (atalhos e
   toggle são botões/checkbox reais com rótulo, foco visível, contagem em
   `role="status"`, mobile sem overflow).
+
+## Mensagens de Entrada/Saída + Editor de Mensagem (referências de 2026-12-16)
+
+A tela **Mensagens de Entrada/Saída** (menu Comunidade do servidor,
+módulo `engajamento`/subfunção `boas-vindas`) segue as referências da
+Rebeca, com identidade e textos próprios da Sophia:
+
+- **Entrada:** ativar/desativar, canal onde as mensagens serão enviadas,
+  segundos para deletar a mensagem (0 = nunca deletar, validado
+  0–604800) e prévia da mensagem com botão **Editar**.
+- **Saída:** ativar/desativar, canal de saída e prévia editável da
+  despedida. **DM:** ativar as mensagens diretas ao usuário quando
+  alguém entrar, com prévia editável própria.
+- **Editor de Mensagem** (modal acessível, foco preso, Esc fecha):
+  Template de Mensagens (8 templates; aplicar pede confirmação
+  "Você realmente quer substituir?"), Importar (embed em JSON de outro
+  bot: mensagem completa, `{embed:{…}}` ou embed puro, cor numérica ou
+  `#RRGGBB`), Alterar modo de edição (visual/JSON), Testar Mensagem
+  (valida e confirma sem postar), Visualização na
+  Vertical/Horizontal, Formatar JSON, Modo Básico e Modo Components V2
+  (Avançado), conteúdo com inserir Canais/Cargos/Emojis, prévia ao
+  vivo com placeholders resolvidos e tabela "Quais
+  variáveis/placeholders eu posso usar?" (`{@user}`, `{user.name}`,
+  `{user.avatar}`, `{user.id}`, `{user.discriminator}`, `{user.tag}`,
+  `{guild.name}`, `{guild.size}`, `{guild.icon}` e atalhos
+  `{usuario}`/`{membro}`/`{servidor}`/`{total}`).
+- **Embeds:** adicionar/remover, cor (seletor + paleta), autor
+  (nome/URL/ícone), título/URL, descrição, fields (adicionar/remover,
+  inline), imagem, thumbnail, rodapé (texto/ícone); **linhas de
+  botões** até 5×5 (rótulo/URL/emoji). Validação: conteúdo ≤ 2.000,
+  ≤ 10 embeds, ≤ 25 fields, URLs http(s), mensagem não vazia.
+- **RBAC por `guild_id`:** escrita exige gestão no servidor e sessão
+  fora de somente leitura (401/403 com motivo). Demo sinalizado guarda
+  tudo em memória, por servidor. Com back-end, persistem pelo contrato
+  existente (`PUT /api/guilds/<guild_id>/config` com CSRF) canal,
+  ligar/desligar, título, descrição/conteúdo, cor e imagem de
+  entrada/saída, com canais reais de `GET .../channels`; deletar após,
+  DM, templates/importar, fields, botões e Components V2 ficam
+  somente leitura honesto aguardando endpoint — nenhum endpoint
+  inventado.
+- Lógica pura testável em `panels.ts` (`defaultJoinLeaveConfig`,
+  `MESSAGE_TEMPLATES`, `MESSAGE_PLACEHOLDERS`, `renderPlaceholders`,
+  `validateJoinLeaveMessage`, `messageToJson`/`messageFromJson`,
+  `formatMessageJson`, `validDeleteAfterSeconds`, `joinLeaveAccess`);
+  i18n PT-BR/EN/ES, tema claro/escuro e mobile sem overflow.

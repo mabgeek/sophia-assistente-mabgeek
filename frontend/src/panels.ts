@@ -964,3 +964,402 @@ export function voteSuggestion<T extends { votes: number; voted: boolean }>(item
 export function validReminder(title: string, when: string): boolean {
   return title.trim().length >= 3 && /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}$/.test(when.trim());
 }
+
+/* ---------------- Mensagens de Entrada/Saída + Editor de Mensagem ----------------
+ * Equivalentes próprios da Sophia das referências da Rebeca (2026-12-16):
+ * anunciar entrada/saída no canal ou por DM, com Editor de Mensagem
+ * (templates, importar JSON, modo básico/Components V2, visual/JSON,
+ * testar, placeholders, embeds com fields e linhas de botões).
+ * Lógica pura e testável; a tela decide demo (memória) x real (contrato).
+ */
+
+export type JoinLeaveKind = "entrada" | "saida" | "dm";
+export type MessageEditorMode = "basico" | "components-v2";
+export type MessageEditorView = "visual" | "json";
+export type MessageLayout = "vertical" | "horizontal";
+
+export interface MessageEmbedField { name: string; value: string; inline: boolean }
+export interface MessageEmbed {
+  color: string;
+  authorName: string; authorUrl: string; authorIconUrl: string;
+  title: string; titleUrl: string; description: string;
+  fields: MessageEmbedField[];
+  imageUrl: string; thumbnailUrl: string;
+  footerText: string; footerIconUrl: string;
+}
+export interface MessageButton { label: string; url: string; emoji: string }
+export interface JoinLeaveMessage {
+  mode: MessageEditorMode;
+  content: string;
+  embeds: MessageEmbed[];
+  buttonRows: MessageButton[][];
+}
+export interface JoinLeaveConfig {
+  joinEnabled: boolean;
+  joinChannel: string;
+  /** 0 = nunca deletar. */
+  deleteAfterSeconds: number;
+  leaveEnabled: boolean;
+  leaveChannel: string;
+  dmEnabled: boolean;
+  messages: Record<JoinLeaveKind, JoinLeaveMessage>;
+}
+
+export const MESSAGE_LIMITS = {
+  content: 2000, embeds: 10, fieldsPerEmbed: 25,
+  buttonRows: 5, buttonsPerRow: 5, deleteAfterSecondsMax: 604800,
+} as const;
+
+/** Paleta de cores do embed (seletor do editor). */
+export const EMBED_COLORS = [
+  "#ff42aa", "#8b32ff", "#00d9ff", "#ff8ddd", "#2a0a5e", "#22c55e",
+  "#f59e0b", "#ef4444", "#3b82f6", "#14b8a6", "#eab308", "#f97316",
+  "#ec4899", "#6366f1", "#94a3b8", "#0ea5e9",
+] as const;
+
+export function emptyEmbed(partial: Partial<MessageEmbed> = {}): MessageEmbed {
+  return {
+    color: "#8b32ff", authorName: "", authorUrl: "", authorIconUrl: "",
+    title: "", titleUrl: "", description: "", fields: [],
+    imageUrl: "", thumbnailUrl: "", footerText: "", footerIconUrl: "",
+    ...partial,
+  };
+}
+
+export function emptyJoinLeaveMessage(
+  partial: Partial<JoinLeaveMessage> = {},
+): JoinLeaveMessage {
+  return { mode: "basico", content: "", embeds: [], buttonRows: [], ...partial };
+}
+
+export function cloneJoinLeaveMessage(message: JoinLeaveMessage): JoinLeaveMessage {
+  return JSON.parse(JSON.stringify(message)) as JoinLeaveMessage;
+}
+
+export function defaultJoinLeaveConfig(): JoinLeaveConfig {
+  return {
+    joinEnabled: true,
+    joinChannel: "#entrada",
+    deleteAfterSeconds: 0,
+    leaveEnabled: false,
+    leaveChannel: "#entrada",
+    dmEnabled: false,
+    messages: {
+      entrada: emptyJoinLeaveMessage({ content: "Bem-vindo(a) : {@user}!" }),
+      saida: emptyJoinLeaveMessage({ content: "{@user} saiu do servidor. Até logo!" }),
+      dm: emptyJoinLeaveMessage({
+        content: "Olá, {@user}! Bem-vindo(a) ao {guild.name} 🎉",
+        embeds: [emptyEmbed({
+          title: "Comece por aqui",
+          description: "Leia as regras, pegue seus cargos e apresente-se para a comunidade.",
+        })],
+      }),
+    },
+  };
+}
+
+/* Templates do editor: aplicar substitui a mensagem atual (com confirmação). */
+export interface MessageTemplate { id: string; label: string; message: JoinLeaveMessage }
+export const MESSAGE_TEMPLATES: MessageTemplate[] = [
+  { id: "padrao", label: "Padrão",
+    message: emptyJoinLeaveMessage({ content: "Bem-vindo(a) : {@user}!" }) },
+  { id: "padrao-melhor", label: "Padrão, só que melhor",
+    message: emptyJoinLeaveMessage({
+      content: "🎉 Bem-vindo(a) ao {guild.name}, {@user}! Somos {guild.size} membros.",
+    }) },
+  { id: "lista-informacoes", label: "Lista de Informações",
+    message: emptyJoinLeaveMessage({
+      content: "Bem-vindo(a), {@user}!",
+      embeds: [emptyEmbed({
+        title: "Informações do servidor",
+        description: "Tudo o que você precisa para começar:",
+        fields: [
+          { name: "📜 Regras", value: "Leia antes de conversar", inline: true },
+          { name: "🏷️ Cargos", value: "Pegue os seus cargos", inline: true },
+          { name: "🎟️ Suporte", value: "Abra um ticket se precisar", inline: true },
+        ],
+      })],
+    }) },
+  { id: "embed-simples", label: "Embed Simples",
+    message: emptyJoinLeaveMessage({
+      embeds: [emptyEmbed({
+        title: "Bem-vindo(a), {user.name}!",
+        description: "Que bom ter você no {guild.name} 🦉",
+      })],
+    }) },
+  { id: "embed-avatar", label: "Embed com Avatar",
+    message: emptyJoinLeaveMessage({
+      embeds: [emptyEmbed({
+        title: "Bem-vindo(a), {user.name}!",
+        description: "Novo membro no {guild.name}.",
+        thumbnailUrl: "{user.avatar}",
+      })],
+    }) },
+  { id: "embed-avatar-imagem", label: "Embed com Avatar e Imagem",
+    message: emptyJoinLeaveMessage({
+      embeds: [emptyEmbed({
+        title: "Bem-vindo(a), {user.name}!",
+        description: "Novo membro no {guild.name}.",
+        thumbnailUrl: "{user.avatar}",
+        imageUrl: "{guild.icon}",
+      })],
+    }) },
+  { id: "embed-informacoes", label: "Embed com Informações",
+    message: emptyJoinLeaveMessage({
+      embeds: [emptyEmbed({
+        title: "{user.tag} entrou!",
+        description: "Membro nº {guild.size} do {guild.name}.",
+        fields: [
+          { name: "Usuário", value: "{@user}", inline: true },
+          { name: "ID", value: "{user.id}", inline: true },
+        ],
+        footerText: "Sophia · {guild.name}",
+      })],
+    }) },
+  { id: "kit-criador", label: "Kit do Criador de Conteúdo",
+    message: emptyJoinLeaveMessage({
+      content: "✨ {@user} chegou! Acompanhe as novidades do {guild.name}:",
+      embeds: [emptyEmbed({
+        title: "Links oficiais",
+        description: "Redes, lives e vídeos do servidor em um só lugar.",
+      })],
+      buttonRows: [[
+        { label: "Regras", url: "https://discord.com", emoji: "📜" },
+        { label: "Cargos", url: "https://discord.com", emoji: "🏷️" },
+      ]],
+    }) },
+];
+
+export function messageTemplateById(id: string): MessageTemplate | null {
+  return MESSAGE_TEMPLATES.find((template) => template.id === id) ?? null;
+}
+
+/** Placeholders aceitos no conteúdo/embeds (tabela do editor). */
+export interface PlaceholderInfo { placeholder: string; example: string; description: string }
+export const MESSAGE_PLACEHOLDERS: PlaceholderInfo[] = [
+  { placeholder: "{@user}", example: "@Sophia", description: "Menção ao membro" },
+  { placeholder: "{user.name}, {user}", example: "Sophia", description: "Nome do membro" },
+  { placeholder: "{user.avatar}", example: "https://cdn.discordapp.com/avatars/…", description: "URL do avatar" },
+  { placeholder: "{user.id}", example: "123456789012345678", description: "ID do membro" },
+  { placeholder: "{user.discriminator}", example: "0000", description: "Discriminador legado" },
+  { placeholder: "{user.tag}", example: "@membro", description: "Tag do membro" },
+  { placeholder: "{guild.name}, {guild}", example: "MAB GEEK", description: "Nome do servidor" },
+  { placeholder: "{guild.size}", example: "226", description: "Total de membros" },
+  { placeholder: "{guild.icon}", example: "https://cdn.discordapp.com/icons/…", description: "URL do ícone do servidor" },
+  { placeholder: "{usuario}, {membro}", example: "@Sophia", description: "Atalhos em português da menção" },
+  { placeholder: "{servidor}", example: "MAB GEEK", description: "Atalho em português do servidor" },
+  { placeholder: "{total}", example: "226", description: "Atalho do total de membros" },
+];
+
+export interface PlaceholderContext {
+  userMention: string; userName: string; userAvatar: string; userId: string;
+  userDiscriminator: string; userTag: string;
+  guildName: string; guildSize: string; guildIcon: string;
+}
+
+export function renderPlaceholders(text: string, ctx: PlaceholderContext): string {
+  const values: Record<string, string> = {
+    "{@user}": ctx.userMention, "{user.name}": ctx.userName,
+    "{user}": ctx.userName, "{user.avatar}": ctx.userAvatar,
+    "{user.id}": ctx.userId, "{user.discriminator}": ctx.userDiscriminator,
+    "{user.tag}": ctx.userTag, "{guild.name}": ctx.guildName,
+    "{guild}": ctx.guildName, "{guild.size}": ctx.guildSize,
+    "{guild.icon}": ctx.guildIcon, "{usuario}": ctx.userMention,
+    "{membro}": ctx.userMention, "{servidor}": ctx.guildName,
+    "{total}": ctx.guildSize,
+  };
+  return text.replace(/\{@?[\w.]+\}/g, (token) => values[token] ?? token);
+}
+
+function isHttpUrlOrPlaceholder(value: string): boolean {
+  return value === "" || /^https?:\/\/\S+$/.test(value)
+    || value === "{user.avatar}" || value === "{guild.icon}";
+}
+
+/** Erros de validação em PT-BR (chaves de i18n); vazio = mensagem válida. */
+export function validateJoinLeaveMessage(message: JoinLeaveMessage): string[] {
+  const errors: string[] = [];
+  if (message.content.length > MESSAGE_LIMITS.content) {
+    errors.push("O conteúdo passa de 2.000 caracteres.");
+  }
+  if (!message.content.trim() && message.embeds.length === 0) {
+    errors.push("Escreva um conteúdo ou adicione um embed.");
+  }
+  if (message.embeds.length > MESSAGE_LIMITS.embeds) {
+    errors.push("Máximo de 10 embeds por mensagem.");
+  }
+  for (const embed of message.embeds) {
+    if (!/^#[0-9a-fA-F]{6}$/.test(embed.color)) {
+      errors.push("A cor do embed precisa ser um hexadecimal #RRGGBB.");
+    }
+    if (embed.fields.length > MESSAGE_LIMITS.fieldsPerEmbed) {
+      errors.push("Máximo de 25 fields por embed.");
+    }
+    for (const field of embed.fields) {
+      if (!field.name.trim() || !field.value.trim()) {
+        errors.push("Todo field precisa de nome e valor.");
+        break;
+      }
+    }
+    for (const url of [embed.authorUrl, embed.authorIconUrl, embed.titleUrl,
+      embed.imageUrl, embed.thumbnailUrl, embed.footerIconUrl]) {
+      if (!isHttpUrlOrPlaceholder(url)) {
+        errors.push("URLs do embed precisam começar com http:// ou https://.");
+        break;
+      }
+    }
+  }
+  if (message.buttonRows.length > MESSAGE_LIMITS.buttonRows) {
+    errors.push("Máximo de 5 linhas de botões.");
+  }
+  for (const row of message.buttonRows) {
+    if (row.length > MESSAGE_LIMITS.buttonsPerRow) {
+      errors.push("Máximo de 5 botões por linha.");
+    }
+    for (const button of row) {
+      if (!button.label.trim()) errors.push("Todo botão precisa de um rótulo.");
+      if (!isHttpUrlOrPlaceholder(button.url) || button.url === "") {
+        errors.push("Todo botão precisa de uma URL http(s) válida.");
+      }
+    }
+  }
+  return [...new Set(errors)];
+}
+
+export function validDeleteAfterSeconds(value: number): boolean {
+  return Number.isInteger(value) && value >= 0
+    && value <= MESSAGE_LIMITS.deleteAfterSecondsMax;
+}
+
+/** Payload JSON da mensagem (modo JSON do editor / importar). */
+export function messageToJson(message: JoinLeaveMessage): string {
+  const payload: Record<string, unknown> = {
+    content: message.content,
+    embeds: message.embeds.map((embed) => ({
+      color: embed.color,
+      author: { name: embed.authorName, url: embed.authorUrl, icon_url: embed.authorIconUrl },
+      title: embed.title, url: embed.titleUrl, description: embed.description,
+      fields: embed.fields,
+      image: { url: embed.imageUrl }, thumbnail: { url: embed.thumbnailUrl },
+      footer: { text: embed.footerText, icon_url: embed.footerIconUrl },
+    })),
+    components: message.buttonRows.map((row) => ({
+      type: "action_row",
+      components: row.map((button) => ({
+        type: "button", label: button.label, url: button.url, emoji: button.emoji,
+      })),
+    })),
+  };
+  if (message.mode === "components-v2") payload.components_v2 = true;
+  return JSON.stringify(payload, null, 2);
+}
+
+function asRecord(value: unknown): Record<string, unknown> {
+  return value && typeof value === "object" && !Array.isArray(value)
+    ? value as Record<string, unknown> : {};
+}
+function asText(value: unknown): string {
+  return typeof value === "string" ? value : "";
+}
+function colorToHex(value: unknown): string {
+  if (typeof value === "number" && Number.isFinite(value)) {
+    return `#${Math.max(0, Math.min(0xffffff, Math.trunc(value))).toString(16).padStart(6, "0")}`;
+  }
+  const text = asText(value);
+  return /^#[0-9a-fA-F]{6}$/.test(text) ? text.toLowerCase() : "#8b32ff";
+}
+function embedFromJson(raw: unknown): MessageEmbed {
+  const embed = asRecord(raw);
+  const author = asRecord(embed.author);
+  const footer = asRecord(embed.footer);
+  const fields = Array.isArray(embed.fields) ? embed.fields.map((field) => {
+    const f = asRecord(field);
+    return { name: asText(f.name), value: asText(f.value), inline: f.inline === true };
+  }) : [];
+  return emptyEmbed({
+    color: colorToHex(embed.color),
+    authorName: asText(author.name), authorUrl: asText(author.url),
+    authorIconUrl: asText(author.icon_url),
+    title: asText(embed.title), titleUrl: asText(embed.url),
+    description: asText(embed.description), fields,
+    imageUrl: asText(asRecord(embed.image).url),
+    thumbnailUrl: asText(asRecord(embed.thumbnail).url),
+    footerText: asText(footer.text), footerIconUrl: asText(footer.icon_url),
+  });
+}
+
+/**
+ * Importa JSON de mensagem/embed (incl. embed em JSON de outros bots):
+ * aceita mensagem completa, `{ embed: {...} }`, `{ embeds: [...] }` ou o
+ * próprio objeto do embed. Lança Error com mensagem em PT-BR se inválido.
+ */
+export function messageFromJson(text: string): JoinLeaveMessage {
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(text);
+  } catch {
+    throw new Error("JSON inválido: confira vírgulas e aspas.");
+  }
+  const root = asRecord(parsed);
+  if (Object.keys(root).length === 0) throw new Error("JSON vazio ou sem mensagem.");
+  if (root.embed && typeof root.embed === "object") {
+    return emptyJoinLeaveMessage({
+      content: asText(root.content), embeds: [embedFromJson(root.embed)],
+    });
+  }
+  const looksLikeEmbed = !("content" in root) && !("embeds" in root)
+    && ("title" in root || "description" in root || "fields" in root || "color" in root);
+  if (looksLikeEmbed) {
+    return emptyJoinLeaveMessage({ embeds: [embedFromJson(root)] });
+  }
+  const embeds = Array.isArray(root.embeds) ? root.embeds.map(embedFromJson) : [];
+  const buttonRows: MessageButton[][] = [];
+  if (Array.isArray(root.components)) {
+    for (const rowRaw of root.components) {
+      const row = asRecord(rowRaw);
+      const items = Array.isArray(row.components) ? row.components : [];
+      const buttons = items.map((item) => {
+        const button = asRecord(item);
+        return {
+          label: asText(button.label), url: asText(button.url),
+          emoji: asText(button.emoji),
+        };
+      }).filter((button) => button.label || button.url);
+      if (buttons.length) buttonRows.push(buttons);
+    }
+  }
+  const message = emptyJoinLeaveMessage({
+    mode: root.components_v2 === true ? "components-v2" : "basico",
+    content: asText(root.content), embeds, buttonRows,
+  });
+  const errors = validateJoinLeaveMessage(message);
+  if (errors.length) throw new Error(errors[0]);
+  return message;
+}
+
+/** Formata o JSON do editor (botão Formatar JSON); erro em PT-BR se inválido. */
+export function formatMessageJson(text: string): string {
+  return messageToJson(messageFromJson(text));
+}
+
+export interface JoinLeaveAccess { enabled: boolean; reason: string | null }
+
+/**
+ * RBAC da tela: demo sinalizado interage em memória; com back-end, escrita
+ * exige gestão no guild_id e sessão fora de somente leitura (401/403).
+ * Campos sem contrato (deletar após, DM, botões/fields) ficam somente
+ * leitura honesto até endpoint — nenhum endpoint inventado.
+ */
+export function joinLeaveAccess(access: {
+  demo: boolean; canManage: boolean; readOnly: boolean;
+}): JoinLeaveAccess {
+  if (access.demo) return { enabled: true, reason: null };
+  if (!access.canManage) {
+    return { enabled: false, reason: "Sem permissão de gestão neste servidor" };
+  }
+  if (access.readOnly) return { enabled: false, reason: "Somente leitura" };
+  return { enabled: true, reason: null };
+}
+
+export const JOIN_LEAVE_PENDING_REASON =
+  "Aguardando endpoint: ainda não persiste no back-end.";

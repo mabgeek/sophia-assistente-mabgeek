@@ -7,6 +7,16 @@ Todas as mudanças relevantes deste projeto são registradas aqui, seguindo
 ## [Não lançado]
 
 ### Adicionado
+- Mensagens de Entrada/Saída + Editor de Mensagem no painel (PR nº 31):
+  entrada (canal, deletar após segundos, 0 = nunca), saída e DM com
+  prévias editáveis; editor com templates (confirmação), importar
+  embed/mensagem em JSON, modo básico/Components V2, visual/JSON,
+  formatar, testar, placeholders `{@user}`/`{user.*}`/`{guild.*}`,
+  embeds (cor/autor/título/descrição/fields/imagem/thumbnail/rodapé)
+  e linhas de botões 5×5. RBAC por `guild_id`; demo em memória; real
+  persiste canal/ligar/título/descrição/cor/imagem pelo contrato
+  existente e marca o restante como aguardando endpoint. i18n
+  PT-BR/EN/ES, acessibilidade e testes (32/32).
 - Comandos de Diversão no catálogo do painel (PR nº 31): `/evento
   entrar|stats|inventario|rank|sair|boost`, `/dancadascadeiras`,
   `/ship`, `/rolar`, `/girarmoeda`, `/oraculo`, `/cancelar`,

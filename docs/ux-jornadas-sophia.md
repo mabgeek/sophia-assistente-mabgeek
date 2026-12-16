@@ -277,3 +277,21 @@ Matriz completa perfil × funcionalidade na tela **Permissões**
   (`dash.sophia.com.br`) pendente de infraestrutura.
 
 > Especificação de UX de todo o projeto: [`especificacao-ux-sophia.md`](especificacao-ux-sophia.md).
+
+## Jornada — Mensagens de Entrada/Saída e Editor de Mensagem
+
+1. Painel do servidor → Comunidade → **Mensagens de Entrada/Saída**.
+2. Ligar entrada, escolher canal, definir segundos para deletar
+   (0 = nunca) e clicar **Editar** na prévia; idem saída (canal
+   próprio) e DM de boas-vindas.
+3. No **Editor de Mensagem**: partir de template (com confirmação de
+   substituição), importar embed em JSON, alternar visual/JSON e
+   vertical/horizontal, formatar JSON, escolher Modo Básico ou
+   Components V2, montar embeds/fields/botões, conferir placeholders
+   na tabela e na prévia ao vivo, **Testar Mensagem** e salvar.
+4. Estados: demo sinalizado salva em memória por `guild_id`; real
+   persiste canal/ligar/título/descrição/cor/imagem pelo contrato
+   existente e marca deletar-após/DM/fields/botões/Components V2 como
+   aguardando endpoint; sem gestão ou 401/403, somente leitura com
+   motivo. Erros de validação/JSON aparecem no editor sem perder o
+   rascunho.

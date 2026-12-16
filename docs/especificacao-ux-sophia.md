@@ -522,3 +522,21 @@ Uma tela/jornada só está pronta quando:
 - Revisão a cada entrega relevante e antes do go-live de janeiro/2027.
 
 > Mapa das 35 funcionalidades e leva de telas novas: [`mapa-35-funcionalidades.md`](mapa-35-funcionalidades.md).
+
+## Adendo — Mensagens de Entrada/Saída e Editor de Mensagem (2026-12-16)
+
+- Tela no módulo `engajamento` (subfunção `boas-vindas`): entrada
+  (toggle, canal, deletar após N segundos com 0 = nunca), saída
+  (toggle e canal) e DM ao entrar, cada uma com prévia no estilo do
+  Discord e botão Editar.
+- Editor modal: templates com confirmação, importar embed/mensagem em
+  JSON, visual/JSON, vertical/horizontal, formatar JSON, testar sem
+  postar, Modo Básico/Components V2, inserir canais/cargos/emojis,
+  embeds completos (cor/autor/título/descrição/fields/imagem/
+  thumbnail/rodapé), linhas de botões 5×5, tabela de placeholders e
+  prévia ao vivo resolvendo `{@user}`/`{user.*}`/`{guild.*}`.
+- Critérios: validação com mensagens claras (limites do Discord),
+  RBAC por `guild_id` (gestão + CSRF; 401/403 somente leitura), demo
+  em memória sinalizado, real honesto (só campos do contrato persistem;
+  restante aguardando endpoint), i18n PT-BR/EN/ES, acessibilidade
+  (diálogo modal, foco, Esc, rótulos) e responsivo.

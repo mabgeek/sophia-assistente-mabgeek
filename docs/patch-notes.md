@@ -86,6 +86,18 @@ cliente existente), testes em `tests/test_patch_notes.py`.
 
 ## Não lançado (`develop`)
 
+### 2026-12-16 — Mensagens de Entrada/Saída e Editor de Mensagem (PR nº 31)
+
+- A tela de boas-vindas virou Mensagens de Entrada/Saída completa:
+  canal, deletar após alguns segundos, mensagem de saída, DM para
+  novatos e um Editor de Mensagem com templates, importar JSON, modo
+  básico/Components V2, visual/JSON, testar, placeholders, embeds com
+  fields e botões.
+- Impacto: dá para montar e validar as mensagens no ambiente de teste;
+  no servidor real já salvam canal, ligar/desligar, título, texto, cor
+  e imagem — deletar após, DM, fields e botões aguardam o back-end.
+- Detalhe técnico: PR nº 31 · `docs/frontend-telas-sophia.md`.
+
 ### 2026-12-16 — Comandos de Diversão no catálogo (PR nº 31)
 
 - Nova categoria Diversão com evento (entrar/stats/inventário/rank/

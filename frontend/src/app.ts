@@ -46,6 +46,12 @@ import {
   guildInitials, planAnnualTotal, planMonthlyPrice, pollPercent, sortFavoritesFirst,
   validReminder, voteSuggestion,
   toggleFavoriteGuildId, userIdentity, type BillingCycle, type UserIdentity,
+  EMBED_COLORS, JOIN_LEAVE_PENDING_REASON, MESSAGE_PLACEHOLDERS, MESSAGE_TEMPLATES,
+  cloneJoinLeaveMessage, defaultJoinLeaveConfig, emptyEmbed, formatMessageJson,
+  joinLeaveAccess, messageFromJson, messageTemplateById, messageToJson,
+  renderPlaceholders, validDeleteAfterSeconds, validateJoinLeaveMessage,
+  type JoinLeaveConfig, type JoinLeaveKind, type JoinLeaveMessage,
+  type MessageEditorView, type MessageLayout, type PlaceholderContext,
   visibleModuleIds, visibleServerNav, visibleSubfunctions, type OnboardingStep,
 } from "./panels.js";
 import { translate } from "./i18n.js";
@@ -124,6 +130,7 @@ interface DemoState {
   roles: DemoRole[];
   tickets: Array<{ title: string; status: string }>;
   welcome: string;
+  joinLeaveByGuild: Record<string, JoinLeaveConfig>;
   toggles: Record<string, boolean>;
   stars: number;
   dailyClaimed: boolean;
@@ -181,6 +188,7 @@ const state = {
       { title: "Dúvida sobre o plano Premium", status: "Respondido" },
     ],
     welcome: "Bem-vindo(a), {membro}! 🎉 Pegue seus cargos em #pegar-cargos.",
+    joinLeaveByGuild: {},
     toggles: {},
     stars: 850,
     dailyClaimed: false,
@@ -464,6 +472,8 @@ function clearSession(nextMode: Mode): void {
   $("#authModal").hidden = true;
   $("#serverModal").hidden = true;
   $("#onboardingModal").hidden = true;
+  $("#messageEditorModal").hidden = true;
+  editorSession = null;
   $("#workspace").innerHTML = "";
   $("#breadcrumb").innerHTML = "";
   renderSideMenu();
@@ -1918,21 +1928,38 @@ function realView<M extends ModuleId>(
     }
     case "engajamento": {
       const d = data as EngajamentoData;
-      return `<h2>Engajamento</h2><p class="subtitle">Boas-vindas e despedida reais deste servidor.</p>
-        <div class="panel-grid">
-          <article class="card"><h3>Mensagem de boas-vindas</h3>
-            ${switchRow("welcome_enabled", "Boas-vindas ligadas", "Publica o embed quando alguém entra.", d.welcome_enabled)}
-            <label>Título</label><input type="text" id="welcomeTitle" value="${esc(d.welcome_title)}">
-            <label>${t("Texto")}</label><textarea id="welcomeText" rows="3">${esc(d.welcome_description)}</textarea>
-            <button class="btn btn-pink" id="saveWelcome" ${state.readOnly ? "disabled" : ""}>Salvar alterações</button>
-            <p><small>Só persiste o que for salvo; edição não salva é perdida ao perder a sessão.</small></p>
-          </article>
-          <article class="card"><h3>Prévia ao vivo</h3>
-            <div class="embed"><span class="tag">Sophia · BOT</span>
-            <h3 id="welcomePreviewTitle"></h3><p id="welcomePreview"></p></div>
-            <p>Despedida: ${d.farewell_enabled ? "ligada" : "desligada"} — ${esc(d.farewell_title)}</p>
-          </article>
-        </div>`;
+      const guild = state.guilds.find((g) => g.id === state.selectedGuildId);
+      const access = joinLeaveAccess({
+        demo: false,
+        canManage: guild ? guildAccess(guild).canManage : false,
+        readOnly: state.readOnly,
+      });
+      const color = `#${Math.max(0, Math.min(0xffffff, d.welcome_color || 0x8b32ff)).toString(16).padStart(6, "0")}`;
+      const farewellColor = `#${Math.max(0, Math.min(0xffffff, d.farewell_color || 0x8b32ff)).toString(16).padStart(6, "0")}`;
+      const config: JoinLeaveConfig = {
+        joinEnabled: d.welcome_enabled,
+        joinChannel: d.welcome_channel_id === null ? "" : String(d.welcome_channel_id),
+        deleteAfterSeconds: 0,
+        leaveEnabled: d.farewell_enabled,
+        leaveChannel: d.farewell_channel_id === null ? "" : String(d.farewell_channel_id),
+        dmEnabled: false,
+        messages: {
+          entrada: {
+            mode: "basico", content: "",
+            embeds: [{ ...emptyEmbed(), color, title: d.welcome_title,
+              description: d.welcome_description, imageUrl: d.welcome_image_url }],
+            buttonRows: [],
+          },
+          saida: {
+            mode: "basico", content: "",
+            embeds: [{ ...emptyEmbed(), color: farewellColor, title: d.farewell_title,
+              description: d.farewell_description, imageUrl: d.farewell_image_url }],
+            buttonRows: [],
+          },
+          dm: defaultJoinLeaveConfig().messages.dm,
+        },
+      };
+      return joinLeaveView(config, { demo: false, enabled: access.enabled, reason: access.reason });
     }
     case "registros": {
       const d = data as RegistrosData;
@@ -2100,25 +2127,94 @@ function bindReal<M extends ModuleId>(
   }
 
   if (moduleId === "engajamento") {
-    const updatePreview = (): void => {
-      $("#welcomePreviewTitle").textContent = $<HTMLInputElement>("#welcomeTitle").value;
-      $("#welcomePreview").textContent = $<HTMLTextAreaElement>("#welcomeText").value
-        .replaceAll("{usuario}", "@novo-membro")
-        .replaceAll("{membro}", "@novo-membro");
+    const d = envelope.data as EngajamentoData | null;
+    const guild = state.guilds.find((g) => g.id === state.selectedGuildId);
+    const access = joinLeaveAccess({
+      demo: false,
+      canManage: guild ? guildAccess(guild).canManage : false,
+      readOnly: state.readOnly,
+    });
+    const config: JoinLeaveConfig = {
+      joinEnabled: d?.welcome_enabled ?? false,
+      joinChannel: d?.welcome_channel_id === null || d?.welcome_channel_id === undefined
+        ? "" : String(d.welcome_channel_id),
+      deleteAfterSeconds: 0,
+      leaveEnabled: d?.farewell_enabled ?? false,
+      leaveChannel: d?.farewell_channel_id === null || d?.farewell_channel_id === undefined
+        ? "" : String(d.farewell_channel_id),
+      dmEnabled: false,
+      messages: {
+        entrada: { mode: "basico", content: "", buttonRows: [],
+          embeds: [{ ...emptyEmbed({
+              color: `#${Math.max(0, Math.min(0xffffff, d?.welcome_color || 0x8b32ff)).toString(16).padStart(6, "0")}`,
+            }), title: d?.welcome_title ?? "",
+            description: d?.welcome_description ?? "", imageUrl: d?.welcome_image_url ?? "" }] },
+        saida: { mode: "basico", content: "", buttonRows: [],
+          embeds: [{ ...emptyEmbed({
+              color: `#${Math.max(0, Math.min(0xffffff, d?.farewell_color || 0x8b32ff)).toString(16).padStart(6, "0")}`,
+            }), title: d?.farewell_title ?? "",
+            description: d?.farewell_description ?? "", imageUrl: d?.farewell_image_url ?? "" }] },
+        dm: defaultJoinLeaveConfig().messages.dm,
+      },
     };
-    $<HTMLInputElement>("#welcomeTitle").addEventListener("input", updatePreview);
-    $<HTMLTextAreaElement>("#welcomeText").addEventListener("input", updatePreview);
-    updatePreview();
-    $("#saveWelcome").addEventListener("click", async () => {
+    // Canais reais do servidor (contrato existente), sem inventar rota.
+    void (async () => {
       try {
-        await api.updateConfig(guildId, {
-          welcome_title: $<HTMLInputElement>("#welcomeTitle").value,
-          welcome_description: $<HTMLTextAreaElement>("#welcomeText").value,
-        });
-        toast("Boas-vindas salvas ✅");
+        const { channels } = await api.channels(guildId);
+        for (const [id, current] of [["jlJoinChannel", config.joinChannel],
+          ["jlLeaveChannel", config.leaveChannel]] as const) {
+          const select = document.querySelector<HTMLSelectElement>(`#${id}`);
+          if (!select) continue;
+          select.innerHTML = `<option value="">${t("Não postar")}</option>` + channels
+            .map((c) => `<option value="${esc(c.id)}" ${String(c.id) === current ? "selected" : ""}># · ${esc(c.name)}</option>`)
+            .join("");
+        }
       } catch (error) {
-        handleApiError(error, "Não foi possível salvar as boas-vindas.");
+        handleApiError(error, "Não foi possível listar canais/cargos.");
       }
+    })();
+    const persist = async (cfg: JoinLeaveConfig): Promise<void> => {
+      const join = cfg.messages.entrada.embeds[0];
+      const leave = cfg.messages.saida.embeds[0];
+      await api.updateConfig(guildId, {
+        welcome_enabled: cfg.joinEnabled,
+        welcome_channel_id: cfg.joinChannel === "" ? null : cfg.joinChannel,
+        welcome_title: join?.title ?? "",
+        welcome_description: cfg.messages.entrada.content || (join?.description ?? ""),
+        welcome_color: join?.color ?? "#8b32ff",
+        welcome_image_url: join?.imageUrl ?? "",
+        farewell_enabled: cfg.leaveEnabled,
+        farewell_channel_id: cfg.leaveChannel === "" ? null : cfg.leaveChannel,
+        farewell_title: leave?.title ?? "",
+        farewell_description: cfg.messages.saida.content || (leave?.description ?? ""),
+        farewell_color: leave?.color ?? "#8b32ff",
+        farewell_image_url: leave?.imageUrl ?? "",
+      });
+    };
+    bindJoinLeave(config, {
+      demo: false, enabled: access.enabled, reason: access.reason,
+      onSaveConfig: async (cfg) => {
+        try {
+          await persist(cfg);
+          toast(t("Mensagens de Entrada/Saída salvas ✅"));
+          await openModule("engajamento");
+        } catch (error) {
+          handleApiError(error, "Não foi possível salvar as boas-vindas.");
+        }
+      },
+      onSaveMessage: async (kind) => {
+        if (kind === "dm") {
+          toast(t(JOIN_LEAVE_PENDING_REASON));
+          return;
+        }
+        try {
+          await persist(config);
+          toast(t("Mensagem salva ✅"));
+          await openModule("engajamento");
+        } catch (error) {
+          handleApiError(error, "Não foi possível salvar as boas-vindas.");
+        }
+      },
     });
   }
 
@@ -2127,6 +2223,530 @@ function bindReal<M extends ModuleId>(
   }
   if (moduleId === "plano") bindPremium(() => void openModule("plano"));
   void envelope;
+}
+
+/* ---------------- Mensagens de Entrada/Saída + Editor de Mensagem ---------------- */
+
+const JL_KIND_LABELS: Record<JoinLeaveKind, string> = {
+  entrada: "Mensagem quando alguém entrar",
+  saida: "Mensagem quando alguém sair",
+  dm: "Mensagem direta de boas-vindas",
+};
+const DEMO_CHANNELS = ["#entrada", "#boas-vindas", "#geral", "#anuncios"];
+
+function placeholderContext(): PlaceholderContext {
+  const identity = currentIdentity();
+  const guild = state.guilds.find((g) => g.id === state.selectedGuildId);
+  return {
+    userMention: state.mode === "demo" ? "@novo-membro" : `@${identity.username || identity.displayName}`,
+    userName: state.mode === "demo" ? "novo-membro" : identity.displayName,
+    userAvatar: identity.avatarUrl ?? "",
+    userId: state.bootstrap?.user?.id ?? "123456789012345678",
+    userDiscriminator: "0000",
+    userTag: identity.handle || "@membro",
+    guildName: selectedGuildName(),
+    guildSize: state.mode === "demo" ? "226" : "—",
+    guildIcon: guild?.icon_url ?? "",
+  };
+}
+
+function safeImageUrl(url: string, ctx: PlaceholderContext): string {
+  const rendered = renderPlaceholders(url, ctx);
+  return /^https?:\/\/\S+$/.test(rendered) ? rendered : "";
+}
+
+function messagePreviewHtml(message: JoinLeaveMessage, ctx: PlaceholderContext): string {
+  const content = renderPlaceholders(message.content, ctx);
+  const embeds = message.embeds.map((embed) => {
+    const thumb = safeImageUrl(embed.thumbnailUrl, ctx);
+    const image = safeImageUrl(embed.imageUrl, ctx);
+    const authorIcon = safeImageUrl(embed.authorIconUrl, ctx);
+    const footerIcon = safeImageUrl(embed.footerIconUrl, ctx);
+    return `<div class="msg-embed" style="border-left-color:${esc(embed.color)}">
+      ${embed.authorName ? `<p class="msg-embed-author">${authorIcon ? `<img src="${esc(authorIcon)}" alt="" referrerpolicy="no-referrer">` : ""}${esc(renderPlaceholders(embed.authorName, ctx))}</p>` : ""}
+      ${embed.title ? `<h4>${esc(renderPlaceholders(embed.title, ctx))}</h4>` : ""}
+      ${embed.description ? `<p>${esc(renderPlaceholders(embed.description, ctx))}</p>` : ""}
+      ${embed.fields.length ? `<div class="msg-fields">${embed.fields.map((field) =>
+        `<div class="${field.inline ? "msg-field-inline" : ""}"><strong>${esc(renderPlaceholders(field.name, ctx))}</strong><span>${esc(renderPlaceholders(field.value, ctx))}</span></div>`).join("")}</div>` : ""}
+      ${thumb ? `<img class="msg-thumb" src="${esc(thumb)}" alt="${esc(t("Thumbnail do embed"))}" referrerpolicy="no-referrer">` : ""}
+      ${image ? `<img class="msg-image" src="${esc(image)}" alt="${esc(t("Imagem do embed"))}" referrerpolicy="no-referrer">` : ""}
+      ${embed.footerText ? `<p class="msg-footer">${footerIcon ? `<img src="${esc(footerIcon)}" alt="" referrerpolicy="no-referrer">` : ""}${esc(renderPlaceholders(embed.footerText, ctx))}</p>` : ""}
+    </div>`;
+  }).join("");
+  const buttons = message.buttonRows.map((row) => `<div class="msg-buttons">${row.map((button) =>
+    /^https?:\/\/\S+$/.test(button.url)
+      ? `<a class="btn btn-ghost" href="${esc(button.url)}" target="_blank" rel="noopener noreferrer">${esc(button.emoji)} ${esc(renderPlaceholders(button.label, ctx))}</a>`
+      : `<button type="button" class="btn btn-ghost" disabled>${esc(button.emoji)} ${esc(renderPlaceholders(button.label, ctx))}</button>`,
+  ).join("")}</div>`).join("");
+  return `<div class="embed msg-preview"><span class="tag">Sophia · APP</span>
+    ${content ? `<p>${esc(content)}</p>` : ""}
+    ${embeds}${buttons}
+    ${!content && !embeds ? `<p><small>${t("Mensagem vazia.")}</small></p>` : ""}
+  </div>`;
+}
+
+interface JoinLeaveViewOptions {
+  demo: boolean;
+  enabled: boolean;
+  reason: string | null;
+}
+
+function jlSwitch(id: string, label: string, desc: string, checked: boolean,
+  disabled: boolean, reason?: string): string {
+  return `<div class="row row-soft"><span>${esc(t(label))}<small>${esc(t(desc))}${reason ? ` 🔒 ${esc(t(reason))}` : ""}</small></span>
+    <label class="switch"><input type="checkbox" id="${id}" ${checked ? "checked" : ""}
+      ${disabled ? "disabled" : ""} aria-label="${esc(t(label))}"><span></span></label></div>`;
+}
+
+function joinLeaveView(config: JoinLeaveConfig, opts: JoinLeaveViewOptions): string {
+  const dis = opts.enabled ? "" : "disabled";
+  const pending = opts.demo ? "" : JOIN_LEAVE_PENDING_REASON;
+  const channelOptions = (current: string): string => opts.demo
+    ? DEMO_CHANNELS.map((ch) => `<option value="${esc(ch)}" ${ch === current ? "selected" : ""}># · ${esc(ch.slice(1))}</option>`).join("")
+    : `<option value="" ${current === "" ? "selected" : ""}>${t("Não postar")}</option>
+       ${current ? `<option value="${esc(current)}" selected>${esc(current)}</option>` : ""}`;
+  const ctx = placeholderContext();
+  const messageCard = (kind: JoinLeaveKind): string => `
+    <div class="jl-message-head"><h4>${esc(t(JL_KIND_LABELS[kind]))}</h4>
+      <button type="button" class="btn btn-pink" data-jl-edit="${kind}" ${dis}>${t("Editar")}</button></div>
+    ${messagePreviewHtml(config.messages[kind], ctx)}`;
+  return `<h2>👋 ${t("Mensagens de Entrada/Saída")}</h2>
+    <p class="subtitle">${t("Anuncie quem está entrando e saindo do seu servidor da maneira que você quiser! Envie mensagens para novatos via mensagem direta com informações sobre o seu servidor para não encher o chat com informações repetidas e muito mais!")}</p>
+    ${opts.demo ? `<p class="subtitle">🧪 ${t("Demonstração — dados de exemplo, sem acesso real ao Discord.")}</p>` : ""}
+    ${opts.enabled ? "" : `<article class="card"><p>🔒 ${esc(t(opts.reason ?? "Somente leitura"))}</p></article>`}
+    <article class="card">
+      ${jlSwitch("jlJoinEnabled", "Ativar as mensagens quando alguém entrar",
+        "Publica a mensagem de boas-vindas no canal escolhido.", config.joinEnabled, !opts.enabled)}
+      <label for="jlJoinChannel">${t("Canal onde serão enviadas as mensagens")}</label>
+      <select class="inline" id="jlJoinChannel" ${dis}>${channelOptions(config.joinChannel)}</select>
+      <label for="jlDeleteSeconds">${t("Segundos para deletar a mensagem (Deixe em 0 para nunca deletar)")}</label>
+      <input type="number" id="jlDeleteSeconds" min="0" max="604800" step="1"
+        value="${config.deleteAfterSeconds}" ${opts.demo && opts.enabled ? "" : "disabled"}
+        aria-describedby="jlDeleteHint">
+      <p id="jlDeleteHint"><small>${pending ? `🔒 ${esc(t(pending))}` : t("0 = nunca deletar.")}</small></p>
+      ${messageCard("entrada")}
+    </article>
+    <article class="card">
+      ${jlSwitch("jlLeaveEnabled", "Ativar as mensagens quando alguém sair",
+        "Publica a mensagem de despedida no canal escolhido.", config.leaveEnabled, !opts.enabled)}
+      <label for="jlLeaveChannel">${t("Canal de saída")}</label>
+      <select class="inline" id="jlLeaveChannel" ${dis}>${channelOptions(config.leaveChannel)}</select>
+      ${messageCard("saida")}
+    </article>
+    <article class="card">
+      ${jlSwitch("jlDmEnabled",
+        "Ativar as mensagens enviadas nas mensagens diretas do usuário quando alguém entrar",
+        "Útil para mostrar informações básicas sobre o servidor sem encher o chat toda vez que alguém entra.",
+        config.dmEnabled, !opts.demo || !opts.enabled, pending || undefined)}
+      ${messageCard("dm")}
+    </article>
+    <button type="button" class="btn btn-pink" id="jlSave" ${dis}>${t("Salvar alterações")}</button>
+    <p><small>${opts.demo
+      ? t("Demonstração: salvar guarda só em memória, por servidor.")
+      : t("Só persiste o que for salvo; edição não salva é perdida ao perder a sessão.")}</small></p>`;
+}
+
+interface EditorSession {
+  kind: JoinLeaveKind;
+  draft: JoinLeaveMessage;
+  view: MessageEditorView;
+  layout: MessageLayout;
+  panel: "editor" | "templates" | "confirm-template" | "import" | "import-json";
+  pendingTemplateId: string | null;
+  error: string | null;
+  testResult: string | null;
+  /** Real: só conteúdo/título/descrição/cor/imagem do 1º embed persistem. */
+  lockedExtras: boolean;
+  onSave: (message: JoinLeaveMessage) => Promise<void>;
+}
+let editorSession: EditorSession | null = null;
+
+function editorField(label: string, id: string, value: string, disabled = false): string {
+  return `<label for="${id}">${esc(t(label))}</label>
+    <input type="text" id="${id}" value="${esc(value)}" ${disabled ? "disabled" : ""}>`;
+}
+
+function renderEditor(): void {
+  const session = editorSession;
+  if (!session) return;
+  const body = $("#messageEditorBody");
+  const draft = session.draft;
+  const ctx = placeholderContext();
+  const locked = session.lockedExtras;
+  const toolbar = `<div class="editor-toolbar" role="group" aria-label="${esc(t("Editor de Mensagem"))}">
+      <button type="button" class="btn btn-pink" data-ed="templates" ${locked ? "disabled" : ""}>${t("Template de Mensagens")}</button>
+      <button type="button" class="btn btn-pink" data-ed="import" ${locked ? "disabled" : ""}>${t("Importar")}</button>
+      <button type="button" class="btn btn-pink" data-ed="toggle-view">${t("Alterar modo de edição")}</button>
+      <button type="button" class="btn btn-pink" data-ed="test">${t("Testar Mensagem")}</button>
+      <button type="button" class="btn btn-pink" data-ed="toggle-layout">${session.layout === "vertical" ? t("Visualização na Horizontal") : t("Visualização na Vertical")}</button>
+      <button type="button" class="btn btn-pink" data-ed="format-json" ${session.view === "json" ? "" : "disabled"}>${t("Formatar JSON")}</button>
+    </div>`;
+  let main = "";
+  if (session.panel === "templates") {
+    main = `<h3>${t("Templates de Mensagens")}</h3>
+      <p>${t("Sem criatividade? Então pegue um template!")}</p>
+      <div class="editor-templates">${MESSAGE_TEMPLATES.map((template) =>
+        `<button type="button" class="btn btn-pink" data-ed-template="${esc(template.id)}">${esc(t(template.label))}</button>`).join("")}</div>`;
+  } else if (session.panel === "confirm-template") {
+    main = `<h3>${t("Você realmente quer substituir?")}</h3>
+      <p>${t("Ao aplicar o template, a sua mensagem atual será perdida! A não ser que você tenha copiado ela para outro lugar.")}</p>
+      <div class="editor-actions">
+        <button type="button" class="btn btn-ghost" data-ed="back">${t("Fechar")}</button>
+        <button type="button" class="btn btn-pink" data-ed="apply-template">${t("Aplicar")}</button>
+      </div>`;
+  } else if (session.panel === "import") {
+    main = `<h3>${t("Importar")}</h3><p>${t("Qual mensagem você deseja importar?")}</p>
+      <button type="button" class="btn btn-pink" data-ed="import-json">${t("Embed em JSON (de outro bot)")}</button>`;
+  } else if (session.panel === "import-json") {
+    main = `<h3>${t("Embed em JSON (de outro bot)")}</h3>
+      <label for="edImportJson">${t("Cole o JSON da mensagem ou do embed")}</label>
+      <textarea id="edImportJson" rows="8" placeholder='{"content":"Bem-vindo(a) : {@user}!","embeds":[]}'></textarea>
+      <div class="editor-actions">
+        <button type="button" class="btn btn-ghost" data-ed="back">${t("Fechar")}</button>
+        <button type="button" class="btn btn-pink" data-ed="do-import">${t("Importar")}</button>
+      </div>`;
+  } else {
+    const embedsHtml = draft.embeds.map((embed, i) => `
+      <fieldset class="editor-embed" data-embed="${i}">
+        <legend>${t("Embed")} ${i + 1}</legend>
+        <label for="edColor${i}">${t("Cor")}</label>
+        <div class="editor-colors">
+          <input type="color" id="edColor${i}" data-embed-color="${i}" value="${esc(embed.color)}">
+          ${EMBED_COLORS.map((color) => `<button type="button" class="color-swatch"
+            data-embed-swatch="${i}" data-color="${color}" style="background:${color}"
+            aria-label="${esc(t("Cor"))} ${color}" aria-pressed="${embed.color === color}"></button>`).join("")}
+        </div>
+        ${editorField("Nome do Autor", `edAuthorName${i}`, embed.authorName, locked)}
+        ${editorField("URL do Autor", `edAuthorUrl${i}`, embed.authorUrl, locked)}
+        ${editorField("URL do Ícone do Autor", `edAuthorIcon${i}`, embed.authorIconUrl, locked)}
+        ${editorField("Título", `edTitle${i}`, embed.title)}
+        ${editorField("URL do Título", `edTitleUrl${i}`, embed.titleUrl, locked)}
+        <label for="edDescription${i}">${t("Descrição")}</label>
+        <textarea id="edDescription${i}" rows="3">${esc(embed.description)}</textarea>
+        <div class="editor-insert" role="group" aria-label="${esc(t("Inserir menção"))}">
+          <button type="button" class="btn btn-ghost" data-ed-insert="channel" ${locked ? "disabled" : ""}>${t("Canais")}</button>
+          <button type="button" class="btn btn-ghost" data-ed-insert="role" ${locked ? "disabled" : ""}>${t("Cargos")}</button>
+          <button type="button" class="btn btn-ghost" data-ed-insert="emoji" ${locked ? "disabled" : ""}>${t("Emojis")}</button>
+        </div>
+        <h4>Fields</h4>
+        ${embed.fields.map((field, j) => `<div class="editor-field-row">
+          ${editorField("Nome do field", `edFieldName${i}-${j}`, field.name, locked)}
+          ${editorField("Valor do field", `edFieldValue${i}-${j}`, field.value, locked)}
+          <label class="editor-inline"><input type="checkbox" id="edFieldInline${i}-${j}"
+            ${field.inline ? "checked" : ""} ${locked ? "disabled" : ""}> ${t("Na mesma linha (inline)")}</label>
+          <button type="button" class="btn btn-ghost" data-ed-remove-field="${i}:${j}" ${locked ? "disabled" : ""}>${t("Remover field")}</button>
+        </div>`).join("")}
+        <button type="button" class="btn btn-pink" data-ed-add-field="${i}" ${locked ? "disabled" : ""}>${t("Adicionar Field")}</button>
+        ${editorField("URL da Imagem", `edImage${i}`, embed.imageUrl)}
+        ${editorField("URL da Thumbnail", `edThumbnail${i}`, embed.thumbnailUrl, locked)}
+        ${editorField("Texto do Rodapé", `edFooter${i}`, embed.footerText, locked)}
+        ${editorField("URL do Ícone do Rodapé", `edFooterIcon${i}`, embed.footerIconUrl, locked)}
+        <button type="button" class="btn btn-ghost" data-ed-remove-embed="${i}" ${locked ? "disabled" : ""}>${t("Remover")}</button>
+      </fieldset>`).join("");
+    const buttonsHtml = draft.buttonRows.map((row, r) => `
+      <fieldset class="editor-embed"><legend>${t("Linha de botões")} ${r + 1}</legend>
+        ${row.map((button, b) => `<div class="editor-field-row">
+          ${editorField("Rótulo do botão", `edBtnLabel${r}-${b}`, button.label, locked)}
+          ${editorField("URL do botão", `edBtnUrl${r}-${b}`, button.url, locked)}
+          ${editorField("Emoji do botão", `edBtnEmoji${r}-${b}`, button.emoji, locked)}
+          <button type="button" class="btn btn-ghost" data-ed-remove-button="${r}:${b}" ${locked ? "disabled" : ""}>${t("Remover botão")}</button>
+        </div>`).join("")}
+        <button type="button" class="btn btn-pink" data-ed-add-button="${r}" ${locked ? "disabled" : ""}>${t("Adicionar botão")}</button>
+        <button type="button" class="btn btn-ghost" data-ed-remove-row="${r}" ${locked ? "disabled" : ""}>${t("Remover linha")}</button>
+      </fieldset>`).join("");
+    const editorMain = session.view === "json"
+      ? `<label for="edJson">${t("Conteúdo da Mensagem em JSON")}</label>
+         <textarea id="edJson" rows="12" spellcheck="false">${esc(messageToJson(draft))}</textarea>`
+      : `<label for="edContent">${t("Conteúdo da Mensagem")}</label>
+         <textarea id="edContent" rows="3">${esc(draft.content)}</textarea>
+         <div class="editor-insert" role="group" aria-label="${esc(t("Inserir menção"))}">
+           <button type="button" class="btn btn-ghost" data-ed-insert="channel" ${locked ? "disabled" : ""}>${t("Canais")}</button>
+           <button type="button" class="btn btn-ghost" data-ed-insert="role" ${locked ? "disabled" : ""}>${t("Cargos")}</button>
+           <button type="button" class="btn btn-ghost" data-ed-insert="emoji" ${locked ? "disabled" : ""}>${t("Emojis")}</button>
+         </div>
+         ${embedsHtml}${buttonsHtml}
+         <div class="editor-actions">
+           <button type="button" class="btn btn-pink" data-ed="add-embed" ${locked ? "disabled" : ""}>${t("Adicionar Embed")}</button>
+           <button type="button" class="btn btn-pink" data-ed="add-row" ${locked ? "disabled" : ""}>${t("Adicionar Linha de Botões")} (${draft.buttonRows.length}/5)</button>
+         </div>`;
+    main = `
+      <fieldset class="editor-mode"><legend>${t("Modo de Mensagem")}</legend>
+        <label class="row row-soft"><span><strong>${t("Modo Básico")}</strong>
+          <small>${t("Mensagens com texto, embeds e botões")}</small></span>
+          <input type="radio" name="edMode" value="basico" ${draft.mode === "basico" ? "checked" : ""} ${locked ? "disabled" : ""}></label>
+        <label class="row row-soft"><span><strong>${t("Modo Components V2 (Avançado)")}</strong>
+          <small>${t("Mensagens usando o novo sistema de Components V2 do Discord, com texto, botões, seções, galerias, separadores e containers")}</small></span>
+          <input type="radio" name="edMode" value="components-v2" ${draft.mode === "components-v2" ? "checked" : ""} ${locked ? "disabled" : ""}></label>
+      </fieldset>
+      ${locked ? `<p><small>🔒 ${esc(t(JOIN_LEAVE_PENDING_REASON))} ${t("Neste servidor, persistem conteúdo, título, descrição, cor e imagem do primeiro embed; templates, importar, fields, botões e Components V2 aguardam endpoint.")}</small></p>` : ""}
+      <div class="editor-layout editor-${session.layout}">
+        <div class="editor-form">${editorMain}</div>
+        <div class="editor-preview"><h3>${t("Pré-visualização da Mensagem")}</h3>
+          <div id="edPreview">${messagePreviewHtml(draft, ctx)}</div></div>
+      </div>
+      <details class="editor-placeholders">
+        <summary>${t("Quais variáveis/placeholders eu posso usar?")}</summary>
+        <div class="table-wrap"><table>
+          <tr><th>Placeholder</th><th>${t("Valor")}</th><th>${t("Descrição")}</th></tr>
+          ${MESSAGE_PLACEHOLDERS.map((info) => `<tr>
+            <td><code>${esc(info.placeholder)}</code></td>
+            <td>${esc(renderPlaceholders(info.placeholder.split(",")[0]?.trim() ?? "", ctx))}</td>
+            <td>${esc(t(info.description))}</td></tr>`).join("")}
+        </table></div>
+      </details>
+      <div class="editor-actions">
+        <button type="button" class="btn btn-ghost" data-ed="close">${t("Fechar")}</button>
+        <button type="button" class="btn btn-pink" data-ed="save">${t("Salvar mensagem")}</button>
+      </div>`;
+  }
+  body.innerHTML = `<h2 id="messageEditorTitle">${t("Editor de Mensagem")}</h2>
+    <p class="subtitle">${esc(t(JL_KIND_LABELS[session.kind]))}</p>
+    ${toolbar}
+    ${session.error ? `<p class="editor-error" role="alert">⚠️ ${esc(t(session.error))}</p>` : ""}
+    ${session.testResult ? `<p role="status">🧪 ${esc(t(session.testResult))}</p>` : ""}
+    ${main}`;
+  enhanceAccessibility(body);
+  bindEditor();
+}
+
+/** Lê o formulário/JSON de volta para o rascunho; false se JSON inválido. */
+function syncEditorDraft(): boolean {
+  const session = editorSession;
+  if (!session || session.panel !== "editor") return true;
+  session.error = null;
+  if (session.view === "json") {
+    const text = document.querySelector<HTMLTextAreaElement>("#edJson")?.value ?? "";
+    try {
+      session.draft = messageFromJson(text);
+      return true;
+    } catch (error) {
+      session.error = error instanceof Error ? error.message : "JSON inválido: confira vírgulas e aspas.";
+      return false;
+    }
+  }
+  const value = (id: string): string =>
+    document.querySelector<HTMLInputElement | HTMLTextAreaElement>(`#${CSS.escape(id)}`)?.value ?? "";
+  const draft = session.draft;
+  draft.content = value("edContent");
+  const mode = document.querySelector<HTMLInputElement>('input[name="edMode"]:checked');
+  if (mode) draft.mode = mode.value === "components-v2" ? "components-v2" : "basico";
+  draft.embeds.forEach((embed, i) => {
+    embed.color = value(`edColor${i}`) || embed.color;
+    embed.authorName = value(`edAuthorName${i}`);
+    embed.authorUrl = value(`edAuthorUrl${i}`);
+    embed.authorIconUrl = value(`edAuthorIcon${i}`);
+    embed.title = value(`edTitle${i}`);
+    embed.titleUrl = value(`edTitleUrl${i}`);
+    embed.description = value(`edDescription${i}`);
+    embed.imageUrl = value(`edImage${i}`);
+    embed.thumbnailUrl = value(`edThumbnail${i}`);
+    embed.footerText = value(`edFooter${i}`);
+    embed.footerIconUrl = value(`edFooterIcon${i}`);
+    embed.fields.forEach((field, j) => {
+      field.name = value(`edFieldName${i}-${j}`);
+      field.value = value(`edFieldValue${i}-${j}`);
+      field.inline = document.querySelector<HTMLInputElement>(
+        `#${CSS.escape(`edFieldInline${i}-${j}`)}`)?.checked ?? false;
+    });
+  });
+  draft.buttonRows.forEach((row, r) => row.forEach((button, b) => {
+    button.label = value(`edBtnLabel${r}-${b}`);
+    button.url = value(`edBtnUrl${r}-${b}`);
+    button.emoji = value(`edBtnEmoji${r}-${b}`);
+  }));
+  return true;
+}
+
+function refreshEditorPreview(): void {
+  const session = editorSession;
+  if (!session || session.panel !== "editor") return;
+  if (!syncEditorDraft()) return;
+  const preview = document.querySelector("#edPreview");
+  if (preview) preview.innerHTML = messagePreviewHtml(session.draft, placeholderContext());
+}
+
+function bindEditor(): void {
+  const session = editorSession;
+  if (!session) return;
+  const body = $("#messageEditorBody");
+  body.querySelectorAll<HTMLInputElement | HTMLTextAreaElement>("input, textarea")
+    .forEach((field) => field.addEventListener("input", refreshEditorPreview));
+  body.querySelectorAll<HTMLElement>("[data-ed]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const action = btn.dataset.ed ?? "";
+      if (action === "close") { closeModal("#messageEditorModal"); editorSession = null; return; }
+      if (action === "back") { session.panel = "editor"; session.error = null; renderEditor(); return; }
+      if (action === "templates" || action === "import") {
+        if (!syncEditorDraft()) { renderEditor(); return; }
+        session.panel = action; renderEditor(); return;
+      }
+      if (action === "import-json") { session.panel = "import-json"; renderEditor(); return; }
+      if (action === "do-import") {
+        const text = document.querySelector<HTMLTextAreaElement>("#edImportJson")?.value ?? "";
+        try {
+          session.draft = messageFromJson(text);
+          session.panel = "editor"; session.error = null;
+          session.testResult = "Mensagem importada; confira a prévia e salve.";
+        } catch (error) {
+          session.error = error instanceof Error ? error.message : "JSON inválido: confira vírgulas e aspas.";
+        }
+        renderEditor(); return;
+      }
+      if (action === "apply-template") {
+        const template = session.pendingTemplateId
+          ? messageTemplateById(session.pendingTemplateId) : null;
+        if (template) session.draft = cloneJoinLeaveMessage(template.message);
+        session.pendingTemplateId = null;
+        session.panel = "editor"; session.error = null;
+        renderEditor(); return;
+      }
+      if (!syncEditorDraft()) { renderEditor(); return; }
+      if (action === "toggle-view") {
+        session.view = session.view === "visual" ? "json" : "visual";
+      } else if (action === "toggle-layout") {
+        session.layout = session.layout === "vertical" ? "horizontal" : "vertical";
+      } else if (action === "format-json") {
+        const area = document.querySelector<HTMLTextAreaElement>("#edJson");
+        if (area) {
+          try { area.value = formatMessageJson(area.value); session.error = null; }
+          catch (error) {
+            session.error = error instanceof Error ? error.message : "JSON inválido: confira vírgulas e aspas.";
+          }
+        }
+        renderEditor(); return;
+      } else if (action === "test") {
+        const errors = validateJoinLeaveMessage(session.draft);
+        session.error = errors[0] ?? null;
+        session.testResult = errors.length ? null
+          : "Teste OK: a prévia mostra como a Sophia enviaria (demonstração, nada foi postado).";
+      } else if (action === "add-embed") {
+        session.draft.embeds.push(emptyEmbed({ description: "A Sophia é muito fofa! 🦉" }));
+      } else if (action === "add-row") {
+        if (session.draft.buttonRows.length >= 5) {
+          session.error = "Máximo de 5 linhas de botões.";
+        } else {
+          session.draft.buttonRows.push([{ label: "Abrir", url: "https://discord.com", emoji: "🔗" }]);
+        }
+      } else if (action === "save") {
+        const errors = validateJoinLeaveMessage(session.draft);
+        if (errors.length) { session.error = errors[0] ?? null; renderEditor(); return; }
+        const draft = cloneJoinLeaveMessage(session.draft);
+        void session.onSave(draft).then(() => {
+          closeModal("#messageEditorModal");
+          editorSession = null;
+        });
+        return;
+      }
+      renderEditor();
+    });
+  });
+  body.querySelectorAll<HTMLElement>("[data-ed-template]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      session.pendingTemplateId = btn.dataset.edTemplate ?? null;
+      session.panel = "confirm-template";
+      renderEditor();
+    });
+  });
+  body.querySelectorAll<HTMLElement>("[data-ed-insert]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const insert = btn.dataset.edInsert === "channel" ? "#entrada"
+        : btn.dataset.edInsert === "role" ? "@Membro" : "🦉";
+      const area = document.querySelector<HTMLTextAreaElement>("#edContent");
+      if (area) {
+        area.value = `${area.value}${area.value && !area.value.endsWith(" ") ? " " : ""}${insert}`;
+        refreshEditorPreview();
+        area.focus();
+      }
+    });
+  });
+  const structural = (selector: string, fn: (parts: string[]) => void): void => {
+    body.querySelectorAll<HTMLElement>(selector).forEach((btn) => {
+      btn.addEventListener("click", () => {
+        if (!syncEditorDraft()) { renderEditor(); return; }
+        const raw = btn.dataset.edRemoveEmbed ?? btn.dataset.edAddField
+          ?? btn.dataset.edRemoveField ?? btn.dataset.edAddButton
+          ?? btn.dataset.edRemoveButton ?? btn.dataset.edRemoveRow ?? "";
+        fn(raw.split(":"));
+        renderEditor();
+      });
+    });
+  };
+  structural("[data-ed-remove-embed]", ([i]) => session.draft.embeds.splice(Number(i), 1));
+  structural("[data-ed-add-field]", ([i]) =>
+    session.draft.embeds[Number(i)]?.fields.push({ name: "Novo field", value: "Valor", inline: false }));
+  structural("[data-ed-remove-field]", ([i, j]) =>
+    session.draft.embeds[Number(i)]?.fields.splice(Number(j), 1));
+  structural("[data-ed-add-button]", ([r]) =>
+    session.draft.buttonRows[Number(r)]?.push({ label: "Abrir", url: "https://discord.com", emoji: "" }));
+  structural("[data-ed-remove-button]", ([r, b]) =>
+    session.draft.buttonRows[Number(r)]?.splice(Number(b), 1));
+  structural("[data-ed-remove-row]", ([r]) => session.draft.buttonRows.splice(Number(r), 1));
+  body.querySelectorAll<HTMLElement>("[data-embed-swatch]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      if (!syncEditorDraft()) { renderEditor(); return; }
+      const embed = session.draft.embeds[Number(btn.dataset.embedSwatch)];
+      if (embed && btn.dataset.color) embed.color = btn.dataset.color;
+      renderEditor();
+    });
+  });
+}
+
+function openMessageEditor(
+  kind: JoinLeaveKind,
+  message: JoinLeaveMessage,
+  lockedExtras: boolean,
+  onSave: (message: JoinLeaveMessage) => Promise<void>,
+): void {
+  editorSession = {
+    kind, draft: cloneJoinLeaveMessage(message), view: "visual",
+    layout: "horizontal", panel: "editor", pendingTemplateId: null,
+    error: null, testResult: null, lockedExtras, onSave,
+  };
+  renderEditor();
+  openModal("#messageEditorModal");
+}
+
+function demoJoinLeaveConfig(): JoinLeaveConfig {
+  const guildId = state.selectedGuildId ?? "demo-mab-geek";
+  state.demo.joinLeaveByGuild[guildId] ??= defaultJoinLeaveConfig();
+  return state.demo.joinLeaveByGuild[guildId] as JoinLeaveConfig;
+}
+
+function bindJoinLeave(
+  config: JoinLeaveConfig,
+  opts: JoinLeaveViewOptions & {
+    onSaveConfig: (config: JoinLeaveConfig) => Promise<void>;
+    onSaveMessage: (kind: JoinLeaveKind, message: JoinLeaveMessage) => Promise<void>;
+  },
+): void {
+  const readForm = (): boolean => {
+    config.joinEnabled = document.querySelector<HTMLInputElement>("#jlJoinEnabled")?.checked ?? config.joinEnabled;
+    config.leaveEnabled = document.querySelector<HTMLInputElement>("#jlLeaveEnabled")?.checked ?? config.leaveEnabled;
+    config.dmEnabled = document.querySelector<HTMLInputElement>("#jlDmEnabled")?.checked ?? config.dmEnabled;
+    config.joinChannel = document.querySelector<HTMLSelectElement>("#jlJoinChannel")?.value ?? config.joinChannel;
+    config.leaveChannel = document.querySelector<HTMLSelectElement>("#jlLeaveChannel")?.value ?? config.leaveChannel;
+    const seconds = Number(document.querySelector<HTMLInputElement>("#jlDeleteSeconds")?.value ?? 0);
+    if (!validDeleteAfterSeconds(seconds)) {
+      toast(t("Segundos para deletar precisa ser um inteiro entre 0 e 604800."));
+      return false;
+    }
+    config.deleteAfterSeconds = seconds;
+    return true;
+  };
+  document.querySelectorAll<HTMLElement>("[data-jl-edit]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const kind = (btn.dataset.jlEdit ?? "entrada") as JoinLeaveKind;
+      if (!readForm()) return;
+      openMessageEditor(kind, config.messages[kind], !opts.demo, async (message) => {
+        config.messages[kind] = message;
+        await opts.onSaveMessage(kind, message);
+      });
+    });
+  });
+  document.querySelector("#jlSave")?.addEventListener("click", () => {
+    if (!readForm()) return;
+    void opts.onSaveConfig(config);
+  });
 }
 
 /* ---------------- Demonstração (sem back-end, sinalizada) ---------------- */
@@ -2230,18 +2850,12 @@ function demoView(moduleId: ModuleId): string {
         <article class="card"><h3>Prévia</h3><div class="embed"><span class="tag">Sophia · BOT</span>
           <h3 id="postPreviewTitle">Seu título aqui</h3><p id="postPreviewBody">O texto do anúncio aparece nesta prévia.</p></div>
         </article></div>`;
-    case "engajamento":
-      return `<h2>👋 ${t("Mensagens de Entrada/Saída")}</h2>${note}<div class="panel-grid">
-        <article class="card"><h3>Mensagem de boas-vindas</h3>
-          <label>Canal de entrada</label><select class="inline"><option>#boas-vindas</option><option>#geral</option></select>
-          <label>Canal de saída</label><select class="inline"><option>#boas-vindas</option><option>#geral</option></select>
-          <p><small>Variáveis: {usuario} · {servidor} · {total}</small></p>
-          <label>Texto</label><textarea id="welcomeText" rows="3">${esc(state.demo.welcome)}</textarea>
-          <button class="btn btn-pink" id="saveWelcome">Salvar alterações</button>
-          ${demoSwitch("levels", "Sistema de níveis", "XP por mensagem e cargos por nível.")}
-        </article>
-        <article class="card"><h3>Prévia ao vivo</h3><div class="embed"><span class="tag">Sophia · BOT</span>
-          <p id="welcomePreview"></p></div></article></div>`;
+    case "engajamento": {
+      const config = demoJoinLeaveConfig();
+      const access = joinLeaveAccess({ demo: true, canManage: true, readOnly: false });
+      return joinLeaveView(config, { demo: true, enabled: access.enabled, reason: access.reason })
+        + `<article class="card">${demoSwitch("levels", "Sistema de níveis", "XP por mensagem e cargos por nível.")}</article>`;
+    }
     case "voz":
       return `<h2>Voz</h2>${note}<div class="panel-grid">
         <article class="card"><h3>🎙️ Sala principal</h3><p class="metric">23</p><p>membros conectados agora</p></article>
@@ -2308,15 +2922,20 @@ function bindDemo(moduleId: ModuleId): void {
     });
   }
   if (moduleId === "engajamento") {
-    const update = (): void => {
-      $("#welcomePreview").textContent = $<HTMLTextAreaElement>("#welcomeText").value
-        .replaceAll("{membro}", "@novo-membro");
-    };
-    $<HTMLTextAreaElement>("#welcomeText").addEventListener("input", update);
-    update();
-    $("#saveWelcome").addEventListener("click", () => {
-      state.demo.welcome = $<HTMLTextAreaElement>("#welcomeText").value;
-      toast("Boas-vindas salvas (demonstração) ✅");
+    const config = demoJoinLeaveConfig();
+    const access = joinLeaveAccess({ demo: true, canManage: true, readOnly: false });
+    bindJoinLeave(config, {
+      demo: true, enabled: access.enabled, reason: access.reason,
+      onSaveConfig: async (cfg) => {
+        state.demo.welcome = cfg.messages.entrada.content;
+        toast(t("Mensagens de Entrada/Saída salvas (demonstração) ✅"));
+        void openModule("engajamento");
+      },
+      onSaveMessage: async (kind, message) => {
+        if (kind === "entrada") state.demo.welcome = message.content;
+        toast(t("Mensagem salva (demonstração) ✅"));
+        void openModule("engajamento");
+      },
     });
   }
   if (moduleId === "suporte") {
@@ -2450,7 +3069,8 @@ function bindChrome(): void {
   $("#closeServerModal").addEventListener("click", () => closeModal("#serverModal"));
   $("#closeOnboarding").addEventListener("click", () => closeModal("#onboardingModal"));
   document.addEventListener("keydown", (e) => {
-    const modal = !$("#authModal").hidden ? $("#authModal")
+    const modal = !$("#messageEditorModal").hidden ? $("#messageEditorModal")
+      : !$("#authModal").hidden ? $("#authModal")
       : !$("#serverModal").hidden ? $("#serverModal")
       : !$("#onboardingModal").hidden ? $("#onboardingModal") : null;
     if (!modal) return;
