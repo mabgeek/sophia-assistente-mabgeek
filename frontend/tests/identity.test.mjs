@@ -19,8 +19,14 @@ test("identidade aprovada usa artes versionadas, sem emoji coruja no hero/marca"
 test("rodapé público só com versão semântica e build da pipeline, sem dado interno", async () => {
   const html = await readFile(new URL("../index.html", import.meta.url), "utf8");
   const pkg = JSON.parse(await readFile(new URL("../package.json", import.meta.url), "utf8"));
-  assert.equal(pkg.version, "0.8.1");
-  assert.match(html, /Sophia v0\.8\.1/);
+  assert.equal(pkg.version, "0.8.2");
+  assert.match(html, /Sophia v0\.8\.2/);
   assert.match(html, /name="sophia-build"/);
   assert.doesNotMatch(html, /patch notes|run id|pipeline|develop|PR nº|gateway|homologa|dados internos/i);
+});
+
+test("referência aprovada navegável no DEV via ?demo=1 sinalizado", async () => {
+  const app = await readFile(new URL("../src/app.ts", import.meta.url), "utf8");
+  assert.match(app, /get\("demo"\) === "1"/);
+  assert.match(app, /state\.mode = "demo"/);
 });

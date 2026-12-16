@@ -5,13 +5,14 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Sophia — Sua comunidade no Discord, organizada com sabedoria!</title>
 <meta name="description" content="Painel da Sophia: página principal, login via SSO do Discord e módulos de gestão de comunidades.">
-<meta name="sophia-build" content="sophia-assistente-alpha-build-0.8.1">
+<meta name="sophia-build" content="sophia-assistente-alpha-build-0.8.2">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;700;800&family=Nunito:wght@400;600;700;800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="styles.css">
 </head>
 <body>
 <a class="skip-link" href="#homeView" data-i18n="Pular para o conteúdo">Pular para o conteúdo</a>
+<div id="demoBanner" class="demo-banner" hidden>🧪 <span data-i18n="Modo demonstração — dados de exemplo, sem acesso real ao Discord">Modo demonstração — dados de exemplo, sem acesso real ao Discord</span></div>
 <header class="topbar">
   <a class="brand" href="#" data-nav="home"><img class="brand-art" src="assets/sophia-identidade.svg" alt="" aria-hidden="true"><span class="brand-name">Sophia</span></a>
   <nav class="topmenu" aria-label="Menu principal" data-i18n-aria="Menu principal">
@@ -104,7 +105,7 @@
 <div id="messageEditorModal" class="modal" hidden role="dialog" aria-modal="true" aria-labelledby="messageEditorTitle">
   <div class="modal-card modal-editor"><div id="messageEditorBody"></div></div>
 </div>
-<footer class="public-footer"><span>Sophia v0.8.1</span><span id="buildCode">· build sophia-assistente-alpha-build-0.8.1</span></footer>
+<footer class="public-footer"><span>Sophia v0.8.2</span><span id="buildCode">· build sophia-assistente-alpha-build-0.8.2</span></footer>
 <div id="toast" role="status" hidden></div>
 <script type="module" src="dist/app/app.js"></script>
 </body>
