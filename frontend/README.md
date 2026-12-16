@@ -50,9 +50,11 @@ somente leitura.
   compila o app do navegador (ESM) para `dist/app/`, que o `index.html`
   carrega como módulo. `dist/` e `node_modules/` ficam fora do Git.
 - `src/panels.ts` — lógica pura dos painéis da conta (Estrelas, perfil,
-  par ideal, onboarding) e do filtro do menu por acesso do bootstrap.
-- `tests/api.test.mjs` e `tests/panels.test.mjs` — testes do cliente da
-  API (CSRF, somente leitura) e dos painéis.
+  par ideal, onboarding, favoritos) e do filtro do menu por acesso.
+- `src/i18n.ts` — dicionários EN/ES (chave = texto PT-BR, interpolação
+  `{nome}`, fallback PT-BR) das telas novas e da página principal.
+- `tests/` — testes do cliente da API (CSRF, somente leitura,
+  salvar/recarregar favoritos), dos painéis e do i18n.
 
 Módulos com back-end (dados reais): Visão geral, Comunidade (cargos por
 reação), Segurança, Engajamento (boas-vindas), Registros e Conta. Plano
@@ -65,7 +67,11 @@ Personalização e Comunidade) e para o onboarding da Casa da Sophia
 (convite, conectar contas, avisos, regras e boas-vindas), acessível pelo
 banner na janela de escolha de servidores. O menu lateral é filtrado
 pelo acesso real do bootstrap (`can_manage` e catálogo de módulos) e
-favoritos de servidor sobem para o topo da escolha (persistência aguarda
-campo no contrato de estado do servidor). A matriz comparativa de funcionalidades
+favoritos de servidor sobem para o topo da escolha e são persistidos no
+servidor via `favorite_guild_ids` em `PUT /api/frontend/state` (com CSRF;
+a tela recarrega o estado para validar, sem persistência local paralela).
+Acessibilidade: foco visível, modais com prisão de foco/Esc, rótulos ARIA,
+contraste reforçado e layout sem overflow no celular; idiomas PT-BR/EN/ES
+e tema claro/escuro cobrem as telas novas. A matriz comparativa de funcionalidades
 (referência Loritta × Sophia) e as prioridades estão em
 [`../docs/frontend-telas-sophia.md`](../docs/frontend-telas-sophia.md).

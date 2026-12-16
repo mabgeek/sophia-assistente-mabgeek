@@ -2,8 +2,9 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 import {
-  buyItem, claimDaily, nextOnboardingStep, onboardingCanFinish,
-  shipScore, sortFavoritesFirst, visibleModuleIds,
+  buyItem, claimDaily, nextOnboardingStep, normalizeFavoriteGuildIds,
+  onboardingCanFinish, shipScore, sortFavoritesFirst,
+  toggleFavoriteGuildId, visibleModuleIds,
 } from "../dist/app/panels.js";
 
 test("lojinha debita Estrelas e bloqueia duplicado/sem saldo", () => {
@@ -58,4 +59,23 @@ test("favoritos vêm primeiro na escolha de servidores", () => {
     sortFavoritesFirst(guilds, new Set(["c"])).map((g) => g.id),
     ["c", "a", "b"],
   );
+});
+
+test("favoritos: alternar, deduplicar, limpar e respeitar limite do contrato", () => {
+  assert.deepEqual(toggleFavoriteGuildId([], "111"), ["111"]);
+  assert.deepEqual(toggleFavoriteGuildId(["111", "222"], "111"), ["222"]);
+  assert.deepEqual(toggleFavoriteGuildId(["111"], "111"), []);
+  assert.deepEqual(normalizeFavoriteGuildIds(["1", "1", "", null, 2, "3"]), ["1", "3"]);
+  assert.deepEqual(normalizeFavoriteGuildIds(undefined), []);
+  const many = Array.from({ length: 150 }, (_, i) => String(i));
+  assert.equal(normalizeFavoriteGuildIds(many).length, 100);
+  assert.equal(toggleFavoriteGuildId(many.slice(0, 100), "novo").length, 100);
+});
+
+test("menu sem catálogo mantém filtro de acesso; catálogo vazio esconde módulos", () => {
+  assert.deepEqual(
+    visibleModuleIds(["visao-geral", "moderacao"], null, false).map((m) => m.id),
+    ["visao-geral"],
+  );
+  assert.deepEqual(visibleModuleIds(["conta"], [], true), []);
 });

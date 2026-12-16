@@ -1,7 +1,7 @@
 /**
  * Cliente da API real da Sophia (contrato em docs/backend-frontend.md).
  *
- * Regras do contrato (Dohko, PRs nº 32 e nº 33):
+ * Regras do contrato (Dohko, PRs nº 32, nº 33 e nº 35):
  * - Tudo por `guild_id`, na API existente em `src/mabgeek_discord`
  *   (SSO Discord + CSRF + RBAC) — sem API paralela e sem token no front:
  *   a sessão é o cookie HttpOnly do back-end (`credentials: "same-origin"`).
@@ -75,6 +75,8 @@ export interface PersistencePolicy {
 export interface UserPanelState {
   selected_guild_id: string | null;
   selected_guild_available: boolean;
+  /** Servidores favoritos persistidos no servidor (PR nº 35, até 100). */
+  favorite_guild_ids: string[];
   current_module_id: string | null;
   breadcrumb: BreadcrumbItem[];
   preferences: UserPreferences;
@@ -121,6 +123,8 @@ export interface FrontendStateResponse {
 
 export interface FrontendStateUpdate {
   selected_guild_id?: string | null;
+  /** Lista completa de favoritos; `[]` limpa. Sem persistência local. */
+  favorite_guild_ids?: string[];
   current_module_id?: string | null;
   theme?: ThemePreference;
   locale?: LocalePreference;

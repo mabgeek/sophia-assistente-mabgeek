@@ -66,3 +66,30 @@ test("401 limpa o CSRF em memória", async () => {
   await assert.rejects(() => api.module("123", "conta"), ApiError);
   assert.equal(api.hasCsrfToken, false);
 });
+
+test("favoritos: salvar favorite_guild_ids com CSRF e recarregar estado", async () => {
+  const calls = [];
+  let saved = [];
+  const api = new SophiaApi(async (path, init) => {
+    calls.push({ path, init });
+    if (path === "/api/frontend/bootstrap") {
+      return fakeResponse(200, { csrf_token: "token-de-teste", state: { favorite_guild_ids: [] } });
+    }
+    if (init.method === "PUT") {
+      saved = JSON.parse(init.body).favorite_guild_ids;
+      return fakeResponse(200, { state: { favorite_guild_ids: saved } });
+    }
+    return fakeResponse(200, { state: { favorite_guild_ids: saved } });
+  });
+  const bootstrap = await api.bootstrap();
+  assert.deepEqual(bootstrap.state.favorite_guild_ids, []);
+  await api.saveState({ favorite_guild_ids: ["111", "222"] });
+  const write = calls.at(-1);
+  assert.equal(write.path, "/api/frontend/state");
+  assert.equal(write.init.headers["X-CSRF-Token"], "token-de-teste");
+  assert.deepEqual(JSON.parse(write.init.body), { favorite_guild_ids: ["111", "222"] });
+  const reloaded = await api.getState();
+  assert.deepEqual(reloaded.state.favorite_guild_ids, ["111", "222"]);
+  await api.saveState({ favorite_guild_ids: [] });
+  assert.deepEqual((await api.getState()).state.favorite_guild_ids, []);
+});

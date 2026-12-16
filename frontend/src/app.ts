@@ -36,9 +36,11 @@ import {
 import type { PanelGuild, ReactionRoleMode } from "./index.js";
 import {
   DAILY_REWARD, NOTIFICATION_OPTIONS, SHOP_ITEMS, buyItem, claimDaily,
-  nextOnboardingStep, onboardingCanFinish, shipScore, sortFavoritesFirst,
+  nextOnboardingStep, normalizeFavoriteGuildIds, onboardingCanFinish,
+  shipScore, sortFavoritesFirst, toggleFavoriteGuildId,
   visibleModuleIds, type OnboardingStep,
 } from "./panels.js";
+import { translate } from "./i18n.js";
 
 const api = new SophiaApi();
 
@@ -52,6 +54,47 @@ function esc(value: unknown): string {
   return String(value ?? "").replace(/[&<>"']/g, (c) =>
     ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c] ?? c,
   );
+}
+
+let currentLocale: LocalePreference = "pt-BR";
+function t(text: string, vars: Record<string, string | number> = {}): string {
+  return translate(currentLocale, text, vars);
+}
+
+/** Acessibilidade das telas renderizadas: rótulos, escopo de tabela e foco. */
+function enhanceAccessibility(root: ParentNode = document): void {
+  root.querySelectorAll("th").forEach((th) => th.setAttribute("scope", "col"));
+  root.querySelectorAll<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>(
+    "input, select, textarea",
+  ).forEach((field) => {
+    if (field.getAttribute("aria-label") || field.id && document.querySelector(`label[for="${field.id}"]`)) return;
+    const wrap = field.closest("label");
+    const prev = field.previousElementSibling;
+    const label = wrap?.textContent?.trim()
+      || (prev?.tagName === "LABEL" ? prev.textContent?.trim() : "")
+      || field.getAttribute("placeholder") || "";
+    if (label) field.setAttribute("aria-label", label.replace(/\s+/g, " "));
+  });
+  root.querySelectorAll<HTMLElement>(".workspace h2, .modal-card h2").forEach((h) => {
+    h.tabIndex = -1;
+  });
+}
+
+let lastFocused: HTMLElement | null = null;
+function openModal(selector: string): void {
+  const modal = $(selector);
+  lastFocused = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+  modal.hidden = false;
+  enhanceAccessibility(modal);
+  const focusable = modal.querySelector<HTMLElement>(
+    "button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex='-1']",
+  );
+  focusable?.focus();
+}
+function closeModal(selector: string): void {
+  $(selector).hidden = true;
+  lastFocused?.focus();
+  lastFocused = null;
 }
 
 let toastTimer: number | undefined;
@@ -92,6 +135,8 @@ const state = {
   guilds: [] as PanelGuild[],
   selectedGuildId: null as string | null,
   currentModule: "visao-geral" as ModuleId,
+  currentExtraId: null as string | null,
+  favoriteGuildIds: [] as string[],
   readOnly: false,
   demo: {
     loggedIn: false,
@@ -188,7 +233,7 @@ function renderCommands(query: string): void {
   );
   $("#commandCards").innerHTML = list.length
     ? list.map(([cmd, desc]) => `<article class="card"><h3>${esc(cmd)}</h3><p>${esc(desc)}</p></article>`).join("")
-    : `<article class="card"><h3>Nenhum comando encontrado</h3><p>Tente outra busca.</p></article>`;
+    : `<article class="card"><h3>${t("Nenhum comando encontrado")}</h3><p>${t("Tente outra busca.")}</p></article>`;
 }
 
 function showHome(): void {
@@ -251,39 +296,70 @@ function openControlPanel(): void {
   }
 }
 
-const favoriteGuilds = new Set<string>();
-
 function chooseServer(): void {
   const list = $("#serverList");
   const banner = state.mode === "demo" && state.demo.onboardingDone
-    ? `<div class="casa-banner"><span>🏠 Você já está na <strong>Casa da Sophia</strong>!</span></div>`
-    : `<div class="casa-banner"><span>🏠 Você ainda não está na <strong>Casa da Sophia</strong>! Entre para novidades, ajuda e eventos.</span>
-       <button class="btn btn-pink" id="casaEnter">Entrar</button></div>`;
+    ? `<div class="casa-banner"><span>🏠 ${t("Você já está na")} <strong>${t("Casa da Sophia")}</strong>!</span></div>`
+    : `<div class="casa-banner"><span>🏠 ${t("Você ainda não está na")} <strong>${t("Casa da Sophia")}</strong>! ${t("Entre para novidades, ajuda e eventos.")}</span>
+       <button class="btn btn-pink" id="casaEnter">${t("Entrar")}</button></div>`;
   const configurable = state.guilds.filter((g) => g.sophia_present).length;
   if (!state.guilds.length) {
-    list.innerHTML = banner + `<p>Você ainda não administra nenhum servidor. Convide a Sophia para um servidor seu para começar.</p>`;
+    list.innerHTML = banner + `<p>${t("Você ainda não administra nenhum servidor. Convide a Sophia para um servidor seu para começar.")}</p>`;
   } else {
     // Cards em 2 colunas: ícone, nome, papel, favorito e ação — referência
     // visual enviada pela Rebeca, com identidade própria da Sophia.
     list.innerHTML = banner + `
-      <p class="server-count">${configurable} servidor(es) configurável(is) de ${state.guilds.length} no total</p>
-      <div class="server-grid">${sortFavoritesFirst(state.guilds, favoriteGuilds).map((guild) => `
+      <p class="server-count">${t("{configurable} servidor(es) configurável(is) de {total} no total", { configurable, total: state.guilds.length })}</p>
+      <div class="server-grid">${sortFavoritesFirst(state.guilds, new Set(state.favoriteGuildIds)).map((guild) => {
+        const favorite = state.favoriteGuildIds.includes(guild.id);
+        return `
         <article class="server-card">
           <button class="fav-star" data-favorite-guild="${esc(guild.id)}"
-            aria-label="Favoritar ${esc(guild.name)}" aria-pressed="${favoriteGuilds.has(guild.id)}">${favoriteGuilds.has(guild.id) ? "★" : "☆"}</button>
+            aria-label="${esc(t(favorite ? "Desfavoritar {name}" : "Favoritar {name}", { name: guild.name }))}" aria-pressed="${favorite}">${favorite ? "★" : "☆"}</button>
           ${guild.icon_url ? `<img class="server-icon" src="${esc(guild.icon_url)}" alt="">` : `<span class="server-icon" aria-hidden="true">🦉</span>`}
           <strong>${esc(guild.name)}</strong>
-          <small>${guild.owner ? "Dono" : "Administrador"} · ${guild.sophia_present ? "Sophia ativa" : "Sophia ainda não está aqui"}</small>
+          <small>${t(guild.owner ? "Dono" : "Administrador")} · ${t(guild.sophia_present ? "Sophia ativa" : "Sophia ainda não está aqui")}</small>
           ${guild.sophia_present
-            ? `<button class="btn btn-pink" data-enter-guild="${esc(guild.id)}">Configurar</button>`
-            : `<button class="btn btn-ghost" data-invite-guild="${esc(guild.id)}">Convidar a Sophia</button>`}
-        </article>`).join("")}</div>`;
+            ? `<button class="btn btn-pink" data-enter-guild="${esc(guild.id)}">${t("Configurar")}</button>`
+            : `<button class="btn btn-ghost" data-invite-guild="${esc(guild.id)}">${t("Convidar a Sophia")}</button>`}
+        </article>`; }).join("")}</div>`;
   }
-  $("#serverModal").hidden = false;
+  const wasOpen = !$("#serverModal").hidden;
+  if (wasOpen) enhanceAccessibility($("#serverModal")); else openModal("#serverModal");
   document.querySelector("#casaEnter")?.addEventListener("click", () => {
     $("#serverModal").hidden = true;
     openOnboarding();
   });
+}
+
+/**
+ * Favorito persistido no servidor (PR nº 35): salva a lista completa com
+ * CSRF e recarrega o estado para validar salvar/recarregar. Sem
+ * persistência local paralela; no demo, só memória sinalizada.
+ */
+async function toggleFavorite(guildId: string): Promise<void> {
+  const next = toggleFavoriteGuildId(state.favoriteGuildIds, guildId);
+  if (state.mode !== "auth") {
+    state.favoriteGuildIds = next;
+    chooseServer();
+    document.querySelector<HTMLElement>(`[data-favorite-guild="${CSS.escape(guildId)}"]`)?.focus();
+    return;
+  }
+  const star = document.querySelector<HTMLButtonElement>(`[data-favorite-guild="${CSS.escape(guildId)}"]`);
+  if (star) star.disabled = true;
+  try {
+    await api.saveState({ favorite_guild_ids: next });
+    const reloaded = await api.getState();
+    state.favoriteGuildIds = normalizeFavoriteGuildIds(reloaded.state.favorite_guild_ids);
+    if (state.bootstrap) state.bootstrap.state = reloaded.state;
+    renderBreadcrumb(reloaded.breadcrumb);
+    chooseServer();
+    document.querySelector<HTMLElement>(`[data-favorite-guild="${CSS.escape(guildId)}"]`)?.focus();
+    toast(t(next.includes(guildId) ? "Favorito salvo no servidor ⭐" : "Favorito removido e salvo ⭐"));
+  } catch (error) {
+    if (star) star.disabled = false;
+    handleApiError(error, t("Não foi possível salvar o favorito."));
+  }
 }
 
 async function enterGuild(guildId: string): Promise<void> {
@@ -304,6 +380,7 @@ async function enterGuild(guildId: string): Promise<void> {
         selected_guild_id: guildId,
         current_module_id: state.currentModule,
       });
+      state.favoriteGuildIds = normalizeFavoriteGuildIds(saved.state.favorite_guild_ids);
       renderBreadcrumb(saved.breadcrumb);
     } catch (error) {
       handleApiError(error, "Não foi possível salvar o servidor selecionado.");
@@ -336,6 +413,7 @@ function handleApiError(error: unknown, fallback: string): void {
       // Sessão perdida: descartar edição não salva e voltar ao público.
       state.mode = "public";
       state.bootstrap = null;
+      state.favoriteGuildIds = [];
       state.readOnly = true;
       showHome();
       toast("Sessão encerrada. Alterações não salvas foram descartadas; entre de novo com o Discord.");
@@ -391,12 +469,12 @@ function renderSideMenu(): void {
   const modules = visible.map(({ id, comingSoon }) => {
     const m = MODULES.find((x) => x.id === id);
     if (!m) return "";
-    return `<button data-module="${m.id}" class="${m.id === state.currentModule ? "active" : ""}">${m.icon} ${esc(m.label)}${comingSoon ? ' <span class="badge-soon">em breve</span>' : ""}</button>`;
+    return `<button data-module="${m.id}" class="${m.id === state.currentModule && !state.currentExtraId ? "active" : ""}" ${m.id === state.currentModule && !state.currentExtraId ? 'aria-current="page"' : ""}>${m.icon} ${esc(t(m.label))}${comingSoon ? ` <span class="badge-soon">${t("em breve")}</span>` : ""}</button>`;
   }).join("");
   const extras = EXTRA_SECTIONS.map((section) => `
-    <p class="side-section">${esc(section.title)}</p>
+    <p class="side-section">${esc(t(section.title))}</p>
     ${section.items.map(([id, icon, label]) =>
-      `<button data-extra="${id}">${icon} ${esc(label)}${["notificacoes", "insignias", "colecoes"].includes(id) ? ' <span class="badge-new">NOVO!</span>' : ""}</button>`).join("")}`).join("");
+      `<button data-extra="${id}" class="${id === state.currentExtraId ? "active" : ""}" ${id === state.currentExtraId ? 'aria-current="page"' : ""}>${icon} ${esc(t(label))}${["notificacoes", "insignias", "colecoes"].includes(id) ? ` <span class="badge-new">${t("NOVO!")}</span>` : ""}</button>`).join("")}`).join("");
   $("#sideMenu").innerHTML = modules + extras;
 }
 
@@ -406,13 +484,13 @@ const EXTRA_LABELS: Record<string, string> = Object.fromEntries(
 
 function shopGrid(kind?: string): string {
   const items = SHOP_ITEMS.filter((i) => !kind || i.kind === kind);
-  return `<p class="subtitle">⭐ Saldo: <strong>${state.demo.stars} Estrelas</strong> (demonstração)</p>
+  return `<p class="subtitle">⭐ ${t("Saldo")}: <strong>${state.demo.stars} ${t("Estrelas")}</strong> (${t("demonstração")})</p>
     <div class="panel-grid">${items.map((item) => `
-      <article class="card"><h3>${item.icon} ${esc(item.name)}</h3>
+      <article class="card"><h3>${item.icon} ${esc(t(item.name))}</h3>
       <p class="price">${item.price} ⭐</p>
       ${state.demo.ownedItems.includes(item.id)
-        ? `<button class="btn btn-ghost" disabled>Já é seu ✅</button>`
-        : `<button class="btn btn-pink" data-buy-item="${item.id}">Comprar</button>`}
+        ? `<button class="btn btn-ghost" disabled>${t("Já é seu ✅")}</button>`
+        : `<button class="btn btn-pink" data-buy-item="${item.id}">${t("Comprar")}</button>`}
       </article>`).join("")}</div>`;
 }
 
@@ -420,20 +498,20 @@ function extraDemoView(id: string): string {
   const d = state.demo;
   switch (id) {
     case "sophia-de-bolso":
-      return `<h2>📱 Sophia de Bolso</h2><p class="subtitle">🧪 Demonstração — comandos fora do servidor.</p>
+      return `<h2>📱 ${t("Sophia de Bolso")}</h2><p class="subtitle">🧪 Demonstração — comandos fora do servidor.</p>
         <div class="cards">${COMMANDS.map(([c, desc]) => `<article class="card"><h3>${esc(c)}</h3><p>${esc(desc)}</p></article>`).join("")}</div>`;
     case "lojinha":
-      return `<h2>🛍️ Lojinha de Estrelas</h2>${shopGrid()}`;
+      return `<h2>🛍️ ${t("Lojinha de Estrelas")}</h2>${shopGrid()}`;
     case "recompensa-diaria":
-      return `<h2>🎁 Recompensa diária</h2><p class="subtitle">🧪 Demonstração.</p>
+      return `<h2>🎁 ${t("Recompensa diária")}</h2><p class="subtitle">🧪 Demonstração.</p>
         <article class="card"><p class="metric">+${DAILY_REWARD} ⭐</p>
-        <p>Saldo atual: <strong>${d.stars} Estrelas</strong></p>
-        <button class="btn btn-pink" id="claimDaily" ${d.dailyClaimed ? "disabled" : ""}>${d.dailyClaimed ? "Resgatado hoje ✅" : "Resgatar recompensa"}</button></article>`;
+        <p>${t("Saldo atual")}: <strong>${d.stars} Estrelas</strong></p>
+        <button class="btn btn-pink" id="claimDaily" ${d.dailyClaimed ? "disabled" : ""}>${d.dailyClaimed ? t("Resgatado hoje ✅") : t("Resgatar recompensa")}</button></article>`;
     case "notificacoes":
-      return `<h2>🔔 Notificações</h2><p class="subtitle">🧪 Demonstração — escolha o que quer receber.</p>
+      return `<h2>🔔 ${t("Notificações")}</h2><p class="subtitle">🧪 Demonstração — escolha o que quer receber.</p>
         <div class="panel-grid">${NOTIFICATION_OPTIONS.map(([key, icon, label]) => `
-          <article class="card"><h3>${icon} ${esc(label)}</h3>
-          ${demoSwitch(`notif-${key}`, "Receber avisos", d.notifications.has(key) ? "Ativado" : "Desativado")}</article>`).join("")}</div>`;
+          <article class="card"><h3>${icon} ${esc(t(label))}</h3>
+          ${demoSwitch(`notif-${key}`, t("Receber avisos"), t(d.notifications.has(key) ? "Ativado" : "Desativado"))}</article>`).join("")}</div>`;
     case "layout-perfil":
     case "background-perfil":
     case "predefinicoes-perfil": {
@@ -441,50 +519,50 @@ function extraDemoView(id: string): string {
       const options = field === "layout" ? ["Clássico", "Compacto", "Vitrine"]
         : field === "background" ? ["Padrão Sophia", "Galáxia Violeta", "Biblioteca da Sophia"]
         : ["Nenhuma", "Geek", "Sonhadora", "Minimalista"];
-      return `<h2>${esc(EXTRA_LABELS[id] ?? id)}</h2><p class="subtitle">🧪 Demonstração.</p>
-        <div class="panel-grid"><article class="card"><h3>Escolher</h3>
-          <label>Opção</label><select class="inline" id="profileChoice">
+      return `<h2>${esc(t(EXTRA_LABELS[id] ?? id))}</h2><p class="subtitle">🧪 ${t("Demonstração")}.</p>
+        <div class="panel-grid"><article class="card"><h3>${t("Escolher")}</h3>
+          <label for="profileChoice">${t("Opção")}</label><select class="inline" id="profileChoice">
           ${options.map((o) => `<option ${d.profile[field] === o ? "selected" : ""}>${esc(o)}</option>`).join("")}</select>
-          <button class="btn btn-pink" id="saveProfileChoice">Salvar</button></article>
-          <article class="card"><h3>Prévia do perfil</h3><div class="embed">
+          <button class="btn btn-pink" id="saveProfileChoice">${t("Salvar")}</button></article>
+          <article class="card"><h3>${t("Prévia do perfil")}</h3><div class="embed">
           <span class="tag">Sophia · perfil</span><h3>👋 Rebeca</h3>
           <p>Layout: ${esc(d.profile.layout)} · Fundo: ${esc(d.profile.background)} · Predefinição: ${esc(d.profile.preset)}</p>
           <p>⭐ ${d.stars} Estrelas · ${d.ownedItems.length} item(ns)</p></div></article></div>`;
     }
     case "insignias":
-      return `<h2>🏅 Insígnias</h2>${shopGrid("insignia")}`;
+      return `<h2>🏅 ${t("Insígnias")}</h2>${shopGrid("insignia")}`;
     case "colecoes":
-      return `<h2>🧺 Coleções</h2>${shopGrid("colecao")}`;
+      return `<h2>🧺 ${t("Coleções")}</h2>${shopGrid("colecao")}`;
     case "lojinha-itens":
-      return `<h2>🧸 Lojinha de itens</h2>${shopGrid("item")}`;
+      return `<h2>🧸 ${t("Lojinha de itens")}</h2>${shopGrid("item")}`;
     case "mascotes":
-      return `<h2>🦉 Mascotes da Sophia</h2><p class="subtitle">🧪 Demonstração. Mascote atual: <strong>${esc(d.profile.mascot)}</strong></p>${shopGrid("mascote")}`;
+      return `<h2>🦉 ${t("Mascotes da Sophia")}</h2><p class="subtitle">🧪 Demonstração. Mascote atual: <strong>${esc(d.profile.mascot)}</strong></p>${shopGrid("mascote")}`;
     case "par-ideal":
-      return `<h2>💞 Par ideal</h2><p class="subtitle">🧪 Demonstração — comando /ship.</p>
-        <article class="card"><label>Primeira pessoa</label><input type="text" id="shipA" placeholder="@alguem">
-        <label>Segunda pessoa</label><input type="text" id="shipB" placeholder="@outra-pessoa">
-        <label>Valor personalizado (opcional, 0–100)</label><input type="text" id="shipValue" placeholder="Ex.: 100">
-        <button class="btn btn-pink" id="shipCalc">Calcular 💞</button>
+      return `<h2>💞 ${t("Par ideal")}</h2><p class="subtitle">🧪 Demonstração — comando /ship.</p>
+        <article class="card"><label for="shipA">${t("Primeira pessoa")}</label><input type="text" id="shipA" placeholder="@alguem">
+        <label for="shipB">${t("Segunda pessoa")}</label><input type="text" id="shipB" placeholder="@outra-pessoa">
+        <label for="shipValue">${t("Valor personalizado (opcional, 0–100)")}</label><input type="text" id="shipValue" placeholder="Ex.: 100">
+        <button class="btn btn-pink" id="shipCalc">${t("Calcular 💞")}</button>
         <p class="metric" id="shipResult"></p></article>`;
     case "reputacoes":
-      return `<h2>⭐ Reputações</h2><p class="subtitle">🧪 Demonstração.</p>
-        <article class="card"><table><tr><th>Membro</th><th>Pontos</th><th></th></tr>
+      return `<h2>⭐ ${t("Reputações")}</h2><p class="subtitle">🧪 Demonstração.</p>
+        <article class="card"><table><tr><th>${t("Membro")}</th><th>${t("Pontos")}</th><th></th></tr>
         ${d.reputations.map((r, i) => `<tr><td>${esc(r.user)}</td><td>${r.points}</td>
           <td><button class="btn btn-ghost" data-rep-up="${i}">+1 ⭐</button></td></tr>`).join("")}
         </table></article>`;
     case "chaves-api":
-      return `<h2>🔑 Chaves de API</h2><p class="subtitle">🧪 Demonstração — nenhuma chave real é gerada aqui.</p>
-        <article class="card"><label>Nome da chave</label><input type="text" id="apiKeyName" placeholder="Ex.: meu-bot">
-        <button class="btn btn-pink" id="apiKeyCreate">Gerar chave de demonstração</button>
-        ${d.apiKeys.map((k) => `<div class="row" style="background:#f6efff"><span>🔑 ${esc(k.name)}<small>${esc(k.masked)}</small></span></div>`).join("")}
+      return `<h2>🔑 ${t("Chaves de API")}</h2><p class="subtitle">🧪 Demonstração — nenhuma chave real é gerada aqui.</p>
+        <article class="card"><label for="apiKeyName">${t("Nome da chave")}</label><input type="text" id="apiKeyName" placeholder="Ex.: meu-bot">
+        <button class="btn btn-pink" id="apiKeyCreate">${t("Gerar chave de demonstração")}</button>
+        ${d.apiKeys.map((k) => `<div class="row row-soft"><span>🔑 ${esc(k.name)}<small>${esc(k.masked)}</small></span></div>`).join("")}
         <p><small>Com back-end, chaves reais serão mostradas uma única vez e guardadas só como hash.</small></p></article>`;
     case "diretrizes":
-      return `<h2>📜 Diretrizes da comunidade</h2><article class="card">
+      return `<h2>📜 ${t("Diretrizes da comunidade")}</h2><article class="card">
         <ol><li>Respeite todas as pessoas da comunidade.</li>
-        <li>Sem spam, flood ou divulgação sem permissão da equipe.</li>
+        <li>${t("Sem spam, flood ou divulgação sem permissão da equipe.")}</li>
         <li>Sem conteúdo inadequado, discurso de ódio ou links falsos.</li>
         <li>Use os canais certos e leia as regras de cada servidor.</li></ol>
-        <button class="btn btn-pink" data-demo-toast="Diretrizes aceitas (demonstração) ✅">Li e concordo</button></article>`;
+        <button class="btn btn-pink" data-demo-toast="Diretrizes aceitas (demonstração) ✅">${t("Li e concordo")}</button></article>`;
     default:
       return `<h2>${esc(EXTRA_LABELS[id] ?? id)}</h2><p class="subtitle">🧪 Demonstração.</p>`;
   }
@@ -557,20 +635,23 @@ function bindExtra(id: string): void {
 function openExtra(id: string, label: string): void {
   if (id === "seus-servidores") { chooseServer(); return; }
   if (id === "premium-pessoal") { void openModule("plano"); return; }
+  state.currentExtraId = id;
   renderSideMenu();
   if (state.mode === "demo") {
     $("#workspace").innerHTML = extraDemoView(id);
+    enhanceAccessibility($("#workspace"));
     bindExtra(id);
     return;
   }
   // Com back-end e sem endpoint desta seção: vazio honesto, somente leitura.
-  $("#workspace").innerHTML = `<h2>${esc(label)}</h2>
-    <p class="subtitle">Em breve na Sophia, com identidade própria.</p>
-    <article class="card"><h3>🚧 Aguardando back-end</h3>
+  $("#workspace").innerHTML = `<h2>${esc(t(label))}</h2>
+    <p class="subtitle">${t("Em breve na Sophia, com identidade própria.")}</p>
+    <article class="card"><h3>🚧 ${t("Aguardando back-end")}</h3>
     <p>Esta seção está na matriz de funcionalidades e ainda não tem endpoint
     por guild_id. Nenhum dado fictício é exibido como real; quando o
     back-end liberar, ela abre aqui com os dados da sua conta.</p>
-    <button class="btn btn-ghost" disabled>Somente leitura</button></article>`;
+    <button class="btn btn-ghost" disabled>${t("Somente leitura")}</button></article>`;
+  enhanceAccessibility($("#workspace"));
 }
 
 /* ---------------- Onboarding da Casa da Sophia ---------------- */
@@ -582,54 +663,53 @@ function openOnboarding(): void {
   onboardingStep = "convite";
   onboardingRulesRead = false;
   renderOnboarding();
-  $("#onboardingModal").hidden = false;
+  openModal("#onboardingModal");
 }
 
 function renderOnboarding(): void {
   const demo = state.mode === "demo";
   const body = $("#onboardingBody");
-  const note = demo ? `<p class="subtitle">🧪 Demonstração — nenhum dado real.</p>` : "";
+  const note = demo ? `<p class="subtitle">🧪 ${t("Demonstração — nenhum dado real.")}</p>` : "";
   const next = (label: string, disabled = false): string =>
-    `<div class="onboarding-actions"><button class="btn btn-ghost" id="onbBack">Voltar</button>
-     <button class="btn btn-discord" id="onbNext" ${disabled ? "disabled" : ""}>${label}</button></div>`;
+    `<div class="onboarding-actions"><button class="btn btn-ghost" id="onbBack">${t("Voltar")}</button>
+     <button class="btn btn-discord" id="onbNext" ${disabled ? "disabled" : ""}>${t(label)}</button></div>`;
   switch (onboardingStep) {
     case "convite":
-      body.innerHTML = `<h2>🏠 Casa da Sophia</h2>${note}
-        <p>A Sophia convidou você para a comunidade oficial: novidades, ajuda,
-        eventos e bastidores do projeto.</p>
+      body.innerHTML = `<h2 id="onboardingTitle">🏠 ${t("Casa da Sophia")}</h2>${note}
+        <p>${t("A Sophia convidou você para a comunidade oficial: novidades, ajuda, eventos e bastidores do projeto.")}</p>
         ${demo ? `<p>🟢 342 online · 👥 1.284 membros (exemplo)</p>`
-               : `<p>Os números reais da comunidade virão do back-end.</p>`}
+               : `<p>${t("Os números reais da comunidade virão do back-end.")}</p>`}
         ${next("Aceitar convite →")}`;
       break;
     case "contas":
-      body.innerHTML = `<h2>Conecte suas contas</h2>${note}
-        <p>Opcional: vincule contas externas para cargos e avisos.</p>
+      body.innerHTML = `<h2 id="onboardingTitle">${t("Conecte suas contas")}</h2>${note}
+        <p>${t("Opcional: vincule contas externas para cargos e avisos.")}</p>
         ${[["twitch", "🟣 Twitch"], ["youtube", "🔴 YouTube"]].map(([key, label]) => `
-          <div class="row" style="background:#f6efff"><span>${label}
-          <small>${demo && state.demo.connectedAccounts[key] ? "Conectado ✅" : "Não conectado"}</small></span>
+          <div class="row row-soft"><span>${label}
+          <small>${t(demo && state.demo.connectedAccounts[key] ? "Conectado ✅" : "Não conectado")}</small></span>
           <button class="btn btn-ghost" data-connect-account="${key}" ${demo ? "" : "disabled"}>
-          ${demo && state.demo.connectedAccounts[key] ? "Desconectar" : "Conectar"}</button></div>`).join("")}
-        ${demo ? "" : `<p><small>Com back-end, a conexão abrirá o fluxo oficial de cada plataforma.</small></p>`}
+          ${t(demo && state.demo.connectedAccounts[key] ? "Desconectar" : "Conectar")}</button></div>`).join("")}
+        ${demo ? "" : `<p><small>${t("Com back-end, a conexão abrirá o fluxo oficial de cada plataforma.")}</small></p>`}
         ${next("Próximo →")}`;
       break;
     case "avisos":
-      body.innerHTML = `<h2>Esteja por dentro ✨</h2>${note}
-        <p>Escolha todas as opções que se aplicam.</p>
+      body.innerHTML = `<h2 id="onboardingTitle">${t("Esteja por dentro ✨")}</h2>${note}
+        <p>${t("Escolha todas as opções que se aplicam.")}</p>
         <div class="panel-grid">${NOTIFICATION_OPTIONS.map(([key, icon, label]) => `
-          <article class="card"><h3>${icon} ${esc(label)}</h3>
+          <article class="card"><h3>${icon} ${esc(t(label))}</h3>
           <label class="switch"><input type="checkbox" data-onb-notif="${key}"
             ${demo && state.demo.notifications.has(key) ? "checked" : ""} ${demo ? "" : "disabled"}><span></span></label></article>`).join("")}</div>
         ${next("Próximo →")}`;
       break;
     case "regras":
-      body.innerHTML = `<h2>Regras da Casa 📜</h2>${note}
+      body.innerHTML = `<h2 id="onboardingTitle">${t("Regras da Casa 📜")}</h2>${note}
         <article class="card"><ol>
-        <li>Respeite todas as pessoas; lembre que do outro lado há uma pessoa.</li>
+        <li>${t("Respeite todas as pessoas; lembre que do outro lado há uma pessoa.")}</li>
         <li>Sem spam, flood ou divulgação sem permissão da equipe.</li>
-        <li>Sem conteúdo inadequado, ódio, assédio ou links falsos.</li>
-        <li>Evite CAIXA ALTA desnecessária e use os canais certos.</li></ol>
+        <li>${t("Sem conteúdo inadequado, ódio, assédio ou links falsos.")}</li>
+        <li>${t("Evite CAIXA ALTA desnecessária e use os canais certos.")}</li></ol>
         <label><input type="checkbox" id="onbRules" ${onboardingRulesRead ? "checked" : ""}>
-        Li e concordo com as regras</label></article>
+        ${t("Li e concordo com as regras")}</label></article>
         ${next("Terminar 🎉", !onboardingCanFinish(onboardingRulesRead))}`;
       break;
     case "boas-vindas": {
@@ -637,21 +717,22 @@ function renderOnboarding(): void {
       const contas = demo
         ? Object.entries(state.demo.connectedAccounts).filter(([, v]) => v).map(([k]) => k).join(", ") || "nenhuma"
         : "—";
-      body.innerHTML = `<h2>Bem-vindo(a) à Casa da Sophia! 🦉</h2>${note}
+      body.innerHTML = `<h2 id="onboardingTitle">${t("Bem-vindo(a) à Casa da Sophia! 🦉")}</h2>${note}
         <p>Resumo: contas conectadas <strong>${esc(contas)}</strong> ·
         ${avisos} aviso(s) escolhido(s) · regras aceitas ✅</p>
         <div class="embed"><span class="tag">Sophia · BOT</span>
-        <h3>👋 Que bom te ver por aqui!</h3>
+        <h3>👋 ${t("Que bom te ver por aqui!")}</h3>
         <p>Leia as <strong>#regras</strong>, tire dúvidas no <strong>#faq</strong>,
         peça ajuda em <strong>#suporte</strong>, acompanhe <strong>#status</strong> e
         <strong>#novidades</strong>, sugira ideias em <strong>#sugestoes-e-bugs</strong>
         e compartilhe sua arte em <strong>#fan-art</strong>.</p>
         <p>Comandos em destaque: <strong>/limpar</strong> · <strong>/ship</strong> · <strong>/ajuda</strong></p></div>
         <div class="onboarding-actions"><span></span>
-        <button class="btn btn-pink" id="onbFinish">Concluir</button></div>`;
+        <button class="btn btn-pink" id="onbFinish">${t("Concluir")}</button></div>`;
       break;
     }
   }
+  enhanceAccessibility(body);
   document.querySelector("#onbBack")?.addEventListener("click", () => {
     const steps: OnboardingStep[] = ["convite", "contas", "avisos", "regras", "boas-vindas"];
     onboardingStep = steps[Math.max(0, steps.indexOf(onboardingStep) - 1)] ?? "convite";
@@ -664,7 +745,7 @@ function renderOnboarding(): void {
   document.querySelector("#onbFinish")?.addEventListener("click", () => {
     if (state.mode === "demo") state.demo.onboardingDone = true;
     $("#onboardingModal").hidden = true;
-    toast("Você já está na Casa da Sophia! 🏠");
+    toast(t("Você já está na Casa da Sophia! 🏠"));
     chooseServer();
   });
   document.querySelectorAll<HTMLButtonElement>("[data-connect-account]").forEach((btn) => {
@@ -689,6 +770,7 @@ function renderOnboarding(): void {
 
 async function openModule(moduleId: ModuleId): Promise<void> {
   state.currentModule = moduleId;
+  state.currentExtraId = null;
   renderSideMenu();
   const workspace = $("#workspace");
   const label = MODULES.find((m) => m.id === moduleId)?.label ?? moduleId;
@@ -701,20 +783,22 @@ async function openModule(moduleId: ModuleId): Promise<void> {
       { id: moduleId, label, path: "/painel", current: true },
     ]);
     workspace.innerHTML = demoView(moduleId);
+    enhanceAccessibility(workspace);
     bindDemo(moduleId);
     return;
   }
 
   if (!state.selectedGuildId) {
-    workspace.innerHTML = `<h2>${esc(label)}</h2><p class="subtitle">Escolha um servidor para continuar.</p>`;
+    workspace.innerHTML = `<h2>${esc(t(label))}</h2><p class="subtitle">${t("Escolha um servidor para continuar.")}</p>`;
     return;
   }
-  workspace.innerHTML = `<h2>${esc(label)}</h2><p class="subtitle">Carregando dados do servidor…</p>`;
+  workspace.innerHTML = `<h2>${esc(t(label))}</h2><p class="subtitle">${t("Carregando dados do servidor…")}</p>`;
   try {
     const envelope = await api.module(state.selectedGuildId, moduleId);
     state.readOnly = envelope.data === null;
     renderBreadcrumb(envelope.breadcrumb);
     workspace.innerHTML = realView(moduleId, envelope);
+    enhanceAccessibility(workspace);
     bindReal(moduleId, envelope);
   } catch (error) {
     if (error instanceof ApiError && error.status === 403) {
@@ -767,7 +851,7 @@ function realView<M extends ModuleId>(
       const d = data as ComunidadeData;
       const panels = d.reaction_role_panels.length
         ? d.reaction_role_panels.map((panel) => `
-          <div class="row" style="background:#f6efff">
+          <div class="row row-soft">
             <span>${esc(panel.title)}<small>modo ${esc(panel.mode)} · ${panel.pairs.length} par(es) · ${panel.message_id ? "publicado" : "não publicado"}</small></span>
             <button class="btn btn-pink" data-publish-panel="${esc(panel.id)}" ${state.readOnly ? "disabled" : ""}>Publicar</button>
           </div>
@@ -781,7 +865,7 @@ function realView<M extends ModuleId>(
             ${switchRow("button_roles_enabled", "Botões de cargo", "Liga/desliga os botões de cargo.", d.button_roles_enabled)}
           </article>
           <article class="card"><h3>Novo painel</h3>
-            <label>Título</label><input type="text" id="panelTitle" placeholder="Ex.: Escolha seu cargo!">
+            <label>${t("Título")}</label><input type="text" id="panelTitle" placeholder="Ex.: Escolha seu cargo!">
             <label>Canal de publicação</label><select class="inline" id="panelChannel"></select>
             <label>Emoji</label><input type="text" id="panelEmoji" placeholder="🎮">
             <label>Cargo</label><select class="inline" id="panelRole"></select>
@@ -810,7 +894,7 @@ function realView<M extends ModuleId>(
           <article class="card"><h3>Mensagem de boas-vindas</h3>
             ${switchRow("welcome_enabled", "Boas-vindas ligadas", "Publica o embed quando alguém entra.", d.welcome_enabled)}
             <label>Título</label><input type="text" id="welcomeTitle" value="${esc(d.welcome_title)}">
-            <label>Texto</label><textarea id="welcomeText" rows="3">${esc(d.welcome_description)}</textarea>
+            <label>${t("Texto")}</label><textarea id="welcomeText" rows="3">${esc(d.welcome_description)}</textarea>
             <button class="btn btn-pink" id="saveWelcome" ${state.readOnly ? "disabled" : ""}>Salvar alterações</button>
             <p><small>Só persiste o que for salvo; edição não salva é perdida ao perder a sessão.</small></p>
           </article>
@@ -867,45 +951,45 @@ function pendingModuleView(moduleId: ModuleId, label: string, reason?: string): 
   const dis = "disabled";
   switch (moduleId) {
     case "moderacao":
-      return `<h2>Moderação</h2>${banner}<div class="panel-grid">
-        <article class="card"><h3>Filtros</h3>
-          ${switchRow("antispam", "Filtro antispam", "Flood e mensagens repetidas.", false)}
-          ${switchRow("links", "Bloquear links suspeitos", "Fora da lista permitida.", false)}
-          <label>Palavras bloqueadas (uma por linha)</label>
+      return `<h2>${t("Moderação")}</h2>${banner}<div class="panel-grid">
+        <article class="card"><h3>${t("Filtros")}</h3>
+          ${switchRow("antispam", t("Filtro antispam"), "Flood e mensagens repetidas.", false)}
+          ${switchRow("links", t("Bloquear links suspeitos"), "Fora da lista permitida.", false)}
+          <label>${t("Palavras bloqueadas (uma por linha)")}</label>
           <textarea rows="3" ${dis} placeholder="termo1&#10;termo2"></textarea>
-          <label>Silêncio padrão (minutos)</label><input type="text" ${dis} placeholder="10">
-          <button class="btn btn-pink" ${dis}>Salvar moderação</button></article>
-        <article class="card"><h3>Ações recentes</h3>
+          <label>${t("Silêncio padrão (minutos)")}</label><input type="text" ${dis} placeholder="10">
+          <button class="btn btn-pink" ${dis}>${t("Salvar moderação")}</button></article>
+        <article class="card"><h3>${t("Ações recentes")}</h3>
           <p>Nenhuma ação real a exibir ainda. Com o endpoint, punições e
           automod aparecem aqui e em Registros.</p></article></div>`;
     case "suporte":
-      return `<h2>Suporte</h2>${banner}<div class="panel-grid">
-        <article class="card"><h3>Tickets</h3><p>Nenhum ticket real a exibir ainda.</p>
-          <label>Categoria</label><select class="inline" ${dis}>
+      return `<h2>${t("Suporte")}</h2>${banner}<div class="panel-grid">
+        <article class="card"><h3>${t("Tickets")}</h3><p>Nenhum ticket real a exibir ainda.</p>
+          <label>${t("Categoria")}</label><select class="inline" ${dis}>
           <option>Dúvida</option><option>Problema técnico</option><option>Plano Premium</option></select>
-          <label>Prioridade</label><select class="inline" ${dis}>
+          <label>${t("Prioridade")}</label><select class="inline" ${dis}>
           <option>Normal</option><option>Alta</option><option>Urgente</option></select></article>
-        <article class="card"><h3>Abrir ticket</h3>
-          <label>Assunto</label><input type="text" ${dis} placeholder="Descreva o problema">
-          <label>Detalhes</label><textarea rows="3" ${dis}></textarea>
-          <button class="btn btn-pink" ${dis}>Abrir ticket</button></article></div>`;
+        <article class="card"><h3>${t("Abrir ticket")}</h3>
+          <label>${t("Assunto")}</label><input type="text" ${dis} placeholder="Descreva o problema">
+          <label>${t("Detalhes")}</label><textarea rows="3" ${dis}></textarea>
+          <button class="btn btn-pink" ${dis}>${t("Abrir ticket")}</button></article></div>`;
     case "conteudo":
-      return `<h2>Conteúdo</h2>${banner}<div class="panel-grid">
-        <article class="card"><h3>Nova mensagem programada</h3>
+      return `<h2>${t("Conteúdo")}</h2>${banner}<div class="panel-grid">
+        <article class="card"><h3>${t("Nova mensagem programada")}</h3>
           <label>Título</label><input type="text" ${dis} placeholder="Ex.: Live hoje às 20h!">
           <label>Texto</label><textarea rows="4" ${dis}></textarea>
-          <label>Canal</label><select class="inline" ${dis}><option>#anuncios</option></select>
-          <label>Data e hora</label><input type="text" ${dis} placeholder="2027-01-10 20:00">
-          <button class="btn btn-pink" ${dis}>Programar envio</button></article>
-        <article class="card"><h3>Prévia</h3><div class="embed"><span class="tag">Sophia · BOT</span>
+          <label>${t("Canal")}</label><select class="inline" ${dis}><option>#anuncios</option></select>
+          <label>${t("Data e hora")}</label><input type="text" ${dis} placeholder="2027-01-10 20:00">
+          <button class="btn btn-pink" ${dis}>${t("Programar envio")}</button></article>
+        <article class="card"><h3>${t("Prévia")}</h3><div class="embed"><span class="tag">Sophia · BOT</span>
           <h3>Seu título aqui</h3><p>O anúncio aparece nesta prévia.</p></div></article></div>`;
     case "voz":
-      return `<h2>Voz</h2>${banner}<div class="panel-grid">
-        <article class="card"><h3>Salas temporárias</h3>
-          ${switchRow("temp_voice", "Criar sala ao entrar", "Sala própria que some ao esvaziar.", false)}
-          <label>Limite padrão de membros</label><input type="text" ${dis} placeholder="0 = sem limite">
-          <button class="btn btn-pink" ${dis}>Salvar voz</button></article>
-        <article class="card"><h3>Estatísticas de voz</h3>
+      return `<h2>${t("Voz")}</h2>${banner}<div class="panel-grid">
+        <article class="card"><h3>${t("Salas temporárias")}</h3>
+          ${switchRow("temp_voice", t("Criar sala ao entrar"), "Sala própria que some ao esvaziar.", false)}
+          <label>${t("Limite padrão de membros")}</label><input type="text" ${dis} placeholder="0 = sem limite">
+          <button class="btn btn-pink" ${dis}>${t("Salvar voz")}</button></article>
+        <article class="card"><h3>${t("Estatísticas de voz")}</h3>
           <p>Sem dados reais ainda; tempo em voz e salas ativas virão do endpoint.</p></article></div>`;
     default:
       return emptyState(label, reason);
@@ -913,7 +997,7 @@ function pendingModuleView(moduleId: ModuleId, label: string, reason?: string): 
 }
 
 function switchRow(key: string, label: string, desc: string, checked: boolean): string {
-  return `<div class="row" style="background:#f6efff"><span>${esc(label)}<small>${esc(desc)}</small></span>
+  return `<div class="row row-soft"><span>${esc(label)}<small>${esc(desc)}</small></span>
     <label class="switch"><input type="checkbox" data-config-toggle="${esc(key)}" ${checked ? "checked" : ""} ${state.readOnly ? "disabled" : ""}><span></span></label></div>`;
 }
 
@@ -1021,12 +1105,12 @@ function bindReal<M extends ModuleId>(
 
 function demoSwitch(key: string, label: string, desc: string): string {
   const checked = state.demo.toggles[key] ?? true;
-  return `<div class="row" style="background:#f6efff"><span>${esc(label)}<small>${esc(desc)}</small></span>
+  return `<div class="row row-soft"><span>${esc(label)}<small>${esc(desc)}</small></span>
     <label class="switch"><input type="checkbox" data-demo-toggle="${esc(key)}" ${checked ? "checked" : ""}><span></span></label></div>`;
 }
 
 function demoView(moduleId: ModuleId): string {
-  const note = `<p class="subtitle">🧪 Demonstração — dados de exemplo, sem acesso real ao Discord.</p>`;
+  const note = `<p class="subtitle">🧪 ${t("Demonstração — dados de exemplo, sem acesso real ao Discord.")}</p>`;
   switch (moduleId) {
     case "visao-geral":
       return `<h2>Visão geral</h2>${note}<div class="panel-grid">
@@ -1061,8 +1145,8 @@ function demoView(moduleId: ModuleId): string {
           <button class="btn btn-pink" data-demo-toast="Moderação salva (demonstração) ✅">Salvar moderação</button>
         </article>
         <article class="card"><h3>Ações recentes</h3>
-          <div class="row" style="background:#ffe3f4"><span>⚠️ @tech_user — spam detectado<small>hoje, 14:32 · AutoMod</small></span></div>
-          <div class="row" style="background:#e3fff6"><span>✅ Mensagem removida — link suspeito<small>hoje, 13:05 · Sophia</small></span></div>
+          <div class="row row-pink-soft"><span>⚠️ @tech_user — spam detectado<small>hoje, 14:32 · AutoMod</small></span></div>
+          <div class="row row-green-soft"><span>✅ Mensagem removida — link suspeito<small>hoje, 13:05 · Sophia</small></span></div>
         </article></div>`;
     case "seguranca":
       return `<h2>Segurança</h2>${note}<article class="card">
@@ -1076,7 +1160,7 @@ function demoView(moduleId: ModuleId): string {
       const tickets = state.demo.tickets;
       return `<h2>Suporte</h2>${note}<div class="panel-grid">
         <article class="card"><h3>Tickets (${tickets.length})</h3>
-          ${tickets.map((t) => `<div class="row" style="background:#f6efff"><span>🎟️ ${esc(t.title)}<small>${esc(t.status)}</small></span></div>`).join("")}
+          ${tickets.map((t) => `<div class="row row-soft"><span>🎟️ ${esc(t.title)}<small>${esc(t.status)}</small></span></div>`).join("")}
         </article>
         <article class="card"><h3>Abrir ticket de teste</h3>
           <label>Categoria</label><select class="inline" id="ticketCategory">
@@ -1192,23 +1276,41 @@ function applyTheme(theme: ThemePreference): void {
   const dark = theme === "dark"
     || (theme === "system" && window.matchMedia("(prefers-color-scheme: dark)").matches);
   document.body.classList.toggle("dark", dark);
-  $("#themeBtn").textContent = dark ? "☀️" : "🌙";
+  const themeBtn = $("#themeBtn");
+  themeBtn.textContent = dark ? "☀️" : "🌙";
+  themeBtn.setAttribute("aria-pressed", String(dark));
+  themeBtn.setAttribute("aria-label", t("Alternar tema claro/escuro"));
 }
 
-const I18N: Record<LocalePreference, Record<string, string>> = {
-  "pt-BR": { login: "Entrar com Discord", invite: "Convidar a Sophia", learn: "Saiba mais", clientView: "Painel de controle" },
-  "en-US": { login: "Log in with Discord", invite: "Invite Sophia", learn: "Learn more", clientView: "Control panel" },
-  "es-ES": { login: "Entrar con Discord", invite: "Invitar a Sophia", learn: "Saber más", clientView: "Panel de control" },
-};
-
 function applyLocale(locale: LocalePreference): void {
-  const dict = I18N[locale];
+  currentLocale = locale;
   document.querySelectorAll<HTMLElement>("[data-i18n]").forEach((el) => {
     const key = el.dataset.i18n;
-    if (key && dict[key]) el.textContent = dict[key];
+    if (key) el.textContent = t(key);
+  });
+  document.querySelectorAll<HTMLElement>("[data-i18n-placeholder]").forEach((el) => {
+    const key = el.dataset.i18nPlaceholder;
+    if (key) el.setAttribute("placeholder", t(key));
+  });
+  document.querySelectorAll<HTMLElement>("[data-i18n-aria]").forEach((el) => {
+    const key = el.dataset.i18nAria;
+    if (key) el.setAttribute("aria-label", t(key));
   });
   $<HTMLSelectElement>("#langSelect").value = locale;
   document.documentElement.lang = locale;
+  document.title = `Sophia — ${t("organizada com sabedoria!")}`;
+  renderHome();
+  renderSideMenu();
+  refreshAuthChrome();
+  if (!$("#serverModal").hidden) chooseServer();
+  if (!$("#onboardingModal").hidden) renderOnboarding();
+  if (!$("#panelView").hidden && state.mode !== "loading") {
+    if (state.currentExtraId) {
+      openExtra(state.currentExtraId, EXTRA_LABELS[state.currentExtraId] ?? state.currentExtraId);
+    } else if (state.selectedGuildId || state.mode === "demo") {
+      void openModule(state.currentModule);
+    }
+  }
 }
 
 async function savePreferences(update: { theme?: ThemePreference; locale?: LocalePreference }): Promise<void> {
@@ -1232,6 +1334,7 @@ async function logout(): Promise<void> {
     state.bootstrap = null;
     state.guilds = [];
     state.selectedGuildId = null;
+    state.favoriteGuildIds = [];
   } else if (state.mode === "demo") {
     state.demo.loggedIn = false;
   }
@@ -1262,8 +1365,26 @@ function bindChrome(): void {
   $("#addBtn").addEventListener("click", invite);
   $("#learnBtn").addEventListener("click", () =>
     document.getElementById("features")?.scrollIntoView({ behavior: "smooth" }));
-  $("#closeServerModal").addEventListener("click", () => { $("#serverModal").hidden = true; });
-  $("#closeOnboarding").addEventListener("click", () => { $("#onboardingModal").hidden = true; });
+  $("#closeServerModal").addEventListener("click", () => closeModal("#serverModal"));
+  $("#closeOnboarding").addEventListener("click", () => closeModal("#onboardingModal"));
+  document.addEventListener("keydown", (e) => {
+    const modal = !$("#serverModal").hidden ? $("#serverModal")
+      : !$("#onboardingModal").hidden ? $("#onboardingModal") : null;
+    if (!modal) return;
+    if (e.key === "Escape") {
+      closeModal(modal.id === "serverModal" ? "#serverModal" : "#onboardingModal");
+      return;
+    }
+    if (e.key !== "Tab") return;
+    const focusable = [...modal.querySelectorAll<HTMLElement>(
+      "button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), a[href]",
+    )].filter((el) => el.offsetParent !== null);
+    if (!focusable.length) return;
+    const first = focusable[0] as HTMLElement;
+    const last = focusable[focusable.length - 1] as HTMLElement;
+    if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
+    else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+  });
   $("#serverList").addEventListener("click", (e) => {
     const target = e.target as HTMLElement;
     const enter = target.closest<HTMLElement>("[data-enter-guild]");
@@ -1272,16 +1393,14 @@ function bindChrome(): void {
     if (enter?.dataset.enterGuild) void enterGuild(enter.dataset.enterGuild);
     else if (inviteBtn) invite();
     else if (fav?.dataset.favoriteGuild) {
-      const id = fav.dataset.favoriteGuild;
-      if (favoriteGuilds.has(id)) favoriteGuilds.delete(id); else favoriteGuilds.add(id);
-      chooseServer();
+      void toggleFavorite(fav.dataset.favoriteGuild);
     }
   });
   $("#sideMenu").addEventListener("click", (e) => {
     const btn = (e.target as HTMLElement).closest<HTMLElement>("[data-module]");
     const extra = (e.target as HTMLElement).closest<HTMLElement>("[data-extra]");
     if (btn?.dataset.module) void openModule(btn.dataset.module as ModuleId);
-    else if (extra?.dataset.extra) openExtra(extra.dataset.extra, extra.textContent?.trim().replace(/^\S+\s/, "") ?? extra.dataset.extra);
+    else if (extra?.dataset.extra) openExtra(extra.dataset.extra, EXTRA_LABELS[extra.dataset.extra] ?? extra.dataset.extra);
   });
   $<HTMLSelectElement>("#guildSelect").addEventListener("change", (e) => {
     void enterGuild((e.target as HTMLSelectElement).value);
@@ -1317,6 +1436,7 @@ async function init(): Promise<void> {
     state.mode = "auth";
     state.bootstrap = bootstrap;
     state.guilds = bootstrap.guilds;
+    state.favoriteGuildIds = normalizeFavoriteGuildIds(bootstrap.state.favorite_guild_ids);
     state.readOnly = false;
     applyTheme(bootstrap.preferences.theme);
     applyLocale(bootstrap.preferences.locale);

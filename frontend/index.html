@@ -10,40 +10,41 @@
 <link rel="stylesheet" href="styles.css">
 </head>
 <body>
-<div id="demoBanner" hidden style="background:#2a0a5e;color:#fff;text-align:center;font-weight:800;padding:8px 16px">🧪 Modo demonstração — dados de exemplo, sem acesso real ao Discord</div>
+<a class="skip-link" href="#homeView" data-i18n="Pular para o conteúdo">Pular para o conteúdo</a>
+<div id="demoBanner" class="demo-banner" hidden>🧪 <span data-i18n="Modo demonstração — dados de exemplo, sem acesso real ao Discord">Modo demonstração — dados de exemplo, sem acesso real ao Discord</span></div>
 <header class="topbar">
   <a class="brand" href="#" data-nav="home"><span class="owl" aria-hidden="true">🦉</span><span class="brand-name">Sophia</span></a>
-  <nav class="topmenu" aria-label="Menu principal">
-    <button data-nav="home" class="active">Início</button>
-    <button data-nav="features">Funcionalidades</button>
-    <button data-nav="commands">Comandos</button>
-    <button data-nav="plans">Planos</button>
-    <button data-nav="support">Suporte</button>
+  <nav class="topmenu" aria-label="Menu principal" data-i18n-aria="Menu principal">
+    <button data-nav="home" class="active" data-i18n="Início">Início</button>
+    <button data-nav="features" data-i18n="Funcionalidades">Funcionalidades</button>
+    <button data-nav="commands" data-i18n="Comandos">Comandos</button>
+    <button data-nav="plans" data-i18n="Planos">Planos</button>
+    <button data-nav="support" data-i18n="Suporte">Suporte</button>
   </nav>
   <div class="top-actions">
-    <select id="langSelect" aria-label="Idioma"><option value="pt-BR">PT-BR</option><option value="en-US">EN</option><option value="es-ES">ES</option></select>
-    <button id="themeBtn" class="btn btn-ghost" aria-label="Alternar tema claro/escuro">🌙</button>
+    <select id="langSelect" aria-label="Idioma" data-i18n-aria="Idioma"><option value="pt-BR">PT-BR</option><option value="en-US">EN</option><option value="es-ES">ES</option></select>
+    <button id="themeBtn" class="btn btn-ghost" aria-label="Alternar tema claro/escuro" data-i18n-aria="Alternar tema claro/escuro" aria-pressed="false">🌙</button>
     <button id="userChip" class="user-chip" hidden></button>
-    <button id="loginBtn" class="btn btn-discord" data-i18n="login">Entrar com Discord</button>
-    <button id="logoutBtn" class="btn btn-ghost" hidden>Sair</button>
+    <button id="loginBtn" class="btn btn-discord" data-i18n="Entrar com Discord">Entrar com Discord</button>
+    <button id="logoutBtn" class="btn btn-ghost" hidden data-i18n="Sair">Sair</button>
   </div>
 </header>
 
 <main id="homeView">
   <section class="hero">
     <div class="hero-copy">
-      <p class="eyebrow">✨ Bot + painel para comunidades no Discord</p>
-      <h1>Sua comunidade no Discord, <span>organizada com sabedoria!</span></h1>
-      <p class="lead">Automatize, modere e engaje sua comunidade em segundos. Painel completo, bonito e 100% personalizável para gerenciar tudo direto do navegador.</p>
+      <p class="eyebrow">✨ <span data-i18n="Bot + painel para comunidades no Discord">Bot + painel para comunidades no Discord</span></p>
+      <h1><span data-i18n="Sua comunidade no Discord,">Sua comunidade no Discord,</span> <span data-i18n="organizada com sabedoria!">organizada com sabedoria!</span></h1>
+      <p class="lead" data-i18n="Automatize, modere e engaje sua comunidade em segundos. Painel completo, bonito e 100% personalizável para gerenciar tudo direto do navegador.">Automatize, modere e engaje sua comunidade em segundos. Painel completo, bonito e 100% personalizável para gerenciar tudo direto do navegador.</p>
       <div class="hero-cta">
-        <button class="btn btn-pink btn-lg" id="addBtn" data-i18n="invite">Convidar a Sophia</button>
-        <button class="btn btn-green btn-lg" id="learnBtn" data-i18n="learn">Saiba mais</button>
-        <button class="btn btn-discord btn-lg" id="panelBtn" data-i18n="clientView">Painel de controle</button>
+        <button class="btn btn-pink btn-lg" id="addBtn" data-i18n="Convidar a Sophia">Convidar a Sophia</button>
+        <button class="btn btn-green btn-lg" id="learnBtn" data-i18n="Saiba mais">Saiba mais</button>
+        <button class="btn btn-discord btn-lg" id="panelBtn" data-i18n="Painel de controle">Painel de controle</button>
       </div>
       <ul class="hero-stats">
-        <li><strong>12.500+</strong><span>Servidores ativos</span></li>
-        <li><strong>3,6M+</strong><span>Mensagens por mês</span></li>
-        <li><strong>99,9%</strong><span>Uptime estável</span></li>
+        <li><strong>12.500+</strong><span data-i18n="Servidores ativos">Servidores ativos</span></li>
+        <li><strong>3,6M+</strong><span data-i18n="Mensagens por mês">Mensagens por mês</span></li>
+        <li><strong>99,9%</strong><span data-i18n="Uptime estável">Uptime estável</span></li>
       </ul>
     </div>
     <div class="hero-art" aria-hidden="true">
@@ -56,57 +57,57 @@
   </section>
 
   <section id="features" class="section">
-    <h2>Recursos em destaque ✨</h2>
+    <h2 data-i18n="Recursos em destaque ✨">Recursos em destaque ✨</h2>
     <div class="cards" id="featureCards"></div>
   </section>
 
   <section id="commands" class="section">
-    <h2>Comandos</h2>
-    <input id="commandSearch" class="search" type="search" placeholder="Buscar comando… (ex.: cargo, ticket, ban)">
+    <h2 data-i18n="Comandos">Comandos</h2>
+    <input id="commandSearch" class="search" type="search" aria-label="Comandos" data-i18n-aria="Comandos" placeholder="Buscar comando… (ex.: cargo, ticket, ban)" data-i18n-placeholder="Buscar comando… (ex.: cargo, ticket, ban)">
     <div class="cards" id="commandCards"></div>
   </section>
 
   <section id="plans" class="section">
-    <h2>Planos</h2>
+    <h2 data-i18n="Planos">Planos</h2>
     <div class="cards">
-      <article class="card"><h3>Grátis</h3><p class="price">R$ 0</p><p>Para começar: boas-vindas, cargos por reação e moderação básica.</p></article>
-      <article class="card featured"><h3>Premium mensal</h3><p class="price">R$ 29,90<span>/mês</span></p><p>Todos os módulos, automações, estatísticas e suporte prioritário.</p></article>
-      <article class="card"><h3>Premium anual</h3><p class="price">12× R$ 25,90</p><p>Mesmo Premium, com desconto no plano anual.</p></article>
+      <article class="card"><h3 data-i18n="Grátis">Grátis</h3><p class="price">R$ 0</p><p data-i18n="Para começar: boas-vindas, cargos por reação e moderação básica.">Para começar: boas-vindas, cargos por reação e moderação básica.</p></article>
+      <article class="card featured"><h3 data-i18n="Premium mensal">Premium mensal</h3><p class="price">R$ 29,90<span>/mês</span></p><p data-i18n="Todos os módulos, automações, estatísticas e suporte prioritário.">Todos os módulos, automações, estatísticas e suporte prioritário.</p></article>
+      <article class="card"><h3 data-i18n="Premium anual">Premium anual</h3><p class="price">12× R$ 25,90</p><p data-i18n="Mesmo Premium, com desconto no plano anual.">Mesmo Premium, com desconto no plano anual.</p></article>
     </div>
   </section>
 
   <section id="support" class="section">
-    <h2>Suporte</h2>
-    <p>Precisa de ajuda? Abra um ticket pelo painel (menu Suporte) ou fale com a equipe da MAB GEEK no servidor oficial.</p>
+    <h2 data-i18n="Suporte">Suporte</h2>
+    <p data-i18n="Precisa de ajuda? Abra um ticket pelo painel (menu Suporte) ou fale com a equipe da MAB GEEK no servidor oficial.">Precisa de ajuda? Abra um ticket pelo painel (menu Suporte) ou fale com a equipe da MAB GEEK no servidor oficial.</p>
   </section>
 </main>
 
 <main id="panelView" hidden>
-  <aside class="sidebar" aria-label="Menu do painel">
+  <aside class="sidebar" aria-label="Menu do painel" data-i18n-aria="Menu do painel">
     <div class="side-head">
       <div class="avatar">🦉</div>
       <strong>Sophia</strong>
       <span class="online">● Online</span>
-      <label class="guild-label">Servidor
+      <label class="guild-label" for="guildSelect"><span data-i18n="Servidor">Servidor</span>
         <select id="guildSelect"></select>
       </label>
     </div>
     <nav id="sideMenu"></nav>
   </aside>
-  <div class="workspace-wrap"><nav id="breadcrumb" class="breadcrumb" aria-label="Trilha de navegação"></nav><section class="workspace" id="workspace" aria-live="polite"></section></div>
+  <div class="workspace-wrap"><nav id="breadcrumb" class="breadcrumb" aria-label="Trilha de navegação" data-i18n-aria="Trilha de navegação"></nav><section class="workspace" id="workspace" aria-live="polite"></section></div>
 </main>
 
-<div id="serverModal" class="modal" hidden role="dialog" aria-modal="true" aria-labelledby="serverTitle">
+<div id="serverModal" class="modal" hidden role="dialog" aria-modal="true" aria-labelledby="serverTitle" aria-describedby="serverDesc">
   <div class="modal-card">
-    <h2 id="serverTitle">Escolha um servidor</h2>
-    <p>Servidores onde você é dono, Administrador ou tem Gerenciar servidor. Entrar com Discord é só autenticação; convidar a Sophia é um fluxo separado.</p>
+    <h2 id="serverTitle" data-i18n="Escolha um servidor">Escolha um servidor</h2>
+    <p id="serverDesc" data-i18n="Servidores onde você é dono, Administrador ou tem Gerenciar servidor. Entrar com Discord é só autenticação; convidar a Sophia é um fluxo separado.">Servidores onde você é dono, Administrador ou tem Gerenciar servidor. Entrar com Discord é só autenticação; convidar a Sophia é um fluxo separado.</p>
     <div id="serverList"></div>
-    <button class="btn btn-ghost" id="closeServerModal">Fechar</button>
+    <button class="btn btn-ghost" id="closeServerModal" data-i18n="Fechar">Fechar</button>
   </div>
 </div>
-<div id="onboardingModal" class="modal" hidden role="dialog" aria-modal="true" aria-label="Onboarding da Casa da Sophia">
+<div id="onboardingModal" class="modal" hidden role="dialog" aria-modal="true" aria-labelledby="onboardingTitle">
   <div class="modal-card"><div id="onboardingBody"></div>
-  <button class="btn btn-ghost" id="closeOnboarding">Fechar</button></div>
+  <button class="btn btn-ghost" id="closeOnboarding" data-i18n="Fechar">Fechar</button></div>
 </div>
 <div id="toast" role="status" hidden></div>
 <script type="module" src="dist/app/app.js"></script>

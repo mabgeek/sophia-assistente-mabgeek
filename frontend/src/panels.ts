@@ -153,3 +153,32 @@ export function sortFavoritesFirst<T extends { id: string }>(
     (a, b) => Number(favorites.has(b.id)) - Number(favorites.has(a.id)),
   );
 }
+
+/** Limite do contrato de favoritos (docs/backend-frontend.md, PR nº 35). */
+export const MAX_FAVORITE_GUILDS = 100;
+
+/** Normaliza favoritos: só strings não vazias, sem duplicar, até o limite. */
+export function normalizeFavoriteGuildIds(
+  ids: readonly unknown[] | null | undefined,
+): string[] {
+  const seen = new Set<string>();
+  const result: string[] = [];
+  for (const id of ids ?? []) {
+    if (typeof id !== "string" || !id || seen.has(id)) continue;
+    seen.add(id);
+    result.push(id);
+    if (result.length >= MAX_FAVORITE_GUILDS) break;
+  }
+  return result;
+}
+
+/** Alterna um favorito devolvendo a lista completa para salvar no servidor. */
+export function toggleFavoriteGuildId(
+  current: readonly string[],
+  guildId: string,
+): string[] {
+  const normalized = normalizeFavoriteGuildIds(current);
+  return normalized.includes(guildId)
+    ? normalized.filter((id) => id !== guildId)
+    : normalizeFavoriteGuildIds([...normalized, guildId]);
+}

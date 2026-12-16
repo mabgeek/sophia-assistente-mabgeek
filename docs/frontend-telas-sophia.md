@@ -186,7 +186,7 @@ matriz revisada linha a linha.
 | Voz: estatísticas e canais temporários | Falta no back-end (módulo `voz` vazio) | Média | P2 |
 | Música em canais de voz | Falta | Baixa (infra/licenciamento) | P3 |
 | Jogos, diversão e minigames | Falta | Média | P3 |
-| Escolha de servidor em cards (ícone, papel, favorito, configurar) | Já temos (front; favorito só em memória, persistir no estado do servidor é pendência) | Alta | — |
+| Escolha de servidor em cards (ícone, papel, favorito, configurar) | Já temos (favorito persistido no servidor via `favorite_guild_ids`, PR nº 35) | Alta | — |
 | Menu lateral por seções da conta (servidores, premium, app companheiro) | Parcial (seções no front, estado vazio honesto) | Média | P2 |
 | App companheiro ("de bolso") | Falta | Baixa (novo cliente) | P3 |
 | Economia com moeda própria, lojinha e recompensa diária | Falta (equivalente Sophia: "Estrelas da Sophia") | Baixa (transacional, antifraude) | P2 |
@@ -314,13 +314,52 @@ protótipo/ambiente de teste já tinha validado:
   servidor selecionado, só módulos de leitura da conta aparecem;
   módulos `not_implemented` do catálogo ganham selo "em breve";
   Notificações/Insígnias/Coleções ganham selo "NOVO!".
-- **Favorito de servidor**: favoritos sobem para o topo da janela de
-  escolha. A persistência no estado do servidor **não** foi feita porque
-  o contrato atual de `PUT /api/frontend/state` só aceita
-  `selected_guild_id`, `current_module_id`, `theme` e `locale` — falta o
-  back-end aceitar algo como `favorite_guild_ids`. Não inventamos campo
-  nem guardamos em `localStorage` (regra do Dohko); favorito segue só em
-  memória até o contrato ganhar o campo.
+- **Favorito de servidor** (na época desta leva): favoritos sobem para o
+  topo da janela de escolha; a persistência aguardava o campo no contrato
+  de `PUT /api/frontend/state` — ligado na leva seguinte, abaixo.
 - Lógica pura dos painéis em `frontend/src/panels.ts`, com testes em
   `frontend/tests/panels.test.mjs` (compra/saldo, recompensa, ship,
   onboarding, filtro do menu, favoritos).
+
+### Leva de 2026-12-16 (manhã) — favoritos persistidos, acessibilidade e i18n
+
+Branch atualizada com a `develop` (merge `5f6e4b3`), que já traz o
+`favorite_guild_ids` do Dohko (PR nº 35 mergeado; CSRF/RBAC confirmados
+pelo Paulo no Slack).
+
+- **Favoritos ligados ao endpoint, sem persistência paralela**: a janela
+  de escolha lê `favorite_guild_ids` do bootstrap/estado; alternar a
+  estrela salva a lista completa em `PUT /api/frontend/state` com
+  `X-CSRF-Token` e **recarrega** `GET /api/frontend/state` para validar
+  salvar/recarregar, exibindo o que o servidor devolveu (deduplicado, até
+  100, só servidores administrados; limpar é enviar `[]`). Erro mantém o
+  estado anterior e `401`/`403` seguem somente leitura. No modo
+  demonstração sinalizado, favorito é só em memória. Lógica pura em
+  `panels.ts` (`normalizeFavoriteGuildIds`/`toggleFavoriteGuildId`) e
+  tipos em `api.ts` (`UserPanelState.favorite_guild_ids`,
+  `FrontendStateUpdate.favorite_guild_ids`).
+- **Acessibilidade e responsivo**: link "Pular para o conteúdo", foco
+  visível (`:focus-visible`, inclusive switches), modais com foco inicial,
+  prisão de foco (Tab), `Esc` para fechar e retorno do foco ao fechar,
+  `aria-label`/`aria-pressed`/`aria-current` em estrela de favorito, tema,
+  menus e breadcrumb, rótulos associados aos campos renderizados,
+  `scope="col"` nas tabelas, contraste reforçado (botões rosa/verde,
+  selo NOVO!, estrela), `prefers-reduced-motion`, topbar/hero/tabelas/
+  grades sem overflow no celular e modal com rolagem interna.
+- **i18n PT-BR/EN/ES consistente nas telas novas**: novo
+  `frontend/src/i18n.ts` (dicionários EN/ES com as mesmas chaves, chave =
+  texto PT-BR, interpolação `{nome}`, fallback PT-BR) cobrindo página
+  principal, escolha de servidores/favoritos, onboarding da Casa, painéis
+  Sonhos/Personalização/Miscelânea, módulos pendentes e menu lateral.
+  Trocar o idioma re-renderiza a tela atual (home, modal aberto, módulo
+  ou painel aberto) e salva a preferência no servidor quando logado.
+- **Tema claro/escuro consistente**: linhas/cards/inputs/selects,
+  breadcrumb, preços/métricas e banner da Casa com variantes escuras;
+  fundos inline substituídos por classes (`row-soft` etc.).
+- **Testes**: `npm test` 16/16 (API 6, incluindo salvar/recarregar
+  favoritos com CSRF; painéis 8; i18n 2), typecheck strict, Python 8/8 e
+  smoke estático HTTP 200 (`/`, `dist/app/app.js`, `dist/app/i18n.js`,
+  `styles.css`).
+- Pendências: back-end de `moderacao`/`suporte`/`conteudo`/`voz` e das
+  seções da conta (núcleo vendável de janeiro); artes finais da mascote;
+  validação do Sr. Cléo/Dohko e merge do PR nº 31.
