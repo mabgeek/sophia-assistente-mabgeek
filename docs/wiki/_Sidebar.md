@@ -2,6 +2,7 @@
 
 - [Home](Home.md)
 - [Arquitetura e DAS](Arquitetura-DAS.md)
+- [Especificação técnica](Especificacao-tecnica.md)
 - [Instalação e VM](Instalacao-e-VM.md)
 - [Painel e administração](Painel-e-administracao.md)
 - [Banco de dados e MER](Banco-de-dados-MER.md)
