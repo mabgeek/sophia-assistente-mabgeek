@@ -86,6 +86,20 @@ cliente existente), testes em `tests/test_patch_notes.py`.
 
 ## Não lançado (`develop`)
 
+### 2026-12-16 — Identidade visual aprovada na página principal (PR nº 47)
+
+- A página principal passou a usar as **artes aprovadas da Sophia**
+  (mascote ilustrada rosa/roxo/ciano, versionadas em `frontend/assets/`)
+  na marca e no hero, com o título em degradê rosa/roxo/ciano — sem o
+  emoji de coruja genérico visto no gateway.
+- Impacto: a identidade que o Sr. Cléo aprovou é a que aparece no
+  ambiente publicado; o deploy precisa servir `frontend/assets/` junto
+  de `index.html`, `styles.css` e `dist/`.
+- Preços Premium exibidos (R$ 34,99/R$ 59,99) seguem **divergentes**
+  do definido anteriormente (R$ 29,90/mês ou 12× R$ 25,90) — decisão
+  de preço pendente do Sr. Cléo, sem alteração neste PR.
+- Detalhe técnico: https://github.com/mabgeek/sophia-assistente-mabgeek/pull/47
+
 ### 2026-12-16 — Desenho do gateway AWS, tokens e comercial no DAS (Interno)
 
 - O documento de arquitetura ganhou a seção do gateway AWS entre o

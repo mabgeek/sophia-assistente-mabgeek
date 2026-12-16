@@ -7,6 +7,15 @@ Todas as mudanças relevantes deste projeto são registradas aqui, seguindo
 ## [Não lançado]
 
 ### Adicionado
+- Identidade visual aprovada no front (PR nº 47): artes da Sophia
+  versionadas em `frontend/assets/` (`sophia-identidade.svg`,
+  `sophia-pagina-principal.svg`, `sophia-painel-cargos.svg`), marca e
+  hero usando `sophia-identidade.svg`, título do hero em degradê
+  rosa/roxo/ciano e hero claro; teste `frontend/tests/identity.test.mjs`
+  (38/38). Deploy deve servir `frontend/assets/` junto de
+  `index.html`/`styles.css`/`dist/`. Preços Premium exibidos
+  (R$ 34,99/R$ 59,99) divergem do definido (R$ 29,90/mês ou
+  12× R$ 25,90): decisão pendente do Sr. Cléo.
 - DAS v2.2 (`docs/architecture.md` §5.5, pedido do Paulo em
   2026-12-16): desenho do gateway AWS entre client e server (TLS,
   roteamento, rate limit, validação barata, sem regra de negócio na
