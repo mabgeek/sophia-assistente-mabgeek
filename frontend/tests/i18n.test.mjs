@@ -13,6 +13,10 @@ test("translate traduz telas novas, interpola e usa fallback PT-BR", () => {
   assert.equal(translate("en-US", "Painel de controle"), "Control panel");
   assert.equal(translate("es-ES", "Painel de controle"), "Panel de control");
   assert.equal(translate("en-US", "Escolha um servidor"), "Choose a server");
+  // Botão do canto superior: login é com conta do Discord, só SSO.
+  assert.equal(translate("pt-BR", "Entrar com Discord"), "Entrar com Discord");
+  assert.equal(translate("en-US", "Entrar com Discord"), "Login with Discord");
+  assert.equal(translate("es-ES", "Entrar com Discord"), "Iniciar sesión con Discord");
   assert.equal(translate("es-ES", "Recompensa diária"), "Recompensa diaria");
   assert.equal(
     translate("en-US", "Favoritar {name}", { name: "MAB GEEK" }),

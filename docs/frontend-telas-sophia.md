@@ -360,6 +360,10 @@ pelo Paulo no Slack).
   favoritos com CSRF; painéis 8; i18n 2), typecheck strict, Python 8/8 e
   smoke estático HTTP 200 (`/`, `dist/app/app.js`, `dist/app/i18n.js`,
   `styles.css`).
+- Botão do canto superior por idioma, sempre deixando claro que o login
+  é com conta do Discord e só SSO: PT-BR **Entrar com Discord**, EN
+  **Login with Discord**, ES **Iniciar sesión con Discord** (texto e
+  `aria-label`, alinhado a tema/idioma).
 - Pendências: back-end de `moderacao`/`suporte`/`conteudo`/`voz` e das
   seções da conta (núcleo vendável de janeiro); artes finais da mascote;
   validação do Sr. Cléo/Dohko e merge do PR nº 31.

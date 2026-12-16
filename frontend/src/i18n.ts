@@ -12,7 +12,7 @@ export const EN: Record<string, string> = {
   "Início": "Home", "Funcionalidades": "Features", "Comandos": "Commands",
   "Planos": "Plans", "Suporte": "Support", "Idioma": "Language",
   "Alternar tema claro/escuro": "Toggle light/dark theme", "Sair": "Log out",
-  "Entrar com Discord": "Log in with Discord", "Convidar a Sophia": "Invite Sophia",
+  "Entrar com Discord": "Login with Discord", "Convidar a Sophia": "Invite Sophia",
   "Saiba mais": "Learn more", "Painel de controle": "Control panel",
   "Menu principal": "Main menu", "Menu do painel": "Panel menu",
   "Trilha de navegação": "Breadcrumb", "Servidor": "Server",
@@ -36,7 +36,7 @@ export const EN: Record<string, string> = {
     "Need help? Open a ticket in the panel (Support menu) or talk to the MAB GEEK team on the official server.",
   "Escolha um servidor": "Choose a server", "Fechar": "Close",
   "Servidores onde você é dono, Administrador ou tem Gerenciar servidor. Entrar com Discord é só autenticação; convidar a Sophia é um fluxo separado.":
-    "Servers where you are the owner, an Administrator, or have Manage Server. Logging in with Discord is authentication only; inviting Sophia is a separate flow.",
+    "Servers where you are the owner, an Administrator, or have Manage Server. Login with Discord is authentication only; inviting Sophia is a separate flow.",
   "Onboarding da Casa da Sophia": "Sophia's House onboarding",
   "Pular para o conteúdo": "Skip to content",
   // Módulos e menu
@@ -153,7 +153,7 @@ export const ES: Record<string, string> = {
   "Início": "Inicio", "Funcionalidades": "Funciones", "Comandos": "Comandos",
   "Planos": "Planes", "Suporte": "Soporte", "Idioma": "Idioma",
   "Alternar tema claro/escuro": "Alternar tema claro/oscuro", "Sair": "Salir",
-  "Entrar com Discord": "Entrar con Discord", "Convidar a Sophia": "Invitar a Sophia",
+  "Entrar com Discord": "Iniciar sesión con Discord", "Convidar a Sophia": "Invitar a Sophia",
   "Saiba mais": "Saber más", "Painel de controle": "Panel de control",
   "Menu principal": "Menú principal", "Menu do painel": "Menú del panel",
   "Trilha de navegação": "Ruta de navegación", "Servidor": "Servidor",
@@ -177,7 +177,7 @@ export const ES: Record<string, string> = {
     "¿Necesitas ayuda? Abre un ticket en el panel (menú Soporte) o habla con el equipo de MAB GEEK en el servidor oficial.",
   "Escolha um servidor": "Elige un servidor", "Fechar": "Cerrar",
   "Servidores onde você é dono, Administrador ou tem Gerenciar servidor. Entrar com Discord é só autenticação; convidar a Sophia é um fluxo separado.":
-    "Servidores donde eres dueño, Administrador o tienes Gestionar servidor. Entrar con Discord es solo autenticación; invitar a Sophia es un flujo separado.",
+    "Servidores donde eres dueño, Administrador o tienes Gestionar servidor. Iniciar sesión con Discord es solo autenticación; invitar a Sophia es un flujo separado.",
   "Onboarding da Casa da Sophia": "Bienvenida a la Casa de Sophia",
   "Pular para o conteúdo": "Saltar al contenido",
   "Visão geral": "Vista general", "Comunidade": "Comunidad", "Moderação": "Moderación",
