@@ -737,6 +737,91 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '502':
           $ref: '#/components/responses/DiscordUnavailable'
+  /api/frontend/sessions:
+    get:
+      tags: [frontend]
+      summary: Sessões ativas do usuário (dispositivos)
+      operationId: frontendSessionsList
+      security:
+        - sessionCookie: []
+      responses:
+        '200':
+          description: Contrato de sessões (lista, atual e URLs)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SessionsContract' }
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+  /api/frontend/sessions/revoke-all:
+    post:
+      tags: [frontend]
+      summary: Encerra todas as sessões do usuário (keep_current opcional)
+      operationId: frontendSessionsRevokeAll
+      security:
+        - sessionCookie: []
+      parameters:
+        - $ref: '#/components/parameters/CsrfToken'
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              properties:
+                keep_current: { type: boolean, default: true }
+      responses:
+        '200':
+          description: Sessões revogadas (auditoria registrada)
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [ok, revoked, kept_current, active, current_revoked]
+                properties:
+                  ok: { type: boolean }
+                  revoked: { type: integer }
+                  kept_current: { type: boolean }
+                  active: { type: integer }
+                  current_revoked: { type: boolean }
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+  /api/frontend/sessions/{id}:
+    delete:
+      tags: [frontend]
+      summary: Revoga uma sessão do próprio usuário (referência opaca)
+      operationId: frontendSessionRevoke
+      security:
+        - sessionCookie: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+        - $ref: '#/components/parameters/CsrfToken'
+      responses:
+        '200':
+          description: Sessão revogada
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [ok, revoked, current]
+                properties:
+                  ok: { type: boolean }
+                  revoked: { type: boolean }
+                  current: { type: boolean }
+                  id: { type: string }
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
   /api/guilds/{guild_id}/modules/{module}:
     get:
       tags: [frontend]
@@ -1397,6 +1482,36 @@ components:
         issued_at: { type: string, format: date-time }
         last_seen_at: { type: string, format: date-time }
         expires_at: { type: string, format: date-time }
+    UserSession:
+      type: object
+      required: [id, user_id, current, device_label, issued_at, last_seen_at, expires_at, rolling_ttl_seconds, persistent]
+      properties:
+        id: { type: string, description: Referência opaca da sessão (não é o session_id) }
+        user_id: { type: string, pattern: '^[0-9]+$' }
+        current: { type: boolean }
+        device_label: { type: string, example: 'Chrome · Windows' }
+        user_agent: { type: string }
+        issued_at: { type: integer, description: Epoch em segundos }
+        last_seen_at: { type: integer, description: Epoch em segundos }
+        expires_at: { type: integer, description: Epoch em segundos (rolante, 7 dias) }
+        rolling_ttl_seconds: { type: integer, example: 604800 }
+        persistent: { type: boolean }
+    SessionsContract:
+      type: object
+      required: [list_url, revoke_url_template, revoke_all_url, csrf_header, active_count, current, sessions]
+      properties:
+        list_url: { type: string, example: /api/frontend/sessions }
+        revoke_url_template: { type: string, example: '/api/frontend/sessions/{id}' }
+        revoke_all_url: { type: string, example: /api/frontend/sessions/revoke-all }
+        csrf_header: { type: string, example: X-CSRF-Token }
+        active_count: { type: integer }
+        current:
+          nullable: true
+          allOf:
+            - $ref: '#/components/schemas/UserSession'
+        sessions:
+          type: array
+          items: { $ref: '#/components/schemas/UserSession' }
     BreadcrumbItem:
       type: object
       required: [id, label, path, current]

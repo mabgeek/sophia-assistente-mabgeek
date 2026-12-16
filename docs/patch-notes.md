@@ -86,6 +86,16 @@ cliente existente), testes em `tests/test_patch_notes.py`.
 
 ## Não lançado (`develop`)
 
+### 2026-12-16 — Gerenciar sessões e dispositivos (PR em revisão)
+
+- Agora dá para ver as sessões ativas da sua conta, encerrar um
+  dispositivo específico ou encerrar todas as sessões de uma vez.
+- Impacto: se você logou em outro computador ou suspeita de acesso
+  indevido, encerra na hora; suas configurações e preferências salvas
+  continuam intactas.
+- Detalhe técnico: contrato em `docs/backend-frontend.md`
+  (bootstrap/estado/sessões pelo back-end, sem estado paralelo no cliente).
+
 ### 2026-12-16 — Servidores favoritos guardados no servidor (PR nº 35)
 
 - O painel agora guarda os **servidores favoritos** de cada usuário no

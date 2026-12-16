@@ -430,6 +430,9 @@ class PanelSessionRecord:
     access_token_expires_at: str | None = None
     refresh_token_ciphertext: str | None = None
     scopes: tuple[str, ...] = ()
+    device_label: str = ""
+    user_agent: str = ""
+    ip_hash: str = ""
 
     def __post_init__(self) -> None:
         if not self.session_id_hash.strip():
@@ -454,6 +457,9 @@ class PanelSessionRecord:
             "access_token_expires_at": self.access_token_expires_at,
             "refresh_token_ciphertext": self.refresh_token_ciphertext,
             "scopes": list(self.scopes),
+            "device_label": self.device_label,
+            "user_agent": self.user_agent,
+            "ip_hash": self.ip_hash,
         }
 
     @classmethod
@@ -477,6 +483,9 @@ class PanelSessionRecord:
                 data.get("refresh_token_ciphertext")
             ),
             scopes=tuple(str(scope) for scope in data.get("scopes") or ()),
+            device_label=str(data.get("device_label", "")),
+            user_agent=str(data.get("user_agent", "")),
+            ip_hash=str(data.get("ip_hash", "")),
         )
 
 

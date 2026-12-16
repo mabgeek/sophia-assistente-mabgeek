@@ -152,6 +152,11 @@ Resumo:
 | `GET /api/frontend/bootstrap` | sessão do painel | — | `200 {user, csrf_token, session, guilds, modules, breadcrumb, state, preferences, persistence}` |
 | `GET /api/frontend/state` | sessão do painel | — | `200 {state, breadcrumb, preferences, persistence}` |
 | `PUT /api/frontend/state` | sessão do painel | sim | `200 {state, breadcrumb, preferences, persistence}` |
+| `GET /api/frontend/sessions` | sessão do painel | — | `200 {sessions, current, active_count, list_url, revoke_url_template, revoke_all_url}` |
+| `DELETE /api/frontend/sessions/<id>` | sessão do painel (só as próprias) | sim | `200 {ok, revoked, current}` (`404` se não é do usuário) |
+| `POST /api/frontend/sessions/revoke-all` | sessão do painel | sim | `200 {ok, revoked, kept_current, active, current_revoked}` (`keep_current` padrão `true`) |
+| `GET /api/admin/sessions?user_id=` | `users.manage` | — | sessões ativas de um usuário Discord |
+| `DELETE /api/admin/sessions/<id>?user_id=` / `POST /api/admin/sessions/revoke-all` | `users.manage` | sim | revoga sessão(ões) do usuário, com auditoria |
 | `POST /auth/logout` | sessão do painel* | sim* | `200 {"ok": true}` |
 | `GET /api/guilds` | sessão do painel | — | `200 {guilds, invite_url}` |
 | `POST /api/admin/login` | usuário/senha próprios do time | — | `200 {username, profile, permissions, csrf_token}` + cookie admin |

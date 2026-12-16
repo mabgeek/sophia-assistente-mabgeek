@@ -298,6 +298,17 @@ revogado/expirado encerra a sessão (`401`); falha transitória do Discord
 sessão: o acesso cai, mas configurações, cadastros e estado do usuário
 **não** são apagados.
 
+**Gerenciamento de sessões.** O usuário lista suas sessões ativas
+(dispositivos, com rótulo grosseiro de navegador/sistema, criação, último
+uso e expiração rolante), revoga uma sessão ou encerra todas (mantendo ou
+não a atual) por `GET|DELETE|POST /api/frontend/sessions...`, sempre com
+CSRF nas escritas e só sobre as próprias sessões (referência opaca; de
+outra pessoa é `404`). O time com `users.manage` revoga sessões de um
+usuário por `/api/admin/sessions`. IP nunca é gravado puro (só hash) e
+toda revogação é auditada. O bootstrap expõe o contrato completo
+(bootstrap/estado/sessões) para o front consumir sem estado paralelo no
+cliente.
+
 **Breadcrumb.** O back-end expõe a trilha de navegação pronta para o front
 renderizar — `Início > Painel de controle > <servidor> > <módulo>` — no
 bootstrap, no detalhe do servidor e no envelope de cada módulo. Cada item
