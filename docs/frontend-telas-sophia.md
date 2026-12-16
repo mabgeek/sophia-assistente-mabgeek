@@ -516,3 +516,16 @@ sinalizado (memória) ou fica desabilitado/estado vazio honesto com
 back-end — nenhum endpoint foi inventado.
 
 > Jornadas de UX completas (fluxos, estados, RBAC e critérios de aceite, base para épicos/estórias do Michel): [`ux-jornadas-sophia.md`](ux-jornadas-sophia.md).
+
+
+## Identidade do usuário logado (2026-12-16)
+
+Avatar, nome de exibição e `@username` vêm sempre do perfil da sessão
+Discord (`user` do bootstrap: `display_name`/`global_name`, `username`,
+`avatar_url`) em topo, modal/menu da conta, rodapé do menu lateral,
+escolha de servidores, Conta e prévia de perfil. Sem `avatar_url`,
+mostra iniciais do nome. No modo demonstração sinalizado, uma única
+identidade de exemplo consistente ("Você (demonstração)", `@voce#0001`)
+em todos os lugares; ao Sair, a sessão em memória é limpa e nenhum dado
+do usuário anterior permanece. Botão Tema do rodapé lateral fica à
+direita, sem sobrepor nome/`@username` (texto trunca com reticências).

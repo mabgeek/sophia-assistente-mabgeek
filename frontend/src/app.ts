@@ -42,7 +42,7 @@ import {
   PLAN_LIMITS, PREMIUM_COMPARISON, PREMIUM_PLANS, auditCsv, auditModuleOf,
   filterAudit, filterCommands, formatBrl, withinPlanLimit, type AuditRow,
   guildInitials, planAnnualTotal, planMonthlyPrice, sortFavoritesFirst,
-  toggleFavoriteGuildId, type BillingCycle,
+  toggleFavoriteGuildId, userIdentity, type BillingCycle, type UserIdentity,
   visibleModuleIds, visibleServerNav, visibleSubfunctions, type OnboardingStep,
 } from "./panels.js";
 import { translate } from "./i18n.js";
@@ -304,23 +304,38 @@ function showHome(): void {
   refreshAuthChrome();
 }
 
+
+/** Usuário da sessão: bootstrap (auth) ou identidade demo consistente. */
+function currentIdentity(): UserIdentity {
+  return userIdentity(state.bootstrap?.user, state.mode !== "auth");
+}
+function avatarHtml(identity: UserIdentity, className = "chip-avatar"): string {
+  return identity.avatarUrl
+    ? `<img class="${className}" src="${esc(identity.avatarUrl)}" alt="" referrerpolicy="no-referrer">`
+    : `<span class="${className} avatar-initials" aria-hidden="true">${esc(identity.initials)}</span>`;
+}
+function identityLabel(identity: UserIdentity): string {
+  return identity.demo
+    ? `${t(identity.displayName)} (${t("demonstração")})`
+    : identity.displayName;
+}
+
 function refreshAuthChrome(): void {
-  const user = state.bootstrap?.user;
   const loggedIn = state.mode === "auth" || (state.mode === "demo" && state.demo.loggedIn);
   const chip = $("#userChip");
   chip.hidden = !loggedIn;
   $("#logoutBtn").hidden = !loggedIn;
   $("#loginBtn").hidden = loggedIn;
-  if (state.mode === "auth" && user) {
+  if (loggedIn) {
+    const identity = currentIdentity();
     const guild = state.guilds.find((g) => g.id === state.selectedGuildId);
     const profile = guild ? ` · ${t(guildAccess(guild).profile)}` : "";
-    chip.innerHTML = user.avatar_url
-      ? `<img class="chip-avatar" src="${esc(user.avatar_url)}" alt=""> ${esc(user.display_name)}${esc(profile)}`
-      : `👋 ${esc(user.display_name)}${esc(profile)}`;
-    chip.setAttribute("aria-label", `${t("Sessão do portal")}: ${user.display_name} (@${user.username})${profile}`);
-  } else if (loggedIn) {
-    chip.textContent = "👋 Rebeca (demonstração)";
-    chip.setAttribute("aria-label", t("Sessão do portal (demonstração)"));
+    chip.innerHTML = `${avatarHtml(identity)} <span class="chip-name">${esc(identityLabel(identity))}${esc(profile)}</span>`;
+    chip.setAttribute("aria-label", `${t("Sessão do portal")}: ${identity.displayName} (${identity.handle})${profile}`);
+    chip.title = `${identity.displayName} (${identity.handle})`;
+  } else {
+    chip.innerHTML = "";
+    chip.removeAttribute("title");
   }
   $("#demoBanner").hidden = state.mode !== "demo";
 }
@@ -357,7 +372,7 @@ function openAuthModal(scopes: readonly string[]): void {
   $("#authBody").innerHTML = `
     <p class="auth-brand">💬 Discord <span class="badge-soon">${t("demonstração")}</span></p>
     <h2 id="authTitle">🦉 ${t("Sophia quer acessar sua conta Discord")}</h2>
-    <p class="subtitle">${t("Conectado como")} <strong>voce#0001</strong> · ${t("Não é você?")}</p>
+    <p class="subtitle">${t("Conectado como")} <strong>${esc(currentIdentity().username)}</strong> <span class="badge-soon">${t("demonstração")}</span> · ${t("Não é você?")}</p>
     <article class="card"><h3>${t("Isso permitirá à Sophia:")}</h3>
       <ul>${labels.map((label) => `<li>✅ ${esc(t(label))}</li>`).join("")}
       <li>🚫 ${t("Não lê suas mensagens nem envia mensagens em seu nome")}</li></ul>
@@ -388,7 +403,7 @@ function openSessionModal(): void {
   $("#authBody").innerHTML = state.mode === "auth" && user ? `
     <h2 id="authTitle">👤 ${t("Sessão do portal")}</h2>
     <article class="card">
-      <p><strong>${esc(user.display_name)}</strong> (@${esc(user.username)})</p>
+      <p class="identity-row">${avatarHtml(currentIdentity(), "identity-avatar")}<span><strong>${esc(user.display_name)}</strong><br><small>@${esc(user.username)}</small></span></p>
       <p>${t("Escopos autorizados")}: ${esc(scopes.join(" "))}</p>
       <p>${t("Sessão válida até")}: ${esc(new Date(state.bootstrap?.session.expires_at ?? "").toLocaleString(currentLocale))}</p>
       ${guild && access ? `<p>${t("Servidor")}: <strong>${esc(guild.name)}</strong><br>
@@ -401,7 +416,7 @@ function openSessionModal(): void {
       <button class="btn btn-pink" id="authClose">${t("Fechar")}</button></div>`
     : `
     <h2 id="authTitle">👤 ${t("Sessão do portal (demonstração)")}</h2>
-    <article class="card"><p><strong>Rebeca</strong> (voce#0001)</p>
+    <article class="card"><p class="identity-row">${avatarHtml(currentIdentity(), "identity-avatar")}<span><strong>${esc(t(currentIdentity().displayName))}</strong> <span class="badge-soon">${t("demonstração")}</span><br><small>${esc(currentIdentity().handle)}</small></span></p>
       ${guild && access ? `<p>${t("Servidor")}: <strong>${esc(guild.name)}</strong><br>
         ${t("Perfil")}: <strong>${esc(t(access.profile))}</strong><br>
         ${t("Permissões")}: ${esc(access.permissions.map((p) => t(p)).join(", "))}</p>` : ""}
@@ -468,12 +483,13 @@ function chooseServer(): void {
     : `<div class="casa-banner"><span>🏠 ${t("Você ainda não está na")} <strong>${t("Casa da Sophia")}</strong>! ${t("Entre para novidades, ajuda e eventos.")}</span>
        <button class="btn btn-pink" id="casaEnter">${t("Entrar")}</button></div>`;
   const configurable = state.guilds.filter((g) => g.sophia_present).length;
+  const identityHead = `<p class="identity-row server-identity">${avatarHtml(currentIdentity(), "identity-avatar")}<span><strong>${esc(identityLabel(currentIdentity()))}</strong><br><small>${esc(currentIdentity().handle)}</small></span></p>`;
   if (!state.guilds.length) {
-    list.innerHTML = banner + `<p>${t("Você ainda não administra nenhum servidor. Convide a Sophia para um servidor seu para começar.")}</p>`;
+    list.innerHTML = identityHead + banner + `<p>${t("Você ainda não administra nenhum servidor. Convide a Sophia para um servidor seu para começar.")}</p>`;
   } else {
     // Cards em 2 colunas: ícone, nome, papel, favorito e ação — referência
     // visual enviada pela Rebeca, com identidade própria da Sophia.
-    list.innerHTML = banner + `
+    list.innerHTML = identityHead + banner + `
       <p class="server-count">${t("{configurable} servidor(es) configurável(is) de {total} no total", { configurable, total: state.guilds.length })}</p>
       <div class="server-grid">${sortFavoritesFirst(state.guilds, new Set(state.favoriteGuildIds)).map((guild) => {
         const favorite = state.favoriteGuildIds.includes(guild.id);
@@ -622,7 +638,6 @@ function renderSideMenu(): void {
   const guild = state.guilds.find((g) => g.id === state.selectedGuildId);
   const canManage = state.mode === "demo" || (guild ? guildAccess(guild).canManage : false);
   const catalog = state.mode === "auth" ? (state.bootstrap?.modules ?? null) : null;
-  const user = state.bootstrap?.user;
   const header = guild ? `
     <div class="server-head">
       ${guild.icon_url
@@ -672,9 +687,9 @@ function renderSideMenu(): void {
       `<button data-extra="${id}" class="${id === state.currentExtraId ? "active" : ""}" ${id === state.currentExtraId ? 'aria-current="page"' : ""}>${icon} ${esc(t(label))}${["notificacoes", "insignias", "colecoes"].includes(id) ? ` <span class="badge-new">${t("NOVO!")}</span>` : ""}${state.mode === "auth" && !["seus-servidores", "premium-pessoal", "dispositivos-sessoes", "sair"].includes(id) ? ` <span class="badge-soon">${t("em breve")}</span>` : ""}</button>`).join("")}`).join("");
   const footer = `
     <div class="side-footer">
-      <button class="side-user" data-session aria-label="${esc(t("Sessão do portal"))}">
-        ${user?.avatar_url ? `<img class="chip-avatar" src="${esc(user.avatar_url)}" alt="">` : `<span aria-hidden="true">🦉</span>`}
-        <span><strong>${esc(user?.display_name ?? "Rebeca")}</strong><small>@${esc(user?.username ?? "voce#0001")}</small></span>
+      <button class="side-user" data-session aria-label="${esc(t("Sessão do portal"))}: ${esc(currentIdentity().displayName)} (${esc(currentIdentity().handle)})" title="${esc(currentIdentity().displayName)} (${esc(currentIdentity().handle)})">
+        ${avatarHtml(currentIdentity(), "side-avatar")}
+        <span class="side-user-text"><strong>${esc(identityLabel(currentIdentity()))}</strong><small>${esc(currentIdentity().handle)}</small></span>
       </button>
       <button class="side-theme" data-theme-toggle aria-label="${esc(t("Alternar tema claro/escuro"))}">${esc(t("Tema"))}</button>
     </div>`;
@@ -744,7 +759,7 @@ function extraDemoView(id: string): string {
           ${options.map((o) => `<option ${d.profile[field] === o ? "selected" : ""}>${esc(o)}</option>`).join("")}</select>
           <button class="btn btn-pink" id="saveProfileChoice">${t("Salvar")}</button></article>
           <article class="card"><h3>${t("Prévia do perfil")}</h3><div class="embed">
-          <span class="tag">Sophia · perfil</span><h3>👋 Rebeca</h3>
+          <span class="tag">Sophia · perfil</span><h3 class="identity-row">${avatarHtml(currentIdentity(), "identity-avatar")} ${esc(identityLabel(currentIdentity()))}</h3><p><small>${esc(currentIdentity().handle)}</small></p>
           <p>Layout: ${esc(d.profile.layout)} · Fundo: ${esc(d.profile.background)} · Predefinição: ${esc(d.profile.preset)}</p>
           <p>⭐ ${d.stars} Estrelas · ${d.ownedItems.length} item(ns)</p></div></article></div>`;
     }
@@ -1769,7 +1784,7 @@ function realView<M extends ModuleId>(
       const user = d.user ?? state.bootstrap?.user;
       const expires = state.bootstrap?.session.expires_at;
       return `<h2>Conta</h2><p class="subtitle">Perfil conectado via SSO do Discord.</p>
-        <article class="card"><h3>👋 ${esc(user?.display_name ?? "Usuário")}</h3>
+        <article class="card"><h3 class="identity-row">${avatarHtml(userIdentity(user, false), "identity-avatar")} ${esc(user?.display_name ?? "Usuário")}</h3>
         <p>@${esc(user?.username ?? "")} · Servidor atual: <strong>${esc(d.guild_name)}</strong></p>
         ${expires ? `<p>Sessão rolante válida até ${esc(expires.slice(0, 16).replace("T", " "))} (renova a cada uso).</p>` : ""}
         <button class="btn btn-ghost" id="logoutFromConta">Sair</button></article>`;
@@ -2073,8 +2088,8 @@ function demoView(moduleId: ModuleId): string {
     case "registros":
       return note + auditView(DEMO_AUDIT, true);
     case "conta":
-      return `<h2>Conta</h2>${note}<article class="card"><h3>👋 Rebeca</h3>
-        <p>Servidor principal: <strong>${esc(selectedGuildName())}</strong></p>
+      return `<h2>Conta</h2>${note}<article class="card"><h3 class="identity-row">${avatarHtml(currentIdentity(), "identity-avatar")} ${esc(identityLabel(currentIdentity()))}</h3>
+        <p>${esc(currentIdentity().handle)} · Servidor principal: <strong>${esc(selectedGuildName())}</strong></p>
         ${demoSwitch("notifications", "Notificações do painel", "Avisos de tickets e ações de moderação.")}
         </article>`;
     case "plano":

@@ -4,7 +4,7 @@ import test from "node:test";
 import {
   buyItem, claimDaily, nextOnboardingStep, normalizeFavoriteGuildIds,
   onboardingCanFinish, shipScore, sortFavoritesFirst,
-  toggleFavoriteGuildId, visibleModuleIds,
+  toggleFavoriteGuildId, userIdentity, visibleModuleIds,
 } from "../dist/app/panels.js";
 
 test("lojinha debita Estrelas e bloqueia duplicado/sem saldo", () => {
@@ -195,4 +195,20 @@ test("auditoria filtra e exporta CSV; comandos buscam por categoria", () => {
   assert.equal(filterCommands("", "Experiência").length, 2);
   assert.equal(withinPlanLimit(5, 5), false);
   assert.equal(withinPlanLimit(99, null), true);
+});
+
+test("identidade vem do bootstrap; demo consistente e sair volta ao demo", () => {
+  const real = userIdentity({ display_name: "Ana Souza", global_name: "Ana", username: "ana.souza", avatar_url: "https://cdn.example/a.png" }, false);
+  assert.equal(real.displayName, "Ana Souza");
+  assert.equal(real.handle, "@ana.souza");
+  assert.equal(real.avatarUrl, "https://cdn.example/a.png");
+  assert.equal(real.initials, "AS");
+  assert.equal(real.demo, false);
+  const noAvatar = userIdentity({ display_name: "Bia", username: "bia", avatar_url: null }, false);
+  assert.equal(noAvatar.avatarUrl, null);
+  assert.equal(noAvatar.initials, "B");
+  const demo = userIdentity(null, true);
+  assert.equal(demo.demo, true);
+  assert.equal(demo.handle, "@voce#0001");
+  assert.equal(userIdentity({ display_name: "Ana", username: "ana", avatar_url: "x" }, true).demo, true);
 });

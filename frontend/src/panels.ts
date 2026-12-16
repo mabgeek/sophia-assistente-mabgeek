@@ -630,3 +630,41 @@ export const MODERATION_PANELS = [
   { id: "motivos-predefinidos", icon: "📝", label: "Motivos predefinidos" },
   { id: "registro-eventos", icon: "🧾", label: "Registro de eventos" },
 ] as const;
+
+/** Identidade exibida do usuário logado (bootstrap) ou do demo sinalizado. */
+export interface UserIdentity {
+  displayName: string;
+  username: string;
+  handle: string;
+  avatarUrl: string | null;
+  initials: string;
+  demo: boolean;
+}
+
+export const DEMO_USER_IDENTITY: UserIdentity = {
+  displayName: "Você",
+  username: "voce#0001",
+  handle: "@voce#0001",
+  avatarUrl: null,
+  initials: "V",
+  demo: true,
+};
+
+export function userIdentity(
+  user: { display_name?: string | null; global_name?: string | null; username?: string | null; avatar_url?: string | null } | null | undefined,
+  demo: boolean,
+): UserIdentity {
+  if (!user || demo) return DEMO_USER_IDENTITY;
+  const displayName = (user.display_name || user.global_name || user.username || "Usuário").trim();
+  const username = (user.username || "").trim();
+  const initials = displayName.split(/\s+/).filter(Boolean).slice(0, 2)
+    .map((part) => part[0]?.toUpperCase() ?? "").join("") || "U";
+  return {
+    displayName,
+    username,
+    handle: username ? `@${username}` : "",
+    avatarUrl: user.avatar_url || null,
+    initials,
+    demo: false,
+  };
+}
