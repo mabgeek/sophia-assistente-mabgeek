@@ -61,6 +61,7 @@ from .registry import (
     JsonEmbedTemplateRepository,
     JsonFeatureRepository,
     JsonPanelSessionRepository,
+    JsonPanelStateRepository,
     JsonPermissionRepository,
     JsonProfileRepository,
     JsonScheduledMessageRepository,
@@ -69,6 +70,7 @@ from .registry import (
     MongoEmbedTemplateRepository,
     MongoFeatureRepository,
     MongoPanelSessionRepository,
+    MongoPanelStateRepository,
     MongoPermissionRepository,
     MongoProfileRepository,
     MongoScheduledMessageRepository,
@@ -77,6 +79,7 @@ from .registry import (
     SqlEmbedTemplateRepository,
     SqlFeatureRepository,
     SqlPanelSessionRepository,
+    SqlPanelStateRepository,
     SqlPermissionRepository,
     SqlProfileRepository,
     SqlScheduledMessageRepository,
@@ -196,6 +199,7 @@ class Repositories:
     features: Any = None
     users: Any = None
     panel_sessions: Any = None
+    panel_states: Any = None
     embed_templates: Any = None
     scheduled_messages: Any = None
 
@@ -364,6 +368,7 @@ class _SqlStore:
                 ("features", "TEXT"),
                 ("users", "TEXT"),
                 ("panel_sessions", "TEXT"),
+                ("panel_states", "TEXT"),
                 ("embed_templates", "TEXT"),
                 ("scheduled_messages", "TEXT"),
             ):
@@ -638,6 +643,7 @@ def _json_registry(path: str) -> dict[str, Any]:
         "features": JsonFeatureRepository(path),
         "users": JsonDiscordUserRepository(path),
         "panel_sessions": JsonPanelSessionRepository(path),
+        "panel_states": JsonPanelStateRepository(path),
         "embed_templates": JsonEmbedTemplateRepository(path),
         "scheduled_messages": JsonScheduledMessageRepository(path),
     }
@@ -651,6 +657,7 @@ def _mongo_registry(database: Any) -> dict[str, Any]:
         "features": MongoFeatureRepository(database["features"]),
         "users": MongoDiscordUserRepository(database["users"]),
         "panel_sessions": MongoPanelSessionRepository(database["panel_sessions"]),
+        "panel_states": MongoPanelStateRepository(database["panel_states"]),
         "embed_templates": MongoEmbedTemplateRepository(
             database["embed_templates"]
         ),
@@ -668,6 +675,7 @@ def _sql_registry(store: _SqlStore) -> dict[str, Any]:
         "features": SqlFeatureRepository(store),
         "users": SqlDiscordUserRepository(store),
         "panel_sessions": SqlPanelSessionRepository(store),
+        "panel_states": SqlPanelStateRepository(store),
         "embed_templates": SqlEmbedTemplateRepository(store),
         "scheduled_messages": SqlScheduledMessageRepository(store),
     }

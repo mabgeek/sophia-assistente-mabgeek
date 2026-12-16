@@ -15,7 +15,7 @@ código, nenhuma URI em log.
 | Configuração por servidor (prefixo, toggles, canais/textos de boas-vindas e despedida, …) | documento aninhado por servidor | coleção `guild_configs` (`_id` = guild_id) | tabela `guild_configs` | `guild_configs.json` |
 | Painéis de cargos por reação (pares emoji → cargo, modo, mensagem) | documento aninhado por painel | coleção `reaction_role_panels` (`_id` = id do painel) | tabela `reaction_role_panels` | `reaction_roles.json` |
 | Atribuições de botões de cargo (`sophia:role:<slug>` → cargo) | tabular, consultável | coleção `button_role_bindings` (`_id` = custom_id) | tabela `button_role_bindings` | `button_roles.json` |
-| Cadastros/RBAC: time de desenvolvimento, usuários de administração (usuário/senha em hash), perfis, permissões, funcionalidades, usuários Discord, sessões, auditoria, templates e agendamentos de embed | documentos por agregado (`bot/registry.py`) | coleções `team_members`, `admin_users`, `profiles`, `permissions`, `features`, `users`, `panel_sessions`, `audit_events`, `embed_templates`, `scheduled_messages` | tabelas homônimas | seções de `registry.json` (`SOPHIA_REGISTRY_FILE`) |
+| Cadastros/RBAC: time de desenvolvimento, usuários de administração (usuário/senha em hash), perfis, permissões, funcionalidades, usuários Discord, sessões persistentes, estado/preferências do usuário, auditoria, templates e agendamentos de embed | documentos por agregado (`bot/registry.py`) | coleções `team_members`, `admin_users`, `profiles`, `permissions`, `features`, `users`, `panel_sessions`, `panel_states`, `audit_events`, `embed_templates`, `scheduled_messages` | tabelas homônimas | seções de `registry.json` (`SOPHIA_REGISTRY_FILE`) |
 
 O modelo completo (MER, coleções, índices, validadores, RBAC usuário →
 perfis → permissões → funcionalidades e decisões em aberto para Cléo Gomes
@@ -50,6 +50,12 @@ subida do bot/painel — não há migração manual nesta etapa.
 
 Bot e painel precisam apontar para o **mesmo backend** (mesmas variáveis
 nos dois processos), senão o painel salva num lugar e o bot lê de outro.
+Sessões (`panel_sessions`, validade rolante de 7 dias, tokens OAuth
+criptografados, TTL no MongoDB) e estado do usuário (`panel_states`:
+servidor/módulo/breadcrumb/tema/idioma, sem TTL) vivem nesse backend:
+reiniciar o painel não desloga nem perde o estado salvo. Dado não salvo
+pelo cliente não é persistido em lugar nenhum — sem rascunho local
+recuperável (regra do Dohko).
 
 Drivers são dependências **opcionais** e importados preguiçosamente:
 

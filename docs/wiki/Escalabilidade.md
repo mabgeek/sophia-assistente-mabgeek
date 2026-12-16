@@ -13,7 +13,7 @@ desenho:
 
 - Bot em **um processo só**, sem sharding (o Discord exige sharding a
   partir de ~2.500 servidores).
-- Painel com **sessões em memória**: não dá para ter réplicas.
+- Painel em **um processo** (sessão/estado já persistidos no servidor; réplicas pedem banco compartilhado, proxy e HTTPS).
 - Bancos **locais na VM**, sem replica set nem backup fora da máquina.
 - **Sem cache nem filas**: rajada de eventos é processada de forma
   síncrona.
