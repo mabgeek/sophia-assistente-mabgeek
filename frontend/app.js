@@ -295,9 +295,9 @@ $("#themeBtn")?.addEventListener("click", () => {
 });
 if (store.get("theme", "") === "dark") { document.body.classList.add("dark"); $("#themeBtn").textContent = "☀️"; }
 const I18N = {
-  pt:{login:"Entrar com Discord",invite:"Convidar a Sophia",learn:"Saiba mais",clientView:"Visão do cliente"},
-  en:{login:"Log in with Discord",invite:"Invite Sophia",learn:"Learn more",clientView:"Client view"},
-  es:{login:"Entrar con Discord",invite:"Invitar a Sophia",learn:"Saber más",clientView:"Vista del cliente"}
+  pt:{login:"Entrar com Discord",invite:"Convidar a Sophia",learn:"Saiba mais",clientView:"Painel de controle"},
+  en:{login:"Log in with Discord",invite:"Invite Sophia",learn:"Learn more",clientView:"Control panel"},
+  es:{login:"Entrar con Discord",invite:"Invitar a Sophia",learn:"Saber más",clientView:"Panel de control"}
 };
 $("#langSelect")?.addEventListener("change", e => {
   const dict = I18N[e.target.value] || I18N.pt;
