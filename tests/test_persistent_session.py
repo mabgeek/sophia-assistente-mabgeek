@@ -457,3 +457,50 @@ def test_dado_nao_salvo_e_perdido_ao_perder_sessao_sem_rascunho_local(tmp_path):
     assert guild["config"]["prefix"] == "s!"
     registry_text = (tmp_path / "registry.json").read_text(encoding="utf-8")
     assert "rascunho" not in registry_text
+
+
+def test_favorite_guild_ids_persistidos_no_servidor(tmp_path):
+    clock = Clock()
+    app, _ = make_app(tmp_path, clock, FakeTransport(access_expires_in=30 * DAY))
+    cookie, csrf = login(app)
+    headers = {"Cookie": cookie, "X-CSRF-Token": csrf}
+
+    # Padrão vazio; PUT exige CSRF, valida formato e RBAC (só administra).
+    state = json.loads(app.handle(
+        "GET", "/api/frontend/state", {"Cookie": cookie}).body)["state"]
+    assert state["favorite_guild_ids"] == []
+    assert app.handle("PUT", "/api/frontend/state", {"Cookie": cookie},
+                      json.dumps({"favorite_guild_ids": [str(GUILD)]}).encode()
+                      ).status == 403
+    for bad in ({"favorite_guild_ids": "111"}, {"favorite_guild_ids": [True]},
+                {"favorite_guild_ids": ["abc"]},
+                {"favorite_guild_ids": [str(GUILD)] * 101}):
+        assert app.handle("PUT", "/api/frontend/state", headers,
+                          json.dumps(bad).encode()).status == 400, bad
+    assert app.handle(
+        "PUT", "/api/frontend/state", headers,
+        json.dumps({"favorite_guild_ids": [str(GUILD_MEMBER)]}).encode(),
+    ).status == 403  # só membro: fora do RBAC
+
+    # Salva (deduplicando), lê de volta e sobrevive a reinício + expiração.
+    saved = app.handle(
+        "PUT", "/api/frontend/state", headers,
+        json.dumps({"favorite_guild_ids": [str(GUILD), GUILD]}).encode())
+    assert saved.status == 200
+    assert json.loads(saved.body)["state"]["favorite_guild_ids"] == [str(GUILD)]
+    data = json.loads((tmp_path / "registry.json").read_text(encoding="utf-8"))
+    assert data["panel_states"][USER_ID]["favorite_guild_ids"] == [str(GUILD)]
+
+    clock.advance(TTL + 1)  # sessão expira; favorito salvo permanece
+    app2, _ = make_app(tmp_path, clock, FakeTransport(access_expires_in=30 * DAY))
+    cookie2, csrf2 = login(app2)
+    restored = json.loads(app2.handle(
+        "GET", "/api/frontend/state", {"Cookie": cookie2}).body)["state"]
+    assert restored["favorite_guild_ids"] == [str(GUILD)]
+
+    # Limpar favoritos é explícito (lista vazia), sem persistência local.
+    cleared = app2.handle(
+        "PUT", "/api/frontend/state",
+        {"Cookie": cookie2, "X-CSRF-Token": csrf2},
+        json.dumps({"favorite_guild_ids": []}).encode())
+    assert json.loads(cleared.body)["state"]["favorite_guild_ids"] == []

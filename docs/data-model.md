@@ -266,7 +266,7 @@ Banco padrão: `sophia` (`SOPHIA_MONGODB_DATABASE`). Coleções:
 | `button_role_bindings` | **existe** (modo `mongodb`; no `hybrid` vai ao relacional) | `custom_id` | Botão de cargo |
 | `users` | implementada (repository) | `user_id` (texto) | Identidade Discord do login no painel |
 | `panel_sessions` | implementada (repository) | hash do `session_id` | Sessão persistente/rolante (7 dias), tokens criptografados, TTL |
-| `panel_states` | implementada (repository) | `user_id` (texto) | Estado/preferências do usuário: servidor/módulo/breadcrumb/tema/idioma (sem TTL; sobrevive à sessão) |
+| `panel_states` | implementada (repository) | `user_id` (texto) | Estado/preferências do usuário: servidor/favoritos/módulo/breadcrumb/tema/idioma (sem TTL; sobrevive à sessão) |
 | `audit_events` | implementada (repository) | id interno | Registro de eventos/auditoria |
 | `embed_templates` | implementada (repository) | id interno | Templates do gerador de embeds |
 | `scheduled_messages` | implementada (repository) | id interno | Agendamentos de embed |

@@ -304,7 +304,9 @@ bootstrap, no detalhe do servidor e no envelope de cada módulo. Cada item
 traz `id`, `label`, `path` (rota do front), `current` e, quando aplicável,
 `guild_id`/`module_id`. O front não monta a regra da trilha.
 
-**Estado e preferências por usuário.** Servidor selecionado, módulo atual,
+**Estado e preferências por usuário.** Servidor selecionado, servidores
+favoritos (`favorite_guild_ids`, até 100, só administrados pelo usuário),
+módulo atual,
 breadcrumb e preferências (tema `system`/`light`/`dark`; idioma
 `pt-BR`/`en-US`/`es-ES`) persistem no servidor em `panel_states`, chaveado
 por usuário e **separado da sessão**: sobrevivem a reinício, logout e

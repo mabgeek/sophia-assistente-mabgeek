@@ -1,0 +1,260 @@
+# Patch notes — Sophia
+
+Notas de atualização da **Sophia — Assistente MabGeek**, escritas para a
+equipe e para clientes entenderem o que mudou sem precisar ler o código.
+
+> **Regra da casa (Dohko, 2026-12-16): a cada nova atualização/merge, este
+> documento é preenchido na mesma entrega.** Nenhum PR é mergeado sem a
+> entrada correspondente aqui — vale para funcionalidade, correção,
+> documentação, infraestrutura e processo. Se a mudança não afeta o cliente,
+> ela entra marcada como **Interno**, mas entra.
+
+## Como ler
+
+- **Não lançado (`develop`)** — já mergeado e testável, ainda sem número de
+  versão fechado. É aqui que toda entrega nova entra primeiro.
+- **Versões (`vX.Y.Z`)** — quando uma release fecha, o bloco "Não lançado"
+  vira a versão publicada, com data, e um bloco novo e vazio nasce no topo.
+- Cada entrada traz: o que mudou em linguagem simples, o impacto para quem
+  usa e o link do PR para quem quiser o detalhe técnico.
+- O [`CHANGELOG.md`](../CHANGELOG.md) continua sendo o registro técnico no
+  formato Keep a Changelog; este documento é a versão legível dele. Os dois
+  são atualizados juntos, no mesmo PR.
+
+## Processo — atualizar a cada merge
+
+1. **No mesmo PR da mudança**, adicione a entrada no bloco "Não lançado"
+   abaixo (data, título curto, 1–3 linhas de impacto, link do PR) e a linha
+   correspondente no `CHANGELOG.md`.
+2. **Revisor bloqueia o merge** se a entrada estiver faltando — patch notes
+   fazem parte da definição de pronto, junto de testes, documentação e card
+   do Trello descrito.
+3. **Depois do merge**, confira se a entrada ficou no bloco certo e com o
+   link do PR correto; corrija no PR seguinte se algo escapou, sem reescrever
+   histórico já publicado.
+4. **Na release**, renomeie "Não lançado" para `## vX.Y.Z — AAAA-MM-DD`,
+   crie um bloco "Não lançado" novo no topo e anote a tag correspondente.
+5. **Publicar no canal de atualizações**: depois do merge, a Sophia posta a
+   entrada nova como **embed única** no canal de atualizações do servidor
+   dela (ver "Publicação no canal de atualizações" abaixo).
+6. **Nada de dado fictício como real**: funcionalidade em protótipo/demo é
+   descrita como protótipo/demo; número de cliente, servidor ou uptime só
+   entra com fonte real.
+
+Modelo de entrada:
+
+```markdown
+### AAAA-MM-DD — Título curto da entrega (PR nº N)
+
+- O que mudou, em linguagem de cliente.
+- Impacto: o que a pessoa passa a conseguir fazer (ou deixa de sofrer).
+- Detalhe técnico: link do PR / documento.
+```
+
+## Publicação no canal de atualizações
+
+Depois de cada merge, a entrada nova é enviada para a Sophia postar no
+**canal de atualizações do servidor do bot Sophia**, como **embed única**
+(título com data/PR, texto da entrada, linha lateral roxa da identidade e
+rodapé apontando para este documento). Quem posta é a própria Sophia, pelo
+token do bot que já roda no servidor — sem webhook novo e sem segredo novo
+em código, documento, card ou chat.
+
+```bash
+# Conferir a embed antes (sem rede, sem segredo):
+python -m mabgeek_discord publish-patch-notes --dry-run
+
+# Publicar de verdade (na VM/servidor, com o .env carregado):
+python -m mabgeek_discord publish-patch-notes
+```
+
+Configuração necessária (uma vez, só no `.env` da VM/servidor):
+
+- `DISCORD_BOT_TOKEN` — já existe, é o token atual da Sophia.
+- `SOPHIA_UPDATES_CHANNEL_ID` — ID do canal de atualizações (Discord →
+  Configurações → Avançado → Modo de desenvolvedor → botão direito no canal
+  → Copiar ID). Sem ele, o comando falha dizendo o que falta, em vez de
+  postar no canal errado.
+- A Sophia precisa de permissão de **Enviar mensagens** e **Incorporar
+  links** nesse canal.
+
+Código: `src/mabgeek_discord/patch_notes.py` (leitura da entrada mais
+recente, montagem da embed dentro dos limites do Discord e publicação via
+cliente existente), testes em `tests/test_patch_notes.py`.
+
+---
+
+## Não lançado (`develop`)
+
+### 2026-12-16 — Servidores favoritos guardados no servidor (PR nº 35)
+
+- O painel agora guarda os **servidores favoritos** de cada usuário no
+  servidor (`favorite_guild_ids` no estado do front-end): favoritar num
+  aparelho vale em todos, e continua lá depois de sair e entrar de novo.
+- Só dá para favoritar servidor que a pessoa administra; limpar é uma
+  ação explícita. Nada fica guardado só no navegador.
+- Impacto: a janela de escolha de servidores mostra os favoritos no topo
+  sem depender do aparelho.
+- Detalhe técnico: [PR nº 35](https://github.com/mabgeek/sophia-assistente-mabgeek/pull/35),
+  contrato em `docs/backend-frontend.md`.
+
+### 2026-12-16 — Patch notes da Sophia e publicação no canal de atualizações
+
+- Nasce este documento: histórico por versão/data em linguagem de
+  equipe/cliente, cobrindo as entregas até o PR nº 33.
+- Regra nova: **a cada atualização/merge, as patch notes são preenchidas na
+  mesma entrega** — sem entrada, o revisor bloqueia o merge.
+- Depois do merge, a Sophia posta a entrada como **embed única** no canal de
+  atualizações do servidor dela (`publish-patch-notes`), com configuração só
+  por ambiente e sem expor segredo.
+- Impacto: cliente e equipe acompanham o que mudou sem ler código.
+
+
+### 2026-12-16 — Sessão que não desloga à toa, breadcrumb e estado guardado (PR nº 33)
+
+- Entrar com Discord agora mantém a sessão **guardada no servidor**, com
+  validade rolante de 7 dias: reiniciar o painel não desloga mais ninguém e
+  o acesso renova sozinho enquanto a pessoa usa.
+- O painel ganhou **breadcrumb** (Início > Painel de controle > servidor >
+  módulo) e **memória de estado**: servidor escolhido, módulo, tema e idioma
+  voltam como estavam ao retornar.
+- Regra clara: dado **não salvo** é perdido se a sessão cair — sem rascunho
+  escondido no navegador. O que foi salvo permanece mesmo após sair/expirar.
+- Impacto: menos login repetido, navegação orientada e nenhuma surpresa com
+  formulário pela metade.
+- Detalhe técnico: [PR nº 33](https://github.com/mabgeek/sophia-assistente-mabgeek/pull/33),
+  especificação no DAS §5.2 (`docs/architecture.md`).
+
+### 2026-12-16 — Back-end pronto para o front-end novo (PR nº 32)
+
+- O back-end em Python passou a alimentar as telas novas da Rebeca com dados
+  **reais por servidor (`guild_id`)**: visão geral, comunidade, segurança,
+  engajamento, registros e conta.
+- Módulo ainda sem back-end responde "sem dados ainda" com o motivo — nada
+  de número inventado aparecendo como se fosse real.
+- "Entrar com Discord" é só autenticação: o login não pede mais permissão de
+  convite do bot.
+- Impacto: as telas novas podem sair do protótipo e mostrar a verdade de
+  cada servidor.
+- Detalhe técnico: [PR nº 32](https://github.com/mabgeek/sophia-assistente-mabgeek/pull/32),
+  contrato em `docs/backend-frontend.md`.
+
+### 2026-12-15 — Administração do time completa no painel (PR nº 30)
+
+- Telas de **Usuários, Perfis, Permissões e Funcionalidades** com criar,
+  editar e excluir, e permissão efetiva vindo do perfil cadastrado.
+- Proteções: ninguém exclui a si mesmo nem o último administrador ativo;
+  cadastro em uso não pode ser apagado.
+- Detalhe técnico: [PR nº 30](https://github.com/mabgeek/sophia-assistente-mabgeek/pull/30).
+
+### 2026-12-15 — Instalação da VM automatizada (PR nº 29)
+
+- Script que instala a Sophia na VM nova sem passo manual repetitivo;
+  atualização continua sendo `git pull` por SSH, sem zip.
+- Detalhe técnico: [PR nº 29](https://github.com/mabgeek/sophia-assistente-mabgeek/pull/29),
+  guia em `docs/vm-guide.md`.
+
+### 2026-12-15 — Planos e decisões registrados (PRs nº 25–28) — Interno
+
+- Wiki do projeto versionada no repositório (PR nº 25).
+- Boas práticas de segurança documentadas: segredos só por ambiente, 2FA,
+  proteção de branches, backup testado (PR nº 26).
+- Decisão de arquitetura: não adotar CQRS agora (ADR-11, PR nº 27).
+- Plano de escala para 1 milhão de usuários, com avaliação honesta do que
+  falta e etapas por gatilho medido (PR nº 28).
+
+### 2026-12-15 — Dados, RBAC e área do time (PRs nº 22 e 24)
+
+- Área de administração do time com login próprio, perfis/permissões por
+  funcionalidade, dashboard de status e auditoria de quem fez o quê
+  (PR nº 22).
+- Modelo de dados (MER/MongoDB) e entidades de RBAC ligadas ao banco, com
+  scripts idempotentes de coleções/índices/seed (PR nº 24).
+- Detalhe técnico: `docs/admin-area.md`, `docs/data-model.md`.
+
+### 2026-12-15 — Arquitetura documentada (PR nº 21) — Interno
+
+- DAS atualizado: módulos, diagramas UML, decisões (ADRs) e análise de
+  escalabilidade em `docs/architecture.md`.
+
+### 2026-12-15 — Monitoramento e Docker (PRs nº 19 e 20)
+
+- Sophia completa com Docker Compose: bot, painel, MongoDB e PostgreSQL com
+  um comando (PR nº 19).
+- Monitoramento Prometheus + Grafana, endpoint `/metrics`, healthchecks e
+  alertas básicos (PR nº 20).
+
+### 2026-12-15 — CI/CD ligado (PR nº 18)
+
+- GitHub Actions rodando testes a cada PR, SonarQube opcional e atualização
+  automática da VM. É o que garante que merge só entra com CI verde.
+
+### 2026-12-15 — Boas-vindas, despedida e persistência (PR nº 17)
+
+- Eventos de entrada/saída de membros com embeds configuráveis por canal.
+- Persistência em MongoDB/relacional, com JSON como reserva.
+
+### 2026-12-15 — Cargos por reação estilo Carl-bot (PR nº 16)
+
+- Painéis emoji → cargo configuráveis no painel web, com modos normal,
+  exclusivo (`unique`: um cargo por vez, sem acumular), binding, verify,
+  drop e reversed.
+
+### 2026-12-15 — Documentação de API e guia da VM (PRs nº 14 e 15) — Interno
+
+- Referência completa da API (HTTP, CLI, bot, JSON) com OpenAPI (PR nº 15).
+- Guia passo a passo de instalação na VM para iniciante (PR nº 14).
+
+### 2026-12-15 — Painel web de administração (PR nº 13)
+
+- Painel com login Discord (SSO) para configurar a Sophia por servidor,
+  incluindo botões de cargo.
+
+### 2026-12-14 — Sophia em qualquer servidor (PR nº 12)
+
+- Convite OAuth2 público e configuração isolada por servidor (`guild_id`):
+  cada comunidade tem seus ajustes, sem vazar para outra.
+
+### 2026-12-14 — Sophia online no Gateway (PR nº 11)
+
+- Bot conectado ao Discord em tempo real: presença, comandos e button roles.
+
+### 2026-12-14 — MVP somente leitura (PR nº 10)
+
+- Sincronização de leitura do Discord para arquivo organizado/Dropbox, sem
+  escrever nada no servidor.
+
+### 2026-12-14 — Login com Discord (PR nº 9)
+
+- SSO via OAuth2 com sessão segura em cookie assinado; credenciais só por
+  variável de ambiente.
+
+### 2026-12-14 — Gerador de embeds, fase 3 (PR nº 8)
+
+- Templates salvos, agendamento local e Components V2 no gerador de embeds.
+
+> PRs nº 1 e nº 23 foram fechados como substituídos (o conteúdo entrou pelos
+> PRs nº 6 e nº 24) e por isso não têm entrada própria. O PR nº 31 (telas da
+> Rebeca) está em rascunho/revisão e só entra aqui quando mergear.
+
+---
+
+## v0.8.0 — 2026-12-14
+
+Primeiro build completo aprovado pelo Sr. Cléo: Sophia somente leitura +
+gerador de embeds via webhook.
+
+- Gerador de embeds (fases 1 e 2): builder com preview ao vivo, botões e
+  menus, payload validado e button roles (PR nº 6).
+- Documentação estruturada da equipe e Git Flow aprovado (PRs nº 3 e 4).
+- Dohko registrado como Tech Leader e aprovador de PRs (PR nº 5).
+- Código-fonte importado para o repositório oficial (PR nº 2).
+- Build fechado no PR nº 7.
+
+## v0.1.0 — 2026-12-13
+
+- Cliente Python somente leitura da API oficial do Discord: listar
+  servidores/canais/mensagens e baixar anexos, saída em JSON.
+- CLI `python -m mabgeek_discord`, token só por variável de ambiente.
+- Front-end TypeScript com tipos espelhando a saída JSON.
+- Testes automatizados sem rede real e esteira de CI inicial.

@@ -7,6 +7,20 @@ Todas as mudanças relevantes deste projeto são registradas aqui, seguindo
 ## [Não lançado]
 
 ### Adicionado
+- Servidores favoritos no estado do usuário: `favorite_guild_ids` em
+  `GET|PUT /api/frontend/state`, persistido por usuário no servidor
+  (`panel_states`, até 100, deduplicado, só servidores administrados;
+  limpar com `[]`), sem persistência local paralela. Contrato em
+  `docs/backend-frontend.md`/`docs/openapi.yaml`.
+- Documento de **patch notes** em `docs/patch-notes.md`: histórico por
+  versão/data em linguagem de equipe/cliente (entregas até o PR nº 33) e
+  processo obrigatório de preencher a cada nova atualização/merge, na mesma
+  entrega, junto do CHANGELOG — registrado também em
+  `docs/contributing.md`, `docs/development-standard.md` (§5.4) e no índice
+  de documentação. Publicação: comando `publish-patch-notes` posta a
+  entrada mais recente como embed única da Sophia no canal de atualizações
+  (`SOPHIA_UPDATES_CHANNEL_ID` só por ambiente; `--dry-run` sem segredo),
+  com testes em `tests/test_patch_notes.py`.
 - Autenticação SSO Discord (`identify`+`guilds`, nunca `bot`) com sessão
   **persistente no servidor** e validade **rolante de 7 dias**: reiniciar
   o painel não desloga, access token renova via refresh token guardado

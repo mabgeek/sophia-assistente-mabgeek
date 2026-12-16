@@ -97,7 +97,8 @@ separado) nem `email`; a configuração recusa escopo fora de
   exigem cookie válido **e** registro de sessão válido no servidor.
   Logout, novo login e expiração revogam o registro; trocar
   `SOPHIA_SESSION_SECRET` invalida cookies e tokens criptografados.
-- **Estado/breadcrumb/preferências** do usuário persistem no servidor
+- **Estado/breadcrumb/preferências/favoritos** (`favorite_guild_ids`,
+  até 100 servidores administrados) do usuário persistem no servidor
   (`panel_states`), separados da sessão, e são restaurados ao voltar —
   inclusive após expiração/logout e novo login. **Dado não salvo é
   perdido** ao perder a sessão: sem rascunho local recuperável; o front

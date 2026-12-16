@@ -92,11 +92,13 @@ junto ao código.
 | [api.md](api.md) | Referência completa da API: rotas HTTP do painel/SSO, CLI, bot, formatos JSON, variáveis de ambiente, limites e teste de saúde/online |
 | [openapi.yaml](openapi.yaml) | Especificação OpenAPI 3.0.3 das rotas HTTP do painel/SSO |
 | [wiki/Home.md](wiki/Home.md) | Wiki do projeto versionada no repositório (Home, arquitetura, instalação, painel, banco/MER, CI/CD/Docker, monitoramento, contribuição) + guia para publicar na aba Wiki do GitHub |
-| [../CHANGELOG.md](../CHANGELOG.md) | Histórico de versões |
+| [patch-notes.md](patch-notes.md) | Patch notes: o que mudou, em linguagem de equipe/cliente, atualizado a cada merge |
+| [../CHANGELOG.md](../CHANGELOG.md) | Histórico de versões (registro técnico) |
 
 ## Como manter esta documentação
 
 - Documentação muda **no mesmo PR** do código que ela descreve.
+- **Patch notes a cada merge:** toda atualização preenche [patch-notes.md](patch-notes.md) (e o `CHANGELOG.md`) na mesma entrega; sem entrada, o revisor não aprova o merge.
 - Texto em pt-BR, identificadores e nomes de arquivo em inglês.
 - Não inventar funcionalidade: o que é planejado entra marcado como
   **planejado**, com a fase correspondente.
