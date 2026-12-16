@@ -223,19 +223,29 @@ function openControlPanel(): void {
   }
 }
 
+const favoriteGuilds = new Set<string>();
+
 function chooseServer(): void {
   const list = $("#serverList");
+  const configurable = state.guilds.filter((g) => g.sophia_present).length;
   if (!state.guilds.length) {
     list.innerHTML = `<p>Você ainda não administra nenhum servidor. Convide a Sophia para um servidor seu para começar.</p>`;
   } else {
-    list.innerHTML = state.guilds.map((guild) => `
-      <div class="row" style="background:${guild.sophia_present ? "#f6efff" : "#fff3d6"}">
-        <span>${guild.icon_url ? `<img class="chip-avatar" src="${esc(guild.icon_url)}" alt="">` : "🟣"} ${esc(guild.name)}
-          <small>${guild.sophia_present ? "Sophia ativa neste servidor" : "Sophia ainda não está aqui"}</small></span>
-        ${guild.sophia_present
-          ? `<button class="btn btn-pink" data-enter-guild="${esc(guild.id)}">Entrar</button>`
-          : `<button class="btn btn-ghost" data-invite-guild="${esc(guild.id)}">Convidar a Sophia</button>`}
-      </div>`).join("");
+    // Cards em 2 colunas: ícone, nome, papel, favorito e ação — referência
+    // visual enviada pela Rebeca, com identidade própria da Sophia.
+    list.innerHTML = `
+      <p class="server-count">${configurable} servidor(es) configurável(is) de ${state.guilds.length} no total</p>
+      <div class="server-grid">${state.guilds.map((guild) => `
+        <article class="server-card">
+          <button class="fav-star" data-favorite-guild="${esc(guild.id)}"
+            aria-label="Favoritar ${esc(guild.name)}" aria-pressed="${favoriteGuilds.has(guild.id)}">${favoriteGuilds.has(guild.id) ? "★" : "☆"}</button>
+          ${guild.icon_url ? `<img class="server-icon" src="${esc(guild.icon_url)}" alt="">` : `<span class="server-icon" aria-hidden="true">🦉</span>`}
+          <strong>${esc(guild.name)}</strong>
+          <small>${guild.owner ? "Dono" : "Administrador"} · ${guild.sophia_present ? "Sophia ativa" : "Sophia ainda não está aqui"}</small>
+          ${guild.sophia_present
+            ? `<button class="btn btn-pink" data-enter-guild="${esc(guild.id)}">Configurar</button>`
+            : `<button class="btn btn-ghost" data-invite-guild="${esc(guild.id)}">Convidar a Sophia</button>`}
+        </article>`).join("")}</div>`;
   }
   $("#serverModal").hidden = false;
 }
@@ -304,10 +314,57 @@ function handleApiError(error: unknown, fallback: string): void {
 
 /* ---------------- Painel: menu lateral + módulo à direita ---------------- */
 
+/** Seções futuras do menu (equivalentes Sophia das referências visuais,
+ * identidade própria). Sem back-end ainda: abrem estado vazio honesto. */
+const EXTRA_SECTIONS: Array<{ title: string; items: Array<[string, string, string]> }> = [
+  { title: "Sua conta", items: [
+    ["seus-servidores", "🗂️", "Seus servidores"],
+    ["premium-pessoal", "💎", "Premium pessoal"],
+    ["sophia-de-bolso", "📱", "Sophia de Bolso"],
+  ]},
+  { title: "Estrelas da Sophia", items: [
+    ["lojinha", "🛍️", "Lojinha de Estrelas"],
+    ["recompensa-diaria", "🎁", "Recompensa diária"],
+  ]},
+  { title: "Personalização", items: [
+    ["notificacoes", "🔔", "Notificações"],
+    ["layout-perfil", "🎨", "Layout do perfil"],
+    ["background-perfil", "🖼️", "Background do perfil"],
+    ["insignias", "🏅", "Insígnias"],
+    ["colecoes", "🧺", "Coleções"],
+    ["predefinicoes-perfil", "✨", "Predefinições de perfil"],
+    ["lojinha-itens", "🧸", "Lojinha de itens"],
+    ["mascotes", "🦉", "Mascotes da Sophia"],
+  ]},
+  { title: "Comunidade", items: [
+    ["par-ideal", "💞", "Par ideal"],
+    ["reputacoes", "⭐", "Reputações"],
+    ["chaves-api", "🔑", "Chaves de API"],
+    ["diretrizes", "📜", "Diretrizes da comunidade"],
+  ]},
+];
+
 function renderSideMenu(): void {
-  $("#sideMenu").innerHTML = MODULES.map(
+  const modules = MODULES.map(
     (m) => `<button data-module="${m.id}" class="${m.id === state.currentModule ? "active" : ""}">${m.icon} ${esc(m.label)}</button>`,
   ).join("");
+  const extras = EXTRA_SECTIONS.map((section) => `
+    <p class="side-section">${esc(section.title)}</p>
+    ${section.items.map(([id, icon, label]) =>
+      `<button data-extra="${id}">${icon} ${esc(label)}</button>`).join("")}`).join("");
+  $("#sideMenu").innerHTML = modules + extras;
+}
+
+function openExtra(id: string, label: string): void {
+  if (id === "seus-servidores") { chooseServer(); return; }
+  if (id === "premium-pessoal") { void openModule("plano"); return; }
+  renderSideMenu();
+  $("#workspace").innerHTML = `<h2>${esc(label)}</h2>
+    <p class="subtitle">Em breve na Sophia, com identidade própria.</p>
+    <article class="card"><h3>🚧 Em construção</h3>
+    <p>Esta seção faz parte do plano de funcionalidades (matriz em
+    docs/frontend-telas-sophia.md), priorizada depois do núcleo vendável
+    de janeiro. Nenhum dado fictício é exibido aqui.</p></article>`;
 }
 
 async function openModule(moduleId: ModuleId): Promise<void> {
@@ -818,12 +875,20 @@ function bindChrome(): void {
     const target = e.target as HTMLElement;
     const enter = target.closest<HTMLElement>("[data-enter-guild]");
     const inviteBtn = target.closest<HTMLElement>("[data-invite-guild]");
+    const fav = target.closest<HTMLElement>("[data-favorite-guild]");
     if (enter?.dataset.enterGuild) void enterGuild(enter.dataset.enterGuild);
     else if (inviteBtn) invite();
+    else if (fav?.dataset.favoriteGuild) {
+      const id = fav.dataset.favoriteGuild;
+      if (favoriteGuilds.has(id)) favoriteGuilds.delete(id); else favoriteGuilds.add(id);
+      chooseServer();
+    }
   });
   $("#sideMenu").addEventListener("click", (e) => {
     const btn = (e.target as HTMLElement).closest<HTMLElement>("[data-module]");
+    const extra = (e.target as HTMLElement).closest<HTMLElement>("[data-extra]");
     if (btn?.dataset.module) void openModule(btn.dataset.module as ModuleId);
+    else if (extra?.dataset.extra) openExtra(extra.dataset.extra, extra.textContent?.trim().replace(/^\S+\s/, "") ?? extra.dataset.extra);
   });
   $<HTMLSelectElement>("#guildSelect").addEventListener("change", (e) => {
     void enterGuild((e.target as HTMLSelectElement).value);

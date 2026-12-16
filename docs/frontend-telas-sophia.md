@@ -186,6 +186,15 @@ matriz revisada linha a linha.
 | Voz: estatísticas e canais temporários | Falta no back-end (módulo `voz` vazio) | Média | P2 |
 | Música em canais de voz | Falta | Baixa (infra/licenciamento) | P3 |
 | Jogos, diversão e minigames | Falta | Média | P3 |
+| Escolha de servidor em cards (ícone, papel, favorito, configurar) | Já temos (front; favorito só em memória, persistir no estado do servidor é pendência) | Alta | — |
+| Menu lateral por seções da conta (servidores, premium, app companheiro) | Parcial (seções no front, estado vazio honesto) | Média | P2 |
+| App companheiro ("de bolso") | Falta | Baixa (novo cliente) | P3 |
+| Economia com moeda própria, lojinha e recompensa diária | Falta (equivalente Sophia: "Estrelas da Sophia") | Baixa (transacional, antifraude) | P2 |
+| Personalização de perfil (layout, background, insígnias, coleções, predefinições, itens, mascotes) | Falta (seções no front) | Média (persistência por usuário + artes próprias) | P2 |
+| Notificações personalizáveis | Falta (seção no front) | Média | P2 |
+| Par ideal (compatibilidade entre perfis) e reputações | Falta (seções no front) | Média | P3 |
+| Chaves de API para desenvolvedores | Falta (seção no front; exige desenho de segurança próprio) | Baixa | P3 |
+| Diretrizes da comunidade no painel | Parcial (seção no front) | Alta | P2 |
 | Sorteios | Falta (fora do MVP original — reavaliar com Sr. Cléo/Dohko) | Média | P3 |
 
 Nesta entrega já entrou no front o que o contrato permite: módulos reais
@@ -194,6 +203,21 @@ toggles de config, Segurança, Engajamento com salvar boas-vindas,
 Registros, Conta, Plano com catálogo) e estado vazio honesto nos módulos
 sem back-end. O restante segue priorizado acima, para o Dohko validar a
 ordem por viabilidade no contrato `guild_id` e liberar por etapas.
+
+### Referências visuais enviadas pela Rebeca (dashboard)
+
+Capturas de referência do dashboard da Loritta enviadas pela Rebeca em
+2026-12-16: janela "Escolha um Servidor" com contagem de servidores
+configuráveis/total e cards em 2 colunas (ícone, nome, papel
+Dono/Administrador, estrela de favorito e botão de configurar); menu
+lateral com seções de conta, economia, personalização e miscelânea.
+Incorporado com identidade própria da Sophia, sem copiar marca,
+personagem ou textos: a janela de escolha de servidores ganhou contagem,
+cards em 2 colunas, papel, favorito e botão "Configurar"; o menu lateral
+ganhou as seções equivalentes da Sophia (Sua conta, Estrelas da Sophia,
+Personalização e Comunidade) abrindo estado vazio honesto até o back-end
+existir. Núcleo vendável continua primeiro na meta de janeiro; economia,
+personalização e app companheiro ficam para depois dele.
 
 ### Referências públicas consultadas (vídeos, imagens e tutoriais)
 
