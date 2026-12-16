@@ -86,6 +86,16 @@ cliente existente), testes em `tests/test_patch_notes.py`.
 
 ## Não lançado (`develop`)
 
+### 2026-12-16 — v0.8.1 (build 20261216.1) — Tela do cliente sem dados internos do projeto
+
+- Removido o banner interno de demonstração da página principal
+  (`frontend/index.html`): a tela do cliente mostra só a Sophia —
+  identidade, funcionalidades, comandos, planos e suporte.
+- Breadcrumb de pipeline, patch notes, run IDs e baseline ficam só
+  nos documentos internos, nunca na tela, em nenhum ambiente
+  (regra do Sr. Cléo, 2026-12-16). Teste de regressão em
+  `frontend/tests/client-screen.test.mjs`.
+
 ### 2026-12-16 — Referência oficial das telas registrada (Interno)
 
 - Registrada a conferência do PR nº 47 contra a versão acumulativa das

@@ -6,6 +6,14 @@ Todas as mudanças relevantes deste projeto são registradas aqui, seguindo
 
 ## [Não lançado]
 
+### Corrigido
+- v0.8.1 (build 20261216.1) — tela do cliente sem dados internos (regra do Sr. Cléo, 2026-12-16):
+  removido o banner de demonstração de `frontend/index.html` (e CSS/
+  i18n/toggle em `app.ts`); breadcrumb de pipeline, patch notes, run
+  IDs e baseline só em documentos internos. Teste de regressão
+  `frontend/tests/client-screen.test.mjs`. Identidade/telas aprovadas
+  e preços oficiais preservados.
+
 ### Adicionado
 - `docs/referencia-oficial-telas.md`: conferência do PR nº 47 contra a
   versão acumulativa das telas (referência oficial), divergências
