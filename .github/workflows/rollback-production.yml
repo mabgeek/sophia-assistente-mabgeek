@@ -1,0 +1,103 @@
+# Esteira da Sophia — ver docs/pipelines.md (ambientes, gates, GMUD).
+# Deploy real só com vars.SOPHIA_DEPLOY_ENABLED=true + GitHub Environment
+# configurado (OIDC AWS, sem chave longa). Sem isso, o workflow termina
+# verde com aviso e não altera ambiente nenhum.
+name: Rollback produção (voltar à cor anterior)
+
+on:
+  workflow_dispatch:
+    inputs:
+      color:
+        description: "Cor para a qual voltar (a anterior, ainda no ar)"
+        type: choice
+        options: [blue, green]
+        required: true
+      reason:
+        description: "Motivo do rollback (registrado no log e no GMUD)"
+        type: string
+        required: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: sophia-production
+  cancel-in-progress: false
+
+jobs:
+  prepare:
+    name: Verificar gate de deploy
+    runs-on: ubuntu-latest
+    outputs:
+      enabled: ${{ steps.gate.outputs.enabled }}
+    steps:
+      - name: Gate SOPHIA_DEPLOY_ENABLED
+        id: gate
+        env:
+          DEPLOY_ENABLED: ${{ vars.SOPHIA_DEPLOY_ENABLED }}
+        run: |
+          if [ "$DEPLOY_ENABLED" = "true" ]; then
+            echo "enabled=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "enabled=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::Deploy desativado (vars.SOPHIA_DEPLOY_ENABLED != 'true'). Nenhum ambiente foi alterado. Ativação: docs/pipelines.md"
+            echo "Deploy desativado pelo gate \`SOPHIA_DEPLOY_ENABLED\`; nenhum ambiente foi alterado." >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+  rollback:
+    name: Voltar tráfego para a cor escolhida (aprovação production)
+    needs: prepare
+    if: needs.prepare.outputs.enabled == 'true'
+    runs-on: ubuntu-latest
+    environment: production
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - name: Registrar motivo
+        env:
+          REASON: ${{ inputs.reason }}
+          COLOR: ${{ inputs.color }}
+        run: 'echo "Rollback para ${COLOR}. Motivo: ${REASON}" >> "$GITHUB_STEP_SUMMARY"'
+
+      - name: Credenciais AWS via OIDC (sem chave longa)
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.AWS_ROLE_ARN }}
+          aws-region: ${{ vars.AWS_REGION }}
+
+      - name: Trocar tráfego de volta via SSM
+        env:
+          AWS_REGION: ${{ vars.AWS_REGION }}
+          INSTANCE_ID: ${{ vars.SOPHIA_EC2_INSTANCE_ID }}
+          TARGET_COLOR: ${{ inputs.color }}
+          PUBLIC_URL: ${{ vars.SOPHIA_PUBLIC_URL }}
+        run: |
+          set -euo pipefail
+          : "${AWS_REGION:?Configure a variável AWS_REGION no GitHub Environment production}"
+          : "${INSTANCE_ID:?Configure a variável SOPHIA_EC2_INSTANCE_ID no GitHub Environment production}"
+          commands="$(jq -n --arg color "$TARGET_COLOR" --arg url "$PUBLIC_URL" \
+            '{commands: [("cd /opt/sophia/production-" + $color + " && SOPHIA_PUBLIC_URL=" + $url + " deploy/pipelines/switch-production.sh " + $color)]}')"
+          command_id="$(aws ssm send-command --region "$AWS_REGION" \
+            --instance-ids "$INSTANCE_ID" --document-name AWS-RunShellScript \
+            --comment "Sophia rollback production ${TARGET_COLOR}" \
+            --parameters "$commands" --query Command.CommandId --output text)"
+          echo "SSM CommandId: ${command_id}"
+          status=Pending
+          for _ in $(seq 1 60); do
+            status="$(aws ssm get-command-invocation --region "$AWS_REGION" \
+              --command-id "$command_id" --instance-id "$INSTANCE_ID" \
+              --query Status --output text 2>/dev/null || echo Pending)"
+            case "$status" in
+              Success|Failed|Cancelled|TimedOut) break ;;
+            esac
+            sleep 10
+          done
+          aws ssm get-command-invocation --region "$AWS_REGION" \
+            --command-id "$command_id" --instance-id "$INSTANCE_ID" \
+            --query StandardOutputContent --output text || true
+          if [ "$status" != "Success" ]; then
+            echo "::error::Rollback via SSM terminou com status ${status}"
+            exit 1
+          fi
+          echo "Rollback concluído para ${TARGET_COLOR}. Atualize vars.SOPHIA_PRODUCTION_ACTIVE_COLOR e registre no GMUD." >> "$GITHUB_STEP_SUMMARY"
