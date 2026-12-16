@@ -83,6 +83,69 @@ Todas as mudanças relevantes deste projeto são registradas aqui, seguindo
   dado não salvo é perdido ao perder a sessão, sem rascunho local
   recuperável. Especificação no DAS §5.2; contrato em
   `docs/backend-frontend.md`/`docs/api.md`/`docs/openapi.yaml`.
+- Página principal sem métricas fictícias (PR nº 31): removido o bloco
+  `.hero-stats` ("12.500+ servidores", "3,6M+ mensagens/mês", "99,9%
+  uptime") e seus estilos/traduções, conforme re-revisão do Dohko —
+  número público só com fonte real da API.
+- Comandos utilizáveis e cargos por reação no painel (PR nº 31):
+  liga/desliga geral real de comandos (`commands_enabled` via config
+  do servidor, CSRF/RBAC por `guild_id`), simulador de teste de
+  comando (slash/sinônimo/prefixo, honesto sobre o que o bot já
+  executa) e CRUD de painéis de cargos por reação com pares
+  emoji → cargo dinâmicos, prévia e simulação `unique` (demo completo;
+  real cria/edita/publica pela API existente). **Requisitos de
+  back-end:** toggle por comando, comandos catalogados no bot e
+  `DELETE` de painel. Testes 35/35.
+- Comando `/embed`/`!embed` especificado no front (PR nº 31): card no
+  catálogo (Conteúdo, sinônimo pelo prefixo), cartão na tela Comandos da
+  Sophia com parâmetros (canal, título, descrição, campos, imagem,
+  thumbnail, rodapé, cor), permissão Gerenciar mensagens e prévia da
+  embed de boas-vindas. **Requisito de back-end:** o bot Sophia atual
+  não tem comando de embed (só `!ping`/`!status`/`!help`, cargos e
+  menção), então postar de verdade aguarda Dohko/Michel implementarem
+  `/embed` e `!embed` no bot. i18n PT-BR/EN/ES e testes (33/33).
+- Mensagens de Entrada/Saída + Editor de Mensagem no painel (PR nº 31):
+  entrada (canal, deletar após segundos, 0 = nunca), saída e DM com
+  prévias editáveis; editor com templates (confirmação), importar
+  embed/mensagem em JSON, modo básico/Components V2, visual/JSON,
+  formatar, testar, placeholders `{@user}`/`{user.*}`/`{guild.*}`,
+  embeds (cor/autor/título/descrição/fields/imagem/thumbnail/rodapé)
+  e linhas de botões 5×5. RBAC por `guild_id`; demo em memória; real
+  persiste canal/ligar/título/descrição/cor/imagem pelo contrato
+  existente e marca o restante como aguardando endpoint. i18n
+  PT-BR/EN/ES, acessibilidade e testes (32/32).
+- Comandos de Diversão no catálogo do painel (PR nº 31): `/evento
+  entrar|stats|inventario|rank|sair|boost`, `/dancadascadeiras`,
+  `/ship`, `/rolar`, `/girarmoeda`, `/oraculo`, `/cancelar`,
+  `/jogosvorazes`, `/invocar`, `/jankenpon`, `/avaliar waifu|husbando`
+  e `/texto maiusculo|minusculo|zombar|qualidade`, com descrições,
+  sinônimos pelo prefixo, selo Sophia de Bolso, toggle por `guild_id`,
+  RBAC, i18n PT-BR/EN/ES e testes.
+- Comandos de Moderação no catálogo do painel (PR nº 31): `/baninfo`,
+  `/painel` (Sophia de Bolso), `/limpar`, `/modlog`, `/ban`, `/kick`,
+  `/warn`, `/mute`, `/unban`, `/unmute`, `/unwarn`, `/warnlist` e
+  `/lock`, com descrições, sinônimos pelo prefixo do servidor, toggle
+  por `guild_id` e RBAC (demo em memória; real somente leitura até
+  endpoint, 401/403 com motivo), i18n PT-BR/EN/ES e testes.
+- Catálogo detalhado de Comandos da Sophia no painel (PR nº 31): atalhos
+  de categoria, busca por nome/descrição/sinônimos, cards slash com
+  sinônimos pelo prefixo do servidor, selo Sophia de Bolso, menus de
+  contexto e toggle por `guild_id` (demonstração sinalizada em memória;
+  com back-end, somente leitura honesto até endpoint, RBAC 401/403 com
+  motivo), i18n PT-BR/EN/ES e acessibilidade.
+- Mapa das 35 funcionalidades (`docs/mapa-35-funcionalidades.md`, lista
+  oficial ainda a validar) e telas de Sugestões, Enquetes, Lembretes e
+  Aniversários, Verificação/Antirraid e Ranking de XP no painel
+  (demonstração sinalizada, RBAC por `guild_id`, i18n PT-BR/EN/ES).
+- Telas da Sophia em TypeScript (PR nº 31): página principal ilustrada com
+  identidade visual própria, login via SSO do Discord (`identify`/`guilds`,
+  nunca `bot`), janela de escolha de servidores, painel com menu lateral e
+  Menu × Funcionalidade × Subfuncionalidade filtrado por perfil/`guild_id`,
+  favoritos persistidos, dispositivos/sessões (contrato do PR nº 36),
+  Premium para Servidores (Básico R$ 34,99 / Completo R$ 59,99), i18n
+  PT-BR/EN/ES, tema claro/escuro e acessibilidade. Modo demonstração
+  sinalizado sem back-end; sem sessão/estado em `localStorage`. UX de todas
+  as jornadas em `docs/ux-jornadas-sophia.md`.
 - Back-end para o front-end da Rebeca (PR nº 31), integrado ao painel
   existente: `GET /api/frontend/bootstrap` (usuário, CSRF, guilds
   administráveis e catálogo de módulos) e

@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sophia — Sua comunidade no Discord, organizada com sabedoria!</title>
+<meta name="description" content="Painel da Sophia: página principal, login via SSO do Discord e módulos de gestão de comunidades.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;700;800&family=Nunito:wght@400;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<a class="skip-link" href="#homeView" data-i18n="Pular para o conteúdo">Pular para o conteúdo</a>
+<div id="demoBanner" class="demo-banner" hidden>🧪 <span data-i18n="Modo demonstração — dados de exemplo, sem acesso real ao Discord">Modo demonstração — dados de exemplo, sem acesso real ao Discord</span></div>
+<header class="topbar">
+  <a class="brand" href="#" data-nav="home"><span class="owl" aria-hidden="true">🦉</span><span class="brand-name">Sophia</span></a>
+  <nav class="topmenu" aria-label="Menu principal" data-i18n-aria="Menu principal">
+    <button data-nav="home" class="active" data-i18n="Início">Início</button>
+    <button data-nav="features" data-i18n="Funcionalidades">Funcionalidades</button>
+    <button data-nav="commands" data-i18n="Comandos">Comandos</button>
+    <button data-nav="plans" data-i18n="Planos">Planos</button>
+    <button data-nav="support" data-i18n="Suporte">Suporte</button>
+  </nav>
+  <div class="top-actions">
+    <select id="langSelect" aria-label="Idioma" data-i18n-aria="Idioma"><option value="pt-BR">PT-BR</option><option value="en-US">EN</option><option value="es-ES">ES</option></select>
+    <button id="themeBtn" class="btn btn-ghost" aria-label="Alternar tema claro/escuro" data-i18n-aria="Alternar tema claro/escuro" aria-pressed="false">🌙</button>
+    <button id="userChip" class="user-chip" hidden></button>
+    <button id="loginBtn" class="btn btn-discord" data-i18n="Entrar com Discord" data-i18n-aria="Entrar com Discord" aria-label="Entrar com Discord">Entrar com Discord</button>
+    <button id="logoutBtn" class="btn btn-ghost" hidden data-i18n="Sair">Sair</button>
+  </div>
+</header>
+
+<main id="homeView">
+  <section class="hero">
+    <div class="hero-copy">
+      <p class="eyebrow">✨ <span data-i18n="Bot + painel para comunidades no Discord">Bot + painel para comunidades no Discord</span></p>
+      <h1><span data-i18n="Sua comunidade no Discord,">Sua comunidade no Discord,</span> <span data-i18n="organizada com sabedoria!">organizada com sabedoria!</span></h1>
+      <p class="lead" data-i18n="Automatize, modere e engaje sua comunidade em segundos. Painel completo, bonito e 100% personalizável para gerenciar tudo direto do navegador.">Automatize, modere e engaje sua comunidade em segundos. Painel completo, bonito e 100% personalizável para gerenciar tudo direto do navegador.</p>
+      <div class="hero-cta">
+        <button class="btn btn-pink btn-lg" id="addBtn" data-i18n="Convidar a Sophia">Convidar a Sophia</button>
+        <button class="btn btn-green btn-lg" id="learnBtn" data-i18n="Saiba mais">Saiba mais</button>
+        <button class="btn btn-discord btn-lg" id="panelBtn" data-i18n="Painel de controle">Painel de controle</button>
+      </div>
+    </div>
+    <div class="hero-art" aria-hidden="true">
+      <div class="mascot">🦉</div>
+      <div class="bubble b1">💬 Boas-vindas automáticas</div>
+      <div class="bubble b2">🏷️ Cargos por reação</div>
+      <div class="bubble b3">🛡️ Moderação inteligente</div>
+      <div class="bubble b4">🎟️ Tickets de suporte</div>
+    </div>
+  </section>
+
+  <section id="features" class="section">
+    <h2 data-i18n="Recursos em destaque ✨">Recursos em destaque ✨</h2>
+    <div class="cards" id="featureCards"></div>
+  </section>
+
+  <section id="commands" class="section">
+    <h2 data-i18n="Comandos">Comandos</h2>
+    <input id="commandSearch" class="search" type="search" aria-label="Comandos" data-i18n-aria="Comandos" placeholder="Buscar comando… (ex.: cargo, ticket, ban)" data-i18n-placeholder="Buscar comando… (ex.: cargo, ticket, ban)">
+    <div class="cards" id="commandCards"></div>
+  </section>
+
+  <section id="plans" class="section">
+    <h2 data-i18n="Premium para Servidores">Premium para Servidores</h2>
+    <p><strong data-i18n="Nós aceitamos">Nós aceitamos</strong>: Pix · <span data-i18n="Cartão de crédito">Cartão de crédito</span> · <span data-i18n="Cartão de débito">Cartão de débito</span> · <span data-i18n="Boleto">Boleto</span></p>
+    <div class="cards">
+      <article class="card"><h3 data-i18n="Grátis">Grátis</h3><p class="price">R$ 0</p><p data-i18n="Para começar: boas-vindas, cargos por reação e moderação básica.">Para começar: boas-vindas, cargos por reação e moderação básica.</p></article>
+      <article class="card"><h3 data-i18n="Básico">Básico</h3><p class="price">R$ 34,99<span>/mês</span></p><p data-i18n="Anual: R$ 27,99/mês (-20%, R$ 335,90/ano).">Anual: R$ 27,99/mês (-20%, R$ 335,90/ano).</p></article>
+      <article class="card featured"><span class="badge-new" data-i18n="RECOMENDADO">RECOMENDADO</span><h3 data-i18n="Completo">Completo</h3><p class="price">R$ 59,99<span>/mês</span></p><p data-i18n="Anual: R$ 47,99/mês (-20%, R$ 575,90/ano).">Anual: R$ 47,99/mês (-20%, R$ 575,90/ano).</p></article>
+    </div>
+  </section>
+
+  <section id="support" class="section">
+    <h2 data-i18n="Suporte">Suporte</h2>
+    <p data-i18n="Precisa de ajuda? Abra um ticket pelo painel (menu Suporte) ou fale com a equipe da MAB GEEK no servidor oficial.">Precisa de ajuda? Abra um ticket pelo painel (menu Suporte) ou fale com a equipe da MAB GEEK no servidor oficial.</p>
+  </section>
+</main>
+
+<main id="panelView" hidden>
+  <aside class="sidebar" aria-label="Menu do painel" data-i18n-aria="Menu do painel">
+    <nav id="sideMenu" aria-label="Painel do servidor" data-i18n-aria="Painel do servidor"></nav>
+  </aside>
+  <div class="workspace-wrap"><nav id="breadcrumb" class="breadcrumb" aria-label="Trilha de navegação" data-i18n-aria="Trilha de navegação"></nav><section class="workspace" id="workspace" aria-live="polite"></section></div>
+</main>
+
+<div id="serverModal" class="modal" hidden role="dialog" aria-modal="true" aria-labelledby="serverTitle" aria-describedby="serverDesc">
+  <div class="modal-card">
+    <h2 id="serverTitle" data-i18n="Escolha um servidor">Escolha um servidor</h2>
+    <p id="serverDesc" data-i18n="Servidores onde você é dono, Administrador ou tem Gerenciar servidor. Entrar com Discord é só autenticação; convidar a Sophia é um fluxo separado.">Servidores onde você é dono, Administrador ou tem Gerenciar servidor. Entrar com Discord é só autenticação; convidar a Sophia é um fluxo separado.</p>
+    <div id="serverList"></div>
+    <button class="btn btn-ghost" id="closeServerModal" data-i18n="Fechar">Fechar</button>
+  </div>
+</div>
+<div id="onboardingModal" class="modal" hidden role="dialog" aria-modal="true" aria-labelledby="onboardingTitle">
+  <div class="modal-card"><div id="onboardingBody"></div>
+  <button class="btn btn-ghost" id="closeOnboarding" data-i18n="Fechar">Fechar</button></div>
+</div>
+<div id="authModal" class="modal" hidden role="dialog" aria-modal="true" aria-labelledby="authTitle">
+  <div class="modal-card"><div id="authBody"></div>
+  <button class="btn btn-ghost" id="closeAuthModal" data-i18n="Fechar">Fechar</button></div>
+</div>
+<div id="messageEditorModal" class="modal" hidden role="dialog" aria-modal="true" aria-labelledby="messageEditorTitle">
+  <div class="modal-card modal-editor"><div id="messageEditorBody"></div></div>
+</div>
+<div id="toast" role="status" hidden></div>
+<script type="module" src="dist/app/app.js"></script>
+</body>
+</html>
