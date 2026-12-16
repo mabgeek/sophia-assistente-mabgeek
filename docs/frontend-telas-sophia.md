@@ -100,6 +100,17 @@ Para rodar localmente: sirva a pasta `frontend/` com qualquer servidor estático
   consumida pelo front-end TypeScript por `guild_id`, sem API paralela sem
   autenticação em ambiente exposto.
 
+### Ajustes pedidos pelo Sr. Cléo no teste (2026-12-16)
+
+- Usuário logado via SSO do Discord no topo, com avatar/presença e menu de conta.
+- Tema claro/escuro e internacionalização PT-BR/EN/ES.
+- Sem botões laranja e sem botão Painel no topo: apenas 3 botões centrais —
+  rosa **Convidar a Sophia** (convite do bot, fluxo separado), verde **Saiba
+  mais** e roxo **Visão do cliente** (exige SSO antes, se deslogado).
+- **Entrar com Discord é só autenticação**, sem convidar/instalar o bot.
+- Após o login, **janela de escolha do servidor** (servidores onde é admin,
+  com status da Sophia) antes de entrar no painel/gestão.
+
 ## Próximos passos
 
 1. Configurar a aplicação no Discord Developer Portal (Client ID + redirect)

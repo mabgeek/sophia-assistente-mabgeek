@@ -47,3 +47,10 @@ label{font-weight:800}.switch{position:relative;width:56px;height:30px;flex:none
 table{width:100%;border-collapse:collapse}th,td{padding:10px;text-align:left;border-bottom:2px solid #f1e7ff}
 #toast{position:fixed;right:24px;bottom:24px;background:var(--deep);color:#fff;font-weight:800;padding:16px 22px;border-radius:16px;box-shadow:0 14px 34px rgba(42,10,94,.35);z-index:20}
 @media(max-width:900px){.topmenu{display:none}.hero{grid-template-columns:1fr}#panelView{grid-template-columns:1fr}.sidebar{position:static;height:auto}#sideMenu{flex-direction:row;flex-wrap:wrap}}
+
+.btn-green{background:linear-gradient(90deg,#22c55e,#34d399);color:#fff}
+.modal{position:fixed;inset:0;background:rgba(42,10,94,.55);display:flex;align-items:center;justify-content:center;z-index:30;padding:20px}
+.modal[hidden]{display:none}.modal-card{background:#fff;border-radius:24px;padding:28px;max-width:560px;width:100%;box-shadow:0 24px 60px rgba(42,10,94,.4)}
+body.dark{background:linear-gradient(135deg,#160833,#241047 55%,#0b2a3a);color:#f5f0ff}
+body.dark .card,body.dark .modal-card{background:#2a1656;color:#f5f0ff}
+body.dark .topbar{background:rgba(22,8,51,.94)}body.dark .topmenu button{color:#f5f0ff}

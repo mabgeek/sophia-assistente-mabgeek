@@ -66,7 +66,7 @@ function login(){
   }
   // Modo demonstração enquanto o Client ID não é configurado (ver config.js).
   store.set("session", {name:"Rebeca", demo:true});
-  enterPanel();
+  chooseServer();
   toast("Login de demonstração: configure o Client ID do Discord em config.js para o SSO real.");
 }
 function logout(){ store.set("session", null); showHome(); toast("Você saiu do painel."); }
@@ -268,9 +268,39 @@ document.addEventListener("click", e => {
 if (new URLSearchParams(location.search).has("code")) {
   history.replaceState(null, "", location.pathname);
   store.set("session", {name:"Rebeca"});
-  enterPanel();
+  chooseServer();
 } else if (store.get("session", null)) {
   enterPanel();
 } else {
   showHome();
 }
+
+/* Necessidades do Sr. Cléo: 3 botões centrais, Entrar só autentica,
+   janela de escolha do servidor após o login, tema e idiomas. */
+function chooseServer(){ $("#serverModal").hidden = false; }
+document.querySelectorAll("[data-server]").forEach(b => b.addEventListener("click", () => {
+  $("#guildSelect").value = b.dataset.server;
+  store.set("guild", b.dataset.server);
+  $("#serverModal").hidden = true;
+  enterPanel();
+}));
+$("#inviteFromModal")?.addEventListener("click", () =>
+  toast("Convite do bot: fluxo separado, sem autenticar o usuário."));
+$("#learnBtn")?.addEventListener("click", () =>
+  document.getElementById("features")?.scrollIntoView({behavior:"smooth"}));
+$("#themeBtn")?.addEventListener("click", () => {
+  const dark = document.body.classList.toggle("dark");
+  store.set("theme", dark ? "dark" : "light");
+  $("#themeBtn").textContent = dark ? "☀️" : "🌙";
+});
+if (store.get("theme", "") === "dark") { document.body.classList.add("dark"); $("#themeBtn").textContent = "☀️"; }
+const I18N = {
+  pt:{login:"Entrar com Discord",invite:"Convidar a Sophia",learn:"Saiba mais",clientView:"Visão do cliente"},
+  en:{login:"Log in with Discord",invite:"Invite Sophia",learn:"Learn more",clientView:"Client view"},
+  es:{login:"Entrar con Discord",invite:"Invitar a Sophia",learn:"Saber más",clientView:"Vista del cliente"}
+};
+$("#langSelect")?.addEventListener("change", e => {
+  const dict = I18N[e.target.value] || I18N.pt;
+  document.querySelectorAll("[data-i18n]").forEach(el => el.textContent = dict[el.dataset.i18n]);
+  store.set("lang", e.target.value);
+});
