@@ -38,7 +38,8 @@ _BOOL_FIELDS = (
 )
 
 # Eventos de entrada/saída: canal de destino de cada embed + aparência.
-_EVENT_CHANNEL_FIELDS = ("welcome_channel_id", "farewell_channel_id")
+_EVENT_CHANNEL_FIELDS = (
+    "welcome_channel_id", "farewell_channel_id", "mention_channel_id")
 _EVENT_TEXT_FIELDS = {
     "welcome_title": MAX_EVENT_TITLE,
     "farewell_title": MAX_EVENT_TITLE,

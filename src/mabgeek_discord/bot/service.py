@@ -86,6 +86,13 @@ class SophiaBotService:
         if message.mentions_bot:
             if config is not None and not config.mention_reply_enabled:
                 return None
+            # Anti-spam (Sr. Cléo): em servidor, só responde a menção no
+            # canal configurado (mention_channel_id); sem canal, silêncio.
+            if config is not None and (
+                config.mention_channel_id is None
+                or message.channel_id != config.mention_channel_id
+            ):
+                return None
             if config is not None and config.mention_message.strip():
                 return Reply(config.mention_message.strip())
             return Reply(help_text(prefix))

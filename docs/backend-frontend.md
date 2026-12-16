@@ -155,7 +155,9 @@ Contrato fechado para a tela de comandos (toggle por comando):
 
 ## Escrita (já existente, reusar)
 
-- `PUT /api/guilds/<id>/config` — config/boas-vindas (CSRF).
+- `PUT /api/guilds/<id>/config` — config/boas-vindas (CSRF), incluindo
+  `mention_channel_id`: canal único onde a Sophia responde a menção
+  (sem canal = não responde a menção no servidor, anti-spam).
 - `GET|POST|PUT|DELETE /api/guilds/<id>/reaction-roles[/<panel>]` e
   `POST .../publish` — cargos por reação (CSRF).
 - `PUT /api/guilds/<id>/button-roles`, `GET .../channels|roles`.

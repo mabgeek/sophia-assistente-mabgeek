@@ -137,3 +137,18 @@ def test_api_comandos_catalogo_toggle_csrf_e_rbac(tmp_path):
         {"Cookie": cookie, "X-CSRF-Token": csrf},
         json.dumps({"disabled_commands": []}).encode())
     assert json.loads(response.body)["disabled_commands"] == []
+
+
+def test_mencao_so_responde_no_canal_configurado():
+    service, guilds = _service()
+    mention = IncomingMessage("oi Sophia", mentions_bot=True, guild_id=GUILD,
+                              channel_id=999)
+    assert service.handle_message(mention) is None  # padrão: sem spam
+    guilds.update(GUILD, "MAB", mention_channel_id=999)
+    assert service.handle_message(mention) is not None
+    outro = IncomingMessage("oi Sophia", mentions_bot=True, guild_id=GUILD,
+                            channel_id=888)
+    assert service.handle_message(outro) is None
+    # Comando com prefixo segue funcionando em qualquer canal.
+    assert service.handle_message(
+        IncomingMessage("!ping", guild_id=GUILD, channel_id=888)) is not None

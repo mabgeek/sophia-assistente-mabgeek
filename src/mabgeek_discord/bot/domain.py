@@ -34,6 +34,7 @@ class IncomingMessage:
     # o comando de embed exige gerenciar mensagens ou o servidor.
     author_can_manage_messages: bool = False
     author_can_manage_guild: bool = False
+    channel_id: int | None = None  # canal da mensagem (regra anti-spam de menção)
 
 
 @dataclass(frozen=True)

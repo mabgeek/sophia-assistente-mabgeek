@@ -99,6 +99,10 @@ class GuildConfig:
     # Mensagem personalizada ao mencionar a Sophia (vazio = ajuda padrão).
     # Editável no painel de administração; presença é global (ambiente).
     mention_message: str = ""
+    # Anti-spam (Sr. Cléo, 2026-12-16): a Sophia só responde a menção no
+    # canal indicado aqui; sem canal configurado, não responde a menção
+    # em servidor nenhum (comandos com prefixo seguem normais).
+    mention_channel_id: int | None = None
     # Eventos de entrada/saída de membros: em qual canal cada embed vai e
     # como ele é (título/descrição com {usuario}/{servidor}, cor, imagem).
     # Sem canal definido, nada é postado mesmo com o toggle ligado.
@@ -124,6 +128,12 @@ class GuildConfig:
             self, "disabled_commands",
             validate_disabled_commands(list(self.disabled_commands)),
         )
+        if self.mention_channel_id is not None and (
+            not isinstance(self.mention_channel_id, int)
+            or isinstance(self.mention_channel_id, bool)
+            or self.mention_channel_id <= 0
+        ):
+            raise ValueError("mention_channel_id deve ser inteiro positivo ou null")
         if len(self.mention_message) > 500:
             raise ValueError("mention_message deve ter no máximo 500 caracteres")
         _validate_event_fields(
@@ -165,6 +175,7 @@ class GuildConfig:
             reaction_roles_enabled=bool(data.get("reaction_roles_enabled", True)),
             welcome_enabled=bool(data.get("welcome_enabled", False)),
             mention_message=str(data.get("mention_message", "")),
+            mention_channel_id=_optional_id(data.get("mention_channel_id")),
             welcome_channel_id=_optional_id(data.get("welcome_channel_id")),
             welcome_title=str(data.get("welcome_title") or DEFAULT_WELCOME_TITLE),
             welcome_description=str(
@@ -333,7 +344,7 @@ class GuildConfigService:
             "prefix", "commands_enabled", "disabled_commands",
             "mention_reply_enabled",
             "button_roles_enabled", "reaction_roles_enabled",
-            "welcome_enabled", "mention_message",
+            "welcome_enabled", "mention_message", "mention_channel_id",
             "welcome_channel_id", "welcome_title", "welcome_description",
             "welcome_color", "welcome_image_url",
             "farewell_enabled", "farewell_channel_id", "farewell_title",

@@ -13,6 +13,9 @@ Todas as mudanças relevantes deste projeto são registradas aqui, seguindo
   gerenciar mensagens/servidor (erro claro sem permissão; DM recusada).
   Domínio puro em `bot/embed_command.py`, testes em
   `tests/test_embed_command.py`.
+- Anti-spam de menção (Sr. Cléo): em servidor, a Sophia só responde a
+  menção no canal `mention_channel_id` da config do servidor (editável
+  via `PUT /api/guilds/<id>/config`); padrão sem canal = silêncio.
 - Toggle de comandos por servidor: catálogo real (`bot/commands.py`:
   ping/status/help/embed), `GET|PUT /api/guilds/<id>/commands`
   (sessão+CSRF+RBAC por `guild_id`), `disabled_commands` persistido na

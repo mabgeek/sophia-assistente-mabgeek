@@ -242,6 +242,7 @@ def build_client(
                         permissions and permissions.manage_messages),
                     author_can_manage_guild=bool(
                         permissions and permissions.manage_guild),
+                    channel_id=message.channel.id,
                 ),
                 guild_count=len(self.guilds),
                 latency_ms=self.latency * 1000 if self.latency == self.latency else None,
