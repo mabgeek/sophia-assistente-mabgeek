@@ -89,6 +89,11 @@ cliente existente), testes em `tests/test_patch_notes.py`.
 ### 2026-12-16 — Front-end 0.8.1: tela do cliente sem dados internos
 
 - Correção PATCH 0.8.1: removidos dados internos da tela do cliente; rodapé público só com `Sophia v0.8.1 · build sophia-assistente-alpha-build-0.8.1`. Breadcrumb, patch notes e pipeline seguem apenas nos documentos internos. Publicar primeiro em DEV com URL para conferência.
+### 2026-12-16 — Patch notes DEV da baseline até o PR nº 49 (Interno)
+
+- Documento `docs/patch-notes-dev.md` registrado no Git a pedido do Sr. Cléo: baseline `develop` até o PR nº 49 (commit `5b2fab1`) com front/UX, back-end/bot e infra/ambientes, limitações e critérios de aceite.
+- Impacto: geração da baseline DEV/pessoal passa a ter documento único de referência.
+
 
 ### 2026-12-16 — Referência oficial das telas registrada (Interno)
 

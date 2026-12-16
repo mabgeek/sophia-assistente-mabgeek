@@ -10,6 +10,11 @@ Todas as mudanças relevantes deste projeto são registradas aqui, seguindo
 - Front-end 0.8.1 (PATCH): tela do cliente sem dados internos; rodapé público enxuto `Sophia v0.8.1 · build sophia-assistente-alpha-build-0.8.1` (código injetado pela pipeline na meta `sophia-build`). Breadcrumb, patch notes e detalhes de pipeline ficam só nos documentos internos.
 
 ### Adicionado
+- `docs/patch-notes-dev.md` (pedido do Sr. Cléo em 2026-12-16):
+  patch notes DEV da baseline `develop` até o PR nº 49 (commit
+  `5b2fab1`), consolidando front/UX (Rebeca), back-end/bot (Dohko) e
+  infra/ambientes (Paulo), com limitações conhecidas e critérios de
+  aceite da baseline DEV. Ligado em `docs/README.md`.
 - `docs/referencia-oficial-telas.md`: conferência do PR nº 47 contra a
   versão acumulativa das telas (referência oficial), divergências
   registradas e critério de pronto de tst/hml.
