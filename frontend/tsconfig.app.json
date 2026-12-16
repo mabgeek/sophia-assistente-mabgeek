@@ -8,5 +8,5 @@
     "outDir": "dist/app",
     "rootDir": "src"
   },
-  "include": ["src/app.ts", "src/api.ts", "src/index.ts"]
+  "include": ["src/app.ts", "src/api.ts", "src/index.ts", "src/panels.ts"]
 }

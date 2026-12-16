@@ -34,6 +34,11 @@ import {
   type VisaoGeralData,
 } from "./api.js";
 import type { PanelGuild, ReactionRoleMode } from "./index.js";
+import {
+  DAILY_REWARD, NOTIFICATION_OPTIONS, SHOP_ITEMS, buyItem, claimDaily,
+  nextOnboardingStep, onboardingCanFinish, shipScore, sortFavoritesFirst,
+  visibleModuleIds, type OnboardingStep,
+} from "./panels.js";
 
 const api = new SophiaApi();
 
@@ -69,6 +74,16 @@ interface DemoState {
   tickets: Array<{ title: string; status: string }>;
   welcome: string;
   toggles: Record<string, boolean>;
+  stars: number;
+  dailyClaimed: boolean;
+  ownedItems: string[];
+  notifications: Set<string>;
+  connectedAccounts: Record<string, boolean>;
+  profile: { layout: string; background: string; preset: string; mascot: string };
+  shipOverrides: Record<string, number>;
+  reputations: Array<{ user: string; points: number }>;
+  apiKeys: Array<{ name: string; masked: string }>;
+  onboardingDone: boolean;
 }
 
 const state = {
@@ -91,6 +106,19 @@ const state = {
     ],
     welcome: "Bem-vindo(a), {membro}! 🎉 Pegue seus cargos em #pegar-cargos.",
     toggles: {},
+    stars: 850,
+    dailyClaimed: false,
+    ownedItems: ["ins-estrela"],
+    notifications: new Set(["novidades", "status"]),
+    connectedAccounts: { twitch: false, youtube: false },
+    profile: { layout: "Clássico", background: "Padrão Sophia", preset: "Nenhuma", mascot: "Corujinha" },
+    shipOverrides: {},
+    reputations: [
+      { user: "@membro-exemplo", points: 42 },
+      { user: "@ajudante", points: 37 },
+    ],
+    apiKeys: [],
+    onboardingDone: false,
   } as DemoState,
 };
 
@@ -227,15 +255,19 @@ const favoriteGuilds = new Set<string>();
 
 function chooseServer(): void {
   const list = $("#serverList");
+  const banner = state.mode === "demo" && state.demo.onboardingDone
+    ? `<div class="casa-banner"><span>🏠 Você já está na <strong>Casa da Sophia</strong>!</span></div>`
+    : `<div class="casa-banner"><span>🏠 Você ainda não está na <strong>Casa da Sophia</strong>! Entre para novidades, ajuda e eventos.</span>
+       <button class="btn btn-pink" id="casaEnter">Entrar</button></div>`;
   const configurable = state.guilds.filter((g) => g.sophia_present).length;
   if (!state.guilds.length) {
-    list.innerHTML = `<p>Você ainda não administra nenhum servidor. Convide a Sophia para um servidor seu para começar.</p>`;
+    list.innerHTML = banner + `<p>Você ainda não administra nenhum servidor. Convide a Sophia para um servidor seu para começar.</p>`;
   } else {
     // Cards em 2 colunas: ícone, nome, papel, favorito e ação — referência
     // visual enviada pela Rebeca, com identidade própria da Sophia.
-    list.innerHTML = `
+    list.innerHTML = banner + `
       <p class="server-count">${configurable} servidor(es) configurável(is) de ${state.guilds.length} no total</p>
-      <div class="server-grid">${state.guilds.map((guild) => `
+      <div class="server-grid">${sortFavoritesFirst(state.guilds, favoriteGuilds).map((guild) => `
         <article class="server-card">
           <button class="fav-star" data-favorite-guild="${esc(guild.id)}"
             aria-label="Favoritar ${esc(guild.name)}" aria-pressed="${favoriteGuilds.has(guild.id)}">${favoriteGuilds.has(guild.id) ? "★" : "☆"}</button>
@@ -248,6 +280,10 @@ function chooseServer(): void {
         </article>`).join("")}</div>`;
   }
   $("#serverModal").hidden = false;
+  document.querySelector("#casaEnter")?.addEventListener("click", () => {
+    $("#serverModal").hidden = true;
+    openOnboarding();
+  });
 }
 
 async function enterGuild(guildId: string): Promise<void> {
@@ -345,26 +381,310 @@ const EXTRA_SECTIONS: Array<{ title: string; items: Array<[string, string, strin
 ];
 
 function renderSideMenu(): void {
-  const modules = MODULES.map(
-    (m) => `<button data-module="${m.id}" class="${m.id === state.currentModule ? "active" : ""}">${m.icon} ${esc(m.label)}</button>`,
-  ).join("");
+  const guild = state.guilds.find((g) => g.id === state.selectedGuildId);
+  const canManage = state.mode === "demo" || (guild?.can_manage ?? false);
+  const visible = visibleModuleIds(
+    MODULES.map((m) => m.id),
+    state.mode === "auth" ? (state.bootstrap?.modules ?? null) : null,
+    canManage,
+  );
+  const modules = visible.map(({ id, comingSoon }) => {
+    const m = MODULES.find((x) => x.id === id);
+    if (!m) return "";
+    return `<button data-module="${m.id}" class="${m.id === state.currentModule ? "active" : ""}">${m.icon} ${esc(m.label)}${comingSoon ? ' <span class="badge-soon">em breve</span>' : ""}</button>`;
+  }).join("");
   const extras = EXTRA_SECTIONS.map((section) => `
     <p class="side-section">${esc(section.title)}</p>
     ${section.items.map(([id, icon, label]) =>
-      `<button data-extra="${id}">${icon} ${esc(label)}</button>`).join("")}`).join("");
+      `<button data-extra="${id}">${icon} ${esc(label)}${["notificacoes", "insignias", "colecoes"].includes(id) ? ' <span class="badge-new">NOVO!</span>' : ""}</button>`).join("")}`).join("");
   $("#sideMenu").innerHTML = modules + extras;
+}
+
+const EXTRA_LABELS: Record<string, string> = Object.fromEntries(
+  EXTRA_SECTIONS.flatMap((sec) => sec.items.map(([id, , label]) => [id, label])),
+);
+
+function shopGrid(kind?: string): string {
+  const items = SHOP_ITEMS.filter((i) => !kind || i.kind === kind);
+  return `<p class="subtitle">⭐ Saldo: <strong>${state.demo.stars} Estrelas</strong> (demonstração)</p>
+    <div class="panel-grid">${items.map((item) => `
+      <article class="card"><h3>${item.icon} ${esc(item.name)}</h3>
+      <p class="price">${item.price} ⭐</p>
+      ${state.demo.ownedItems.includes(item.id)
+        ? `<button class="btn btn-ghost" disabled>Já é seu ✅</button>`
+        : `<button class="btn btn-pink" data-buy-item="${item.id}">Comprar</button>`}
+      </article>`).join("")}</div>`;
+}
+
+function extraDemoView(id: string): string {
+  const d = state.demo;
+  switch (id) {
+    case "sophia-de-bolso":
+      return `<h2>📱 Sophia de Bolso</h2><p class="subtitle">🧪 Demonstração — comandos fora do servidor.</p>
+        <div class="cards">${COMMANDS.map(([c, desc]) => `<article class="card"><h3>${esc(c)}</h3><p>${esc(desc)}</p></article>`).join("")}</div>`;
+    case "lojinha":
+      return `<h2>🛍️ Lojinha de Estrelas</h2>${shopGrid()}`;
+    case "recompensa-diaria":
+      return `<h2>🎁 Recompensa diária</h2><p class="subtitle">🧪 Demonstração.</p>
+        <article class="card"><p class="metric">+${DAILY_REWARD} ⭐</p>
+        <p>Saldo atual: <strong>${d.stars} Estrelas</strong></p>
+        <button class="btn btn-pink" id="claimDaily" ${d.dailyClaimed ? "disabled" : ""}>${d.dailyClaimed ? "Resgatado hoje ✅" : "Resgatar recompensa"}</button></article>`;
+    case "notificacoes":
+      return `<h2>🔔 Notificações</h2><p class="subtitle">🧪 Demonstração — escolha o que quer receber.</p>
+        <div class="panel-grid">${NOTIFICATION_OPTIONS.map(([key, icon, label]) => `
+          <article class="card"><h3>${icon} ${esc(label)}</h3>
+          ${demoSwitch(`notif-${key}`, "Receber avisos", d.notifications.has(key) ? "Ativado" : "Desativado")}</article>`).join("")}</div>`;
+    case "layout-perfil":
+    case "background-perfil":
+    case "predefinicoes-perfil": {
+      const field = id === "layout-perfil" ? "layout" : id === "background-perfil" ? "background" : "preset";
+      const options = field === "layout" ? ["Clássico", "Compacto", "Vitrine"]
+        : field === "background" ? ["Padrão Sophia", "Galáxia Violeta", "Biblioteca da Sophia"]
+        : ["Nenhuma", "Geek", "Sonhadora", "Minimalista"];
+      return `<h2>${esc(EXTRA_LABELS[id] ?? id)}</h2><p class="subtitle">🧪 Demonstração.</p>
+        <div class="panel-grid"><article class="card"><h3>Escolher</h3>
+          <label>Opção</label><select class="inline" id="profileChoice">
+          ${options.map((o) => `<option ${d.profile[field] === o ? "selected" : ""}>${esc(o)}</option>`).join("")}</select>
+          <button class="btn btn-pink" id="saveProfileChoice">Salvar</button></article>
+          <article class="card"><h3>Prévia do perfil</h3><div class="embed">
+          <span class="tag">Sophia · perfil</span><h3>👋 Rebeca</h3>
+          <p>Layout: ${esc(d.profile.layout)} · Fundo: ${esc(d.profile.background)} · Predefinição: ${esc(d.profile.preset)}</p>
+          <p>⭐ ${d.stars} Estrelas · ${d.ownedItems.length} item(ns)</p></div></article></div>`;
+    }
+    case "insignias":
+      return `<h2>🏅 Insígnias</h2>${shopGrid("insignia")}`;
+    case "colecoes":
+      return `<h2>🧺 Coleções</h2>${shopGrid("colecao")}`;
+    case "lojinha-itens":
+      return `<h2>🧸 Lojinha de itens</h2>${shopGrid("item")}`;
+    case "mascotes":
+      return `<h2>🦉 Mascotes da Sophia</h2><p class="subtitle">🧪 Demonstração. Mascote atual: <strong>${esc(d.profile.mascot)}</strong></p>${shopGrid("mascote")}`;
+    case "par-ideal":
+      return `<h2>💞 Par ideal</h2><p class="subtitle">🧪 Demonstração — comando /ship.</p>
+        <article class="card"><label>Primeira pessoa</label><input type="text" id="shipA" placeholder="@alguem">
+        <label>Segunda pessoa</label><input type="text" id="shipB" placeholder="@outra-pessoa">
+        <label>Valor personalizado (opcional, 0–100)</label><input type="text" id="shipValue" placeholder="Ex.: 100">
+        <button class="btn btn-pink" id="shipCalc">Calcular 💞</button>
+        <p class="metric" id="shipResult"></p></article>`;
+    case "reputacoes":
+      return `<h2>⭐ Reputações</h2><p class="subtitle">🧪 Demonstração.</p>
+        <article class="card"><table><tr><th>Membro</th><th>Pontos</th><th></th></tr>
+        ${d.reputations.map((r, i) => `<tr><td>${esc(r.user)}</td><td>${r.points}</td>
+          <td><button class="btn btn-ghost" data-rep-up="${i}">+1 ⭐</button></td></tr>`).join("")}
+        </table></article>`;
+    case "chaves-api":
+      return `<h2>🔑 Chaves de API</h2><p class="subtitle">🧪 Demonstração — nenhuma chave real é gerada aqui.</p>
+        <article class="card"><label>Nome da chave</label><input type="text" id="apiKeyName" placeholder="Ex.: meu-bot">
+        <button class="btn btn-pink" id="apiKeyCreate">Gerar chave de demonstração</button>
+        ${d.apiKeys.map((k) => `<div class="row" style="background:#f6efff"><span>🔑 ${esc(k.name)}<small>${esc(k.masked)}</small></span></div>`).join("")}
+        <p><small>Com back-end, chaves reais serão mostradas uma única vez e guardadas só como hash.</small></p></article>`;
+    case "diretrizes":
+      return `<h2>📜 Diretrizes da comunidade</h2><article class="card">
+        <ol><li>Respeite todas as pessoas da comunidade.</li>
+        <li>Sem spam, flood ou divulgação sem permissão da equipe.</li>
+        <li>Sem conteúdo inadequado, discurso de ódio ou links falsos.</li>
+        <li>Use os canais certos e leia as regras de cada servidor.</li></ol>
+        <button class="btn btn-pink" data-demo-toast="Diretrizes aceitas (demonstração) ✅">Li e concordo</button></article>`;
+    default:
+      return `<h2>${esc(EXTRA_LABELS[id] ?? id)}</h2><p class="subtitle">🧪 Demonstração.</p>`;
+  }
+}
+
+function bindExtra(id: string): void {
+  document.querySelectorAll<HTMLButtonElement>("[data-buy-item]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const result = buyItem(state.demo.stars, state.demo.ownedItems, btn.dataset.buyItem ?? "");
+      state.demo.stars = result.balance;
+      state.demo.ownedItems = result.owned;
+      toast(result.message);
+      openExtra(id, EXTRA_LABELS[id] ?? id);
+    });
+  });
+  document.querySelectorAll<HTMLInputElement>("[data-demo-toggle]").forEach((input) => {
+    input.addEventListener("change", () => {
+      const key = input.dataset.demoToggle ?? "";
+      state.demo.toggles[key] = input.checked;
+      if (key.startsWith("notif-")) {
+        const notif = key.slice(6);
+        if (input.checked) state.demo.notifications.add(notif);
+        else state.demo.notifications.delete(notif);
+      }
+      toast(input.checked ? "Ativado ✅" : "Desativado");
+    });
+  });
+  document.querySelectorAll<HTMLButtonElement>("[data-demo-toast]").forEach((btn) => {
+    btn.addEventListener("click", () => toast(btn.dataset.demoToast ?? ""));
+  });
+  document.querySelector("#claimDaily")?.addEventListener("click", () => {
+    const result = claimDaily(state.demo.stars, state.demo.dailyClaimed);
+    state.demo.stars = result.balance;
+    state.demo.dailyClaimed = result.claimed;
+    toast(result.message);
+    openExtra(id, EXTRA_LABELS[id] ?? id);
+  });
+  document.querySelector("#saveProfileChoice")?.addEventListener("click", () => {
+    const value = $<HTMLSelectElement>("#profileChoice").value;
+    if (id === "layout-perfil") state.demo.profile.layout = value;
+    if (id === "background-perfil") state.demo.profile.background = value;
+    if (id === "predefinicoes-perfil") state.demo.profile.preset = value;
+    toast("Perfil atualizado (demonstração) ✅");
+    openExtra(id, EXTRA_LABELS[id] ?? id);
+  });
+  document.querySelector("#shipCalc")?.addEventListener("click", () => {
+    const a = $<HTMLInputElement>("#shipA").value.trim();
+    const b = $<HTMLInputElement>("#shipB").value.trim();
+    const raw = $<HTMLInputElement>("#shipValue").value.trim();
+    if (!a || !b) { toast("Informe as duas pessoas."); return; }
+    const key = [a.toLowerCase(), b.toLowerCase()].sort().join("+");
+    if (raw) state.demo.shipOverrides[key] = Number(raw);
+    $("#shipResult").textContent = `${shipScore(a, b, state.demo.shipOverrides)}% 💞`;
+  });
+  document.querySelectorAll<HTMLButtonElement>("[data-rep-up]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const rep = state.demo.reputations[Number(btn.dataset.repUp)];
+      if (rep) rep.points += 1;
+      openExtra(id, EXTRA_LABELS[id] ?? id);
+    });
+  });
+  document.querySelector("#apiKeyCreate")?.addEventListener("click", () => {
+    const name = $<HTMLInputElement>("#apiKeyName").value.trim() || "minha-chave";
+    state.demo.apiKeys.push({ name, masked: "sophia_demo_••••••••" });
+    toast("Chave de demonstração gerada 🔑");
+    openExtra(id, EXTRA_LABELS[id] ?? id);
+  });
 }
 
 function openExtra(id: string, label: string): void {
   if (id === "seus-servidores") { chooseServer(); return; }
   if (id === "premium-pessoal") { void openModule("plano"); return; }
   renderSideMenu();
+  if (state.mode === "demo") {
+    $("#workspace").innerHTML = extraDemoView(id);
+    bindExtra(id);
+    return;
+  }
+  // Com back-end e sem endpoint desta seção: vazio honesto, somente leitura.
   $("#workspace").innerHTML = `<h2>${esc(label)}</h2>
     <p class="subtitle">Em breve na Sophia, com identidade própria.</p>
-    <article class="card"><h3>🚧 Em construção</h3>
-    <p>Esta seção faz parte do plano de funcionalidades (matriz em
-    docs/frontend-telas-sophia.md), priorizada depois do núcleo vendável
-    de janeiro. Nenhum dado fictício é exibido aqui.</p></article>`;
+    <article class="card"><h3>🚧 Aguardando back-end</h3>
+    <p>Esta seção está na matriz de funcionalidades e ainda não tem endpoint
+    por guild_id. Nenhum dado fictício é exibido como real; quando o
+    back-end liberar, ela abre aqui com os dados da sua conta.</p>
+    <button class="btn btn-ghost" disabled>Somente leitura</button></article>`;
+}
+
+/* ---------------- Onboarding da Casa da Sophia ---------------- */
+
+let onboardingStep: OnboardingStep = "convite";
+let onboardingRulesRead = false;
+
+function openOnboarding(): void {
+  onboardingStep = "convite";
+  onboardingRulesRead = false;
+  renderOnboarding();
+  $("#onboardingModal").hidden = false;
+}
+
+function renderOnboarding(): void {
+  const demo = state.mode === "demo";
+  const body = $("#onboardingBody");
+  const note = demo ? `<p class="subtitle">🧪 Demonstração — nenhum dado real.</p>` : "";
+  const next = (label: string, disabled = false): string =>
+    `<div class="onboarding-actions"><button class="btn btn-ghost" id="onbBack">Voltar</button>
+     <button class="btn btn-discord" id="onbNext" ${disabled ? "disabled" : ""}>${label}</button></div>`;
+  switch (onboardingStep) {
+    case "convite":
+      body.innerHTML = `<h2>🏠 Casa da Sophia</h2>${note}
+        <p>A Sophia convidou você para a comunidade oficial: novidades, ajuda,
+        eventos e bastidores do projeto.</p>
+        ${demo ? `<p>🟢 342 online · 👥 1.284 membros (exemplo)</p>`
+               : `<p>Os números reais da comunidade virão do back-end.</p>`}
+        ${next("Aceitar convite →")}`;
+      break;
+    case "contas":
+      body.innerHTML = `<h2>Conecte suas contas</h2>${note}
+        <p>Opcional: vincule contas externas para cargos e avisos.</p>
+        ${[["twitch", "🟣 Twitch"], ["youtube", "🔴 YouTube"]].map(([key, label]) => `
+          <div class="row" style="background:#f6efff"><span>${label}
+          <small>${demo && state.demo.connectedAccounts[key] ? "Conectado ✅" : "Não conectado"}</small></span>
+          <button class="btn btn-ghost" data-connect-account="${key}" ${demo ? "" : "disabled"}>
+          ${demo && state.demo.connectedAccounts[key] ? "Desconectar" : "Conectar"}</button></div>`).join("")}
+        ${demo ? "" : `<p><small>Com back-end, a conexão abrirá o fluxo oficial de cada plataforma.</small></p>`}
+        ${next("Próximo →")}`;
+      break;
+    case "avisos":
+      body.innerHTML = `<h2>Esteja por dentro ✨</h2>${note}
+        <p>Escolha todas as opções que se aplicam.</p>
+        <div class="panel-grid">${NOTIFICATION_OPTIONS.map(([key, icon, label]) => `
+          <article class="card"><h3>${icon} ${esc(label)}</h3>
+          <label class="switch"><input type="checkbox" data-onb-notif="${key}"
+            ${demo && state.demo.notifications.has(key) ? "checked" : ""} ${demo ? "" : "disabled"}><span></span></label></article>`).join("")}</div>
+        ${next("Próximo →")}`;
+      break;
+    case "regras":
+      body.innerHTML = `<h2>Regras da Casa 📜</h2>${note}
+        <article class="card"><ol>
+        <li>Respeite todas as pessoas; lembre que do outro lado há uma pessoa.</li>
+        <li>Sem spam, flood ou divulgação sem permissão da equipe.</li>
+        <li>Sem conteúdo inadequado, ódio, assédio ou links falsos.</li>
+        <li>Evite CAIXA ALTA desnecessária e use os canais certos.</li></ol>
+        <label><input type="checkbox" id="onbRules" ${onboardingRulesRead ? "checked" : ""}>
+        Li e concordo com as regras</label></article>
+        ${next("Terminar 🎉", !onboardingCanFinish(onboardingRulesRead))}`;
+      break;
+    case "boas-vindas": {
+      const avisos = demo ? state.demo.notifications.size : 0;
+      const contas = demo
+        ? Object.entries(state.demo.connectedAccounts).filter(([, v]) => v).map(([k]) => k).join(", ") || "nenhuma"
+        : "—";
+      body.innerHTML = `<h2>Bem-vindo(a) à Casa da Sophia! 🦉</h2>${note}
+        <p>Resumo: contas conectadas <strong>${esc(contas)}</strong> ·
+        ${avisos} aviso(s) escolhido(s) · regras aceitas ✅</p>
+        <div class="embed"><span class="tag">Sophia · BOT</span>
+        <h3>👋 Que bom te ver por aqui!</h3>
+        <p>Leia as <strong>#regras</strong>, tire dúvidas no <strong>#faq</strong>,
+        peça ajuda em <strong>#suporte</strong>, acompanhe <strong>#status</strong> e
+        <strong>#novidades</strong>, sugira ideias em <strong>#sugestoes-e-bugs</strong>
+        e compartilhe sua arte em <strong>#fan-art</strong>.</p>
+        <p>Comandos em destaque: <strong>/limpar</strong> · <strong>/ship</strong> · <strong>/ajuda</strong></p></div>
+        <div class="onboarding-actions"><span></span>
+        <button class="btn btn-pink" id="onbFinish">Concluir</button></div>`;
+      break;
+    }
+  }
+  document.querySelector("#onbBack")?.addEventListener("click", () => {
+    const steps: OnboardingStep[] = ["convite", "contas", "avisos", "regras", "boas-vindas"];
+    onboardingStep = steps[Math.max(0, steps.indexOf(onboardingStep) - 1)] ?? "convite";
+    renderOnboarding();
+  });
+  document.querySelector("#onbNext")?.addEventListener("click", () => {
+    onboardingStep = nextOnboardingStep(onboardingStep);
+    renderOnboarding();
+  });
+  document.querySelector("#onbFinish")?.addEventListener("click", () => {
+    if (state.mode === "demo") state.demo.onboardingDone = true;
+    $("#onboardingModal").hidden = true;
+    toast("Você já está na Casa da Sophia! 🏠");
+    chooseServer();
+  });
+  document.querySelectorAll<HTMLButtonElement>("[data-connect-account]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const key = btn.dataset.connectAccount ?? "";
+      state.demo.connectedAccounts[key] = !state.demo.connectedAccounts[key];
+      renderOnboarding();
+    });
+  });
+  document.querySelectorAll<HTMLInputElement>("[data-onb-notif]").forEach((input) => {
+    input.addEventListener("change", () => {
+      const key = input.dataset.onbNotif ?? "";
+      if (input.checked) state.demo.notifications.add(key);
+      else state.demo.notifications.delete(key);
+    });
+  });
+  document.querySelector<HTMLInputElement>("#onbRules")?.addEventListener("change", (e) => {
+    onboardingRulesRead = (e.target as HTMLInputElement).checked;
+    renderOnboarding();
+  });
 }
 
 async function openModule(moduleId: ModuleId): Promise<void> {
@@ -392,7 +712,7 @@ async function openModule(moduleId: ModuleId): Promise<void> {
   workspace.innerHTML = `<h2>${esc(label)}</h2><p class="subtitle">Carregando dados do servidor…</p>`;
   try {
     const envelope = await api.module(state.selectedGuildId, moduleId);
-    state.readOnly = false;
+    state.readOnly = envelope.data === null;
     renderBreadcrumb(envelope.breadcrumb);
     workspace.innerHTML = realView(moduleId, envelope);
     bindReal(moduleId, envelope);
@@ -528,8 +848,67 @@ function realView<M extends ModuleId>(
         <article class="card"><p>Este servidor ainda não tem assinatura ativa.</p></article>
         <div class="panel-grid">${cards}</div>`;
     }
+    case "moderacao":
+    case "suporte":
+    case "conteudo":
+    case "voz":
+      return pendingModuleView(moduleId, label, envelope.reason);
     default:
       return emptyState(label, envelope.reason);
+  }
+}
+
+/** UI completa pronta para a API; sem endpoint, somente leitura honesto. */
+function pendingModuleView(moduleId: ModuleId, label: string, reason?: string): string {
+  const banner = `<p class="subtitle">🚧 ${esc(reason ?? "Módulo aguardando back-end por guild_id.")}</p>
+    <article class="card"><p><strong>Somente leitura:</strong> a tela está pronta e
+    os controles abaixo ficam desabilitados até o endpoint existir — nenhum
+    dado fictício é exibido como real.</p></article>`;
+  const dis = "disabled";
+  switch (moduleId) {
+    case "moderacao":
+      return `<h2>Moderação</h2>${banner}<div class="panel-grid">
+        <article class="card"><h3>Filtros</h3>
+          ${switchRow("antispam", "Filtro antispam", "Flood e mensagens repetidas.", false)}
+          ${switchRow("links", "Bloquear links suspeitos", "Fora da lista permitida.", false)}
+          <label>Palavras bloqueadas (uma por linha)</label>
+          <textarea rows="3" ${dis} placeholder="termo1&#10;termo2"></textarea>
+          <label>Silêncio padrão (minutos)</label><input type="text" ${dis} placeholder="10">
+          <button class="btn btn-pink" ${dis}>Salvar moderação</button></article>
+        <article class="card"><h3>Ações recentes</h3>
+          <p>Nenhuma ação real a exibir ainda. Com o endpoint, punições e
+          automod aparecem aqui e em Registros.</p></article></div>`;
+    case "suporte":
+      return `<h2>Suporte</h2>${banner}<div class="panel-grid">
+        <article class="card"><h3>Tickets</h3><p>Nenhum ticket real a exibir ainda.</p>
+          <label>Categoria</label><select class="inline" ${dis}>
+          <option>Dúvida</option><option>Problema técnico</option><option>Plano Premium</option></select>
+          <label>Prioridade</label><select class="inline" ${dis}>
+          <option>Normal</option><option>Alta</option><option>Urgente</option></select></article>
+        <article class="card"><h3>Abrir ticket</h3>
+          <label>Assunto</label><input type="text" ${dis} placeholder="Descreva o problema">
+          <label>Detalhes</label><textarea rows="3" ${dis}></textarea>
+          <button class="btn btn-pink" ${dis}>Abrir ticket</button></article></div>`;
+    case "conteudo":
+      return `<h2>Conteúdo</h2>${banner}<div class="panel-grid">
+        <article class="card"><h3>Nova mensagem programada</h3>
+          <label>Título</label><input type="text" ${dis} placeholder="Ex.: Live hoje às 20h!">
+          <label>Texto</label><textarea rows="4" ${dis}></textarea>
+          <label>Canal</label><select class="inline" ${dis}><option>#anuncios</option></select>
+          <label>Data e hora</label><input type="text" ${dis} placeholder="2027-01-10 20:00">
+          <button class="btn btn-pink" ${dis}>Programar envio</button></article>
+        <article class="card"><h3>Prévia</h3><div class="embed"><span class="tag">Sophia · BOT</span>
+          <h3>Seu título aqui</h3><p>O anúncio aparece nesta prévia.</p></div></article></div>`;
+    case "voz":
+      return `<h2>Voz</h2>${banner}<div class="panel-grid">
+        <article class="card"><h3>Salas temporárias</h3>
+          ${switchRow("temp_voice", "Criar sala ao entrar", "Sala própria que some ao esvaziar.", false)}
+          <label>Limite padrão de membros</label><input type="text" ${dis} placeholder="0 = sem limite">
+          <button class="btn btn-pink" ${dis}>Salvar voz</button></article>
+        <article class="card"><h3>Estatísticas de voz</h3>
+          <p>Sem dados reais ainda; tempo em voz e salas ativas virão do endpoint.</p></article></div>`;
+    default:
+      return emptyState(label, reason);
   }
 }
 
@@ -677,6 +1056,9 @@ function demoView(moduleId: ModuleId): string {
           ${demoSwitch("antispam", "Filtro antispam", "Detecta flood e mensagens repetidas.")}
           ${demoSwitch("links", "Bloquear links suspeitos", "Remove links fora da lista permitida.")}
           ${demoSwitch("words", "Palavras bloqueadas", "12 termos configurados.")}
+          <label>Adicionar palavra bloqueada</label><input type="text" id="blockedWord" placeholder="termo">
+          <label>Silêncio padrão (minutos)</label><input type="text" id="muteMinutes" placeholder="10">
+          <button class="btn btn-pink" data-demo-toast="Moderação salva (demonstração) ✅">Salvar moderação</button>
         </article>
         <article class="card"><h3>Ações recentes</h3>
           <div class="row" style="background:#ffe3f4"><span>⚠️ @tech_user — spam detectado<small>hoje, 14:32 · AutoMod</small></span></div>
@@ -697,6 +1079,10 @@ function demoView(moduleId: ModuleId): string {
           ${tickets.map((t) => `<div class="row" style="background:#f6efff"><span>🎟️ ${esc(t.title)}<small>${esc(t.status)}</small></span></div>`).join("")}
         </article>
         <article class="card"><h3>Abrir ticket de teste</h3>
+          <label>Categoria</label><select class="inline" id="ticketCategory">
+          <option>Dúvida</option><option>Problema técnico</option><option>Plano Premium</option></select>
+          <label>Prioridade</label><select class="inline" id="ticketPriority">
+          <option>Normal</option><option>Alta</option><option>Urgente</option></select>
           <label>Assunto</label><input type="text" id="ticketTitle" placeholder="Descreva o problema">
           <button class="btn btn-pink" id="addTicket">Abrir ticket</button>
         </article></div>`;
@@ -706,6 +1092,8 @@ function demoView(moduleId: ModuleId): string {
         <article class="card"><h3>Nova mensagem programada</h3>
           <label>Título</label><input type="text" id="postTitle" placeholder="Ex.: Live hoje às 20h!">
           <label>Texto</label><textarea id="postBody" rows="4" placeholder="Escreva o anúncio…"></textarea>
+          <label>Canal</label><select class="inline" id="postChannel"><option>#anuncios</option><option>#novidades</option></select>
+          <label>Data e hora</label><input type="text" id="postWhen" placeholder="2027-01-10 20:00">
           <button class="btn btn-pink" data-demo-toast="Mensagem programada (demonstração) ✅">Programar envio</button>
         </article>
         <article class="card"><h3>Prévia</h3><div class="embed"><span class="tag">Sophia · BOT</span>
@@ -724,7 +1112,11 @@ function demoView(moduleId: ModuleId): string {
       return `<h2>Voz</h2>${note}<div class="panel-grid">
         <article class="card"><h3>🎙️ Sala principal</h3><p class="metric">23</p><p>membros conectados agora</p></article>
         <article class="card"><h3>🎮 Sala de jogos</h3><p class="metric">11</p><p>membros conectados agora</p></article>
-        <article class="card"><h3>⏱️ Tempo em voz (semana)</h3><p class="metric">412h</p><p>+18% vs. semana anterior</p></article></div>`;
+        <article class="card"><h3>⏱️ Tempo em voz (semana)</h3><p class="metric">412h</p><p>+18% vs. semana anterior</p></article>
+        <article class="card"><h3>Salas temporárias</h3>
+          ${demoSwitch("tempVoice", "Criar sala ao entrar", "Sala própria que some ao esvaziar.")}
+          <label>Limite padrão de membros</label><input type="text" placeholder="0 = sem limite">
+          <button class="btn btn-pink" data-demo-toast="Voz salva (demonstração) ✅">Salvar voz</button></article></div>`;
     case "registros":
       return `<h2>Registros</h2>${note}<article class="card">
         <table><tr><th>Quando</th><th>Quem</th><th>Ação</th></tr>
@@ -871,6 +1263,7 @@ function bindChrome(): void {
   $("#learnBtn").addEventListener("click", () =>
     document.getElementById("features")?.scrollIntoView({ behavior: "smooth" }));
   $("#closeServerModal").addEventListener("click", () => { $("#serverModal").hidden = true; });
+  $("#closeOnboarding").addEventListener("click", () => { $("#onboardingModal").hidden = true; });
   $("#serverList").addEventListener("click", (e) => {
     const target = e.target as HTMLElement;
     const enter = target.closest<HTMLElement>("[data-enter-guild]");

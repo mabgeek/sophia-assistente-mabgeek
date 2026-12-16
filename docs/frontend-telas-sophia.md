@@ -278,3 +278,49 @@ viabilidade no contrato `guild_id`):
    de referência pelas ilustrações oficiais.
 5. Mover os cards do Trello conforme o estado real (Kanban) e registrar
    decisões neste documento.
+
+### Leva de 2026-12-16 (madrugada) — onboarding, painéis e módulos prontos
+
+CI do PR nº 31 verificada verde nesta leva (Testes e verificações, Build
+da imagem Docker e SonarQube com sucesso; artefato zip da baseline
+pulado). Implementado no código TypeScript do repositório o que o
+protótipo/ambiente de teste já tinha validado:
+
+- **Onboarding da Casa da Sophia** a partir do banner na janela de
+  escolha de servidores: convite da comunidade, conectar contas externas
+  (Twitch/YouTube), cards de preferências de notificação (novidades,
+  status, ao vivo, coleções, sorteios, drops, bastidores, lojinha),
+  leitura e concordância obrigatória com as regras e boas-vindas com
+  resumo, guia de links (regras, FAQ, suporte, status, novidades,
+  sugestões/bugs, fan art) e comandos em destaque (`/limpar`, `/ship`,
+  `/ajuda`). Identidade e textos próprios, sem copiar a referência.
+- **Painéis Sonhos/Personalização/Miscelânea funcionais no modo
+  demonstração sinalizado** (só em memória): Lojinha de Estrelas com
+  saldo e compra, recompensa diária (+200, uma vez), notificações,
+  layout/background/predefinições de perfil com prévia, insígnias,
+  coleções, lojinha de itens, mascotes, par ideal (`/ship` com valor
+  editável), reputações, chaves de API de demonstração (mascaradas,
+  nenhuma chave real) e diretrizes. Com back-end e sem endpoint, cada
+  seção abre estado vazio honesto/somente leitura — sem inventar
+  endpoints nem métricas reais.
+- **Módulos `moderacao`, `suporte`, `conteudo` e `voz` com UI completa
+  pronta para a API**: formulários, listas e prévias; no modo
+  demonstração funcionam com dados de exemplo sinalizados e, com
+  back-end sem endpoint (`data: null`), a mesma tela abre somente
+  leitura com o motivo do servidor e controles desabilitados. Quando o
+  Dohko liberar os endpoints por `guild_id`, o front troca o vazio
+  pelos dados reais sem refazer a tela.
+- **Menu filtrado pelo acesso real do bootstrap**: sem `can_manage` no
+  servidor selecionado, só módulos de leitura da conta aparecem;
+  módulos `not_implemented` do catálogo ganham selo "em breve";
+  Notificações/Insígnias/Coleções ganham selo "NOVO!".
+- **Favorito de servidor**: favoritos sobem para o topo da janela de
+  escolha. A persistência no estado do servidor **não** foi feita porque
+  o contrato atual de `PUT /api/frontend/state` só aceita
+  `selected_guild_id`, `current_module_id`, `theme` e `locale` — falta o
+  back-end aceitar algo como `favorite_guild_ids`. Não inventamos campo
+  nem guardamos em `localStorage` (regra do Dohko); favorito segue só em
+  memória até o contrato ganhar o campo.
+- Lógica pura dos painéis em `frontend/src/panels.ts`, com testes em
+  `frontend/tests/panels.test.mjs` (compra/saldo, recompensa, ship,
+  onboarding, filtro do menu, favoritos).

@@ -49,12 +49,23 @@ somente leitura.
 - `tsconfig.json` — config existente (tipos, CommonJS); `tsconfig.app.json`
   compila o app do navegador (ESM) para `dist/app/`, que o `index.html`
   carrega como módulo. `dist/` e `node_modules/` ficam fora do Git.
-- `tests/api.test.mjs` — testes do cliente da API (CSRF, somente leitura).
+- `src/panels.ts` — lógica pura dos painéis da conta (Estrelas, perfil,
+  par ideal, onboarding) e do filtro do menu por acesso do bootstrap.
+- `tests/api.test.mjs` e `tests/panels.test.mjs` — testes do cliente da
+  API (CSRF, somente leitura) e dos painéis.
 
 Módulos com back-end (dados reais): Visão geral, Comunidade (cargos por
 reação), Segurança, Engajamento (boas-vindas), Registros e Conta. Plano
 mostra o catálogo aprovado sem assinatura ativa. Moderação, Suporte,
-Conteúdo e Voz mostram estado vazio/"em breve" com o motivo do back-end —
-nunca métrica fictícia como real. A matriz comparativa de funcionalidades
+Conteúdo e Voz têm UI completa pronta para a API: no modo demonstração
+funcionam com dados de exemplo sinalizados e, com back-end sem endpoint,
+abrem somente leitura com o motivo do servidor — nunca métrica fictícia
+como real. O mesmo vale para os painéis da conta (Estrelas da Sophia,
+Personalização e Comunidade) e para o onboarding da Casa da Sophia
+(convite, conectar contas, avisos, regras e boas-vindas), acessível pelo
+banner na janela de escolha de servidores. O menu lateral é filtrado
+pelo acesso real do bootstrap (`can_manage` e catálogo de módulos) e
+favoritos de servidor sobem para o topo da escolha (persistência aguarda
+campo no contrato de estado do servidor). A matriz comparativa de funcionalidades
 (referência Loritta × Sophia) e as prioridades estão em
 [`../docs/frontend-telas-sophia.md`](../docs/frontend-telas-sophia.md).
