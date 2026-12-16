@@ -95,7 +95,12 @@ processo: ninguém mergeia sem aprovação do Tech Leader.
     definitiva (`https://<dominio>/auth/discord/callback`) e ajustar
     `DISCORD_REDIRECT_URI`.
   - Manter o cookie de sessão `Secure` + `HttpOnly` + `SameSite=Lax`
-    (já implementado; `Secure` só é desligado para localhost).
+    (já implementado; `Secure` só é desligado para localhost). A sessão é
+    persistente no servidor (rolante, 7 dias); access/refresh token do
+    Discord ficam criptografados no registro, com hash de `session_id`/
+    CSRF — nunca em texto puro, navegador ou log. Estado/preferências
+    persistem no servidor; dado não salvo é perdido ao perder a sessão,
+    sem rascunho local recuperável.
   - Não expor a porta do painel (8000) nem as dos bancos/monitoramento
     direto na internet: só o proxy escuta publicamente; Prometheus,
     Grafana e bancos ficam em rede interna/`127.0.0.1`.

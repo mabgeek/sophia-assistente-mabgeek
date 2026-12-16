@@ -7,10 +7,14 @@ Rotas:
 - ``GET  /``                            tela do painel (login/servidores/config)
 - ``GET  /static/app.js|styles.css``    front-end simples (sem build)
 - ``GET  /auth/discord/login``          inicia SSO (identify + guilds)
-- ``GET  /auth/discord/callback``       conclui SSO e abre a sessão do painel
+- ``GET  /auth/discord/callback``       conclui SSO e abre a sessão persistente
+  do painel no servidor (validade rolante de 7 dias, refresh automático)
 - ``GET  /auth/me`` / ``GET /api/me``   usuário logado (+ CSRF no /api/me)
 - ``POST /auth/logout``                 encerra a sessão (exige CSRF)
-- ``GET  /api/frontend/bootstrap``      contrato do front (guilds+módulos)
+- ``GET  /api/frontend/bootstrap``      contrato do front (guilds+módulos+
+  breadcrumb+estado/preferências restaurados do usuário)
+- ``GET|PUT /api/frontend/state``       estado do usuário (servidor/módulo/
+  breadcrumb/tema/idioma; PUT exige CSRF)
 - ``GET  /api/guilds/<id>/modules/<m>`` dados reais do módulo (por guild_id)
 - ``GET  /api/guilds``                  servidores administráveis do usuário
 - ``GET  /api/guilds/<id>``             config + botões de cargo do servidor
@@ -35,9 +39,10 @@ Rotas:
 
 from __future__ import annotations
 
+import contextvars
 import hmac
-import secrets
 import json
+import secrets
 import time
 import urllib.parse
 from collections.abc import Callable
@@ -51,7 +56,8 @@ from ..bot.admin_users import (
 )
 from ..client import DiscordAPIError
 from ..sso.config import SESSION_COOKIE_NAME, STATE_COOKIE_NAME
-from ..sso.handlers import HttpResponse, begin_login_handler, me_handler
+from ..sso.domain import Session as SsoSession
+from ..sso.handlers import HttpResponse, begin_login_handler
 from ..sso.oauth import OAuthError
 from ..sso.service import SsoService
 from ..sso.session import InvalidSessionError, read_cookie
@@ -88,6 +94,13 @@ _SECURITY_HEADERS = {
 }
 
 
+# Cookie de sessão renovado (validade rolante) aguardando a resposta atual.
+# ContextVar: ThreadingHTTPServer atende cada requisição na sua thread.
+_RENEWED_COOKIE: contextvars.ContextVar[str | None] = contextvars.ContextVar(
+    "sophia_renewed_session_cookie", default=None
+)
+
+
 def _json(status: int, payload: dict, cookies: tuple[str, ...] = ()) -> HttpResponse:
     return HttpResponse(
         status=status,
@@ -116,7 +129,11 @@ class PanelApp:
     ) -> None:
         self._sso = sso_service
         self._panel = panel_service
-        self._sessions = session_store or PanelSessionStore()
+        sso_config = getattr(sso_service, "config", None)
+        self._sessions = session_store or PanelSessionStore(
+            secret=getattr(sso_config, "session_secret", ""),
+            ttl_seconds=getattr(sso_config, "session_ttl_seconds", 7 * 24 * 60 * 60),
+        )
         self._clock = clock
         self._metrics = metrics or MetricsRegistry(clock=clock)
         # Token opcional de coleta (SOPHIA_METRICS_TOKEN); vazio = sem token,
@@ -138,7 +155,20 @@ class PanelApp:
         path = parsed.path.rstrip("/") or "/"
         query = urllib.parse.parse_qs(parsed.query)
         started = time.monotonic()
-        response = self._handle(method.upper(), path, query, headers, body)
+        token = _RENEWED_COOKIE.set(None)
+        try:
+            response = self._handle(method.upper(), path, query, headers, body)
+            renewed = _RENEWED_COOKIE.get()
+        finally:
+            _RENEWED_COOKIE.reset(token)
+        if renewed and not any(
+            cookie.startswith(f"{SESSION_COOKIE_NAME}=")
+            for cookie in response.set_cookies
+        ):
+            response = HttpResponse(
+                status=response.status, headers=response.headers, body=response.body,
+                set_cookies=(*response.set_cookies, renewed),
+            )
         if path not in ("/metrics", "/healthz"):
             self._metrics.record(
                 method, path, response.status, time.monotonic() - started
@@ -177,7 +207,7 @@ class PanelApp:
         if method == "GET" and path == "/auth/discord/callback":
             return self._callback(query, headers)
         if method == "GET" and path == "/auth/me":
-            return self._with_security(me_handler(self._sso, cookie_header=headers.get("cookie")))
+            return self._auth_me(headers)
         if method == "POST" and path == "/auth/logout":
             return self._logout(headers)
         if method == "GET" and path == "/api/me":
@@ -186,12 +216,37 @@ class PanelApp:
             session = self._require_session(headers)
             if isinstance(session, HttpResponse):
                 return session
-            payload = self._panel.frontend_bootstrap(session.access_token)
-            user = self._sso.current_user_or_none(
-                read_cookie(headers.get("cookie"), SESSION_COOKIE_NAME))
-            payload["user"] = user.to_dict() if user else None
+            payload = self._panel.frontend_bootstrap(
+                session.access_token, user_id=session.user_id
+            )
+            payload["user"] = session.user.to_dict()
             payload["csrf_token"] = session.csrf_token
+            payload["session"] = self._session_payload(session)
             return _json(200, payload)
+        if path == "/api/frontend/state" and method in ("GET", "PUT"):
+            session = self._require_session(headers)
+            if isinstance(session, HttpResponse):
+                return session
+            if method == "GET":
+                state = self._panel.frontend_state(
+                    session.access_token, session.user_id
+                )
+                return _json(200, {"state": state, "breadcrumb": state["breadcrumb"]})
+            csrf_error = self._check_csrf(session, headers)
+            if csrf_error:
+                return csrf_error
+            payload = self._json_body(body)
+            if isinstance(payload, HttpResponse):
+                return payload
+            state = self._panel.update_frontend_state(
+                session.access_token, session.user_id, payload
+            )
+            self._audit(headers, "frontend.state_updated", details={
+                "selected_guild_id": state["selected_guild_id"],
+                "current_module_id": state["current_module_id"],
+                "theme": state["theme"], "locale": state["locale"],
+            })
+            return _json(200, {"state": state, "breadcrumb": state["breadcrumb"]})
         if method == "GET" and path == "/api/guilds":
             session = self._require_session(headers)
             if isinstance(session, HttpResponse):
@@ -211,7 +266,8 @@ class PanelApp:
     # --- área privada do time ---------------------------------------------
     def _actor(self, headers) -> tuple[str, str]:
         user = self._sso.current_user_or_none(
-            read_cookie(headers.get("cookie"), SESSION_COOKIE_NAME)
+            read_cookie(headers.get("cookie"), SESSION_COOKIE_NAME),
+            now=int(self._clock()),
         )
         return (user.id, user.username) if user else ("", "")
 
@@ -455,13 +511,13 @@ class PanelApp:
         if isinstance(session, HttpResponse):
             return session
         if method == "GET" and len(parts) == 3:
-            return _json(200, self._panel.get_guild(session.access_token, guild_id))
+            return _json(200, self._panel.get_guild(
+                session.access_token, guild_id, user_id=session.user_id
+            ))
         if method == "GET" and len(parts) == 5 and parts[3] == "modules":
-            user = self._sso.current_user_or_none(
-                read_cookie(headers.get("cookie"), SESSION_COOKIE_NAME))
             return _json(200, self._panel.frontend_module(
                 session.access_token, guild_id, parts[4],
-                user=user.to_dict() if user else None))
+                user=session.user.to_dict(), user_id=session.user_id))
         if method == "GET" and len(parts) == 4 and parts[3] in ("channels", "roles"):
             if parts[3] == "channels":
                 return _json(200, {
@@ -565,31 +621,50 @@ class PanelApp:
     # --- autenticação ------------------------------------------------------
     def _callback(self, query, headers) -> HttpResponse:
         expected_state = read_cookie(headers.get("cookie"), STATE_COOKIE_NAME)
+        now = int(self._clock())
         try:
             result = self._sso.complete_login(
                 code=(query.get("code") or [None])[0],
                 state=(query.get("state") or [None])[0],
                 expected_state=expected_state,
+                now=now,
             )
         except OAuthError as exc:
             self._panel.record_audit("auth.login_failed",
                                      details={"error": str(exc)})
             return _json(400, {"error": str(exc)}, (self._sso.codec.clear_state_cookie(),))
-        now = int(self._clock())
-        expires_at = result.session.expires_at
-        if result.access_token_expires_in > 0:
-            expires_at = min(expires_at, now + result.access_token_expires_in)
+        # Novo login revoga a sessão anterior deste navegador (rotação).
+        previous = self._cookie_session(headers, allow_expired=True)
+        if previous is not None and previous.session_id != result.session.session_id:
+            self._sessions.delete(previous.session_id)
+        self._sessions.purge_expired(now=now)
+        # Sessão autoritativa no servidor: validade rolante de 7 dias a
+        # partir do login e de cada uso válido. O access token do Discord
+        # expira antes, mas é renovado pelo refresh token guardado
+        # criptografado — a sessão não cai junto com ele.
+        expires_at = now + self._sso.config.session_ttl_seconds
         self._sessions.create(
             session_id=result.session.session_id,
             user_id=result.user.id,
             access_token=result.access_token,
             expires_at=expires_at,
+            user=result.user,
+            issued_at=now,
+            refresh_token=result.refresh_token,
+            access_token_expires_at=(
+                now + result.access_token_expires_in
+                if result.access_token_expires_in > 0 else 0
+            ),
+            scopes=result.scopes,
         )
+        self._panel.ensure_frontend_state(result.user.id)
         self._panel.record_audit(
             "auth.login", actor_id=result.user.id,
             actor_name=result.user.username,
             details={"is_admin": self._panel.is_admin(result.user.id),
-                     "profile": "admin" if self._panel.is_admin(result.user.id) else ""},
+                     "profile": "admin" if self._panel.is_admin(result.user.id) else "",
+                     "session_persistent": self._sessions.persistent,
+                     "session_expires_at": expires_at},
         )
         return HttpResponse(
             status=302,
@@ -600,35 +675,128 @@ class PanelApp:
             ),
         )
 
-    def _require_session(self, headers) -> PanelSession | HttpResponse:
+    def _cookie_session(self, headers, *, allow_expired: bool = False):
         token = read_cookie(headers.get("cookie"), SESSION_COOKIE_NAME)
         try:
-            session = self._sso.current_session(token)
+            return self._sso.codec.decode(
+                token, now=int(self._clock()), allow_expired=allow_expired
+            )
         except InvalidSessionError:
+            return None
+
+    def _require_session(self, headers) -> PanelSession | HttpResponse:
+        now = int(self._clock())
+        cookie_session = self._cookie_session(headers, allow_expired=True)
+        if cookie_session is None:
             return _error(401, "Faça login com o Discord para continuar.")
-        panel_session = self._sessions.get(session.session_id, now=int(self._clock()))
-        if panel_session is None or panel_session.user_id != session.user.id:
+        if cookie_session.is_expired(now):
+            # Limpa o registro se ele também venceu; se outra aba renovou a
+            # mesma sessão, o registro válido é preservado.
+            self._sessions.get(cookie_session.session_id, now=now)
+            return _error(401, "Faça login com o Discord para continuar.")
+        session = self._sessions.get(cookie_session.session_id, now=now)
+        if session is None or session.user_id != cookie_session.user.id:
             return _error(401, "Sessão encerrada. Faça login com o Discord de novo.")
-        return panel_session
+        refreshed = self._ensure_fresh_tokens(session, now=now)
+        if isinstance(refreshed, HttpResponse):
+            return refreshed
+        # Uso válido rola a validade (7 dias) e renova o cookie junto.
+        if self._sessions.roll(session, now=now) or refreshed:
+            renewed = self._sso.codec.encode_session(
+                SsoSession(
+                    user=session.user,
+                    issued_at=session.issued_at or cookie_session.issued_at,
+                    expires_at=session.expires_at,
+                    session_id=session.session_id,
+                )
+            )
+            _RENEWED_COOKIE.set(
+                self._sso.codec.session_cookie(
+                    renewed, max_age=max(0, session.expires_at - now)
+                )
+            )
+        return session
+
+    def _ensure_fresh_tokens(
+        self, session: PanelSession, *, now: int
+    ) -> bool | HttpResponse:
+        """Renova access/refresh token vencido; True se renovou.
+
+        Refresh revogado/expirado encerra a sessão (401, novo login) sem
+        tocar em configurações. Falha transitória do Discord (429/5xx)
+        propaga como 502 e preserva a sessão para a próxima tentativa.
+        """
+        if not session.access_token_expired(now):
+            return False
+        if not session.refresh_token:
+            self._sessions.delete(session.session_id)
+            return _error(401, "Sessão encerrada. Faça login com o Discord de novo.")
+        try:
+            tokens = self._sso.refresh_tokens(session.refresh_token)
+        except DiscordAPIError as exc:
+            if exc.status in (400, 401):
+                self._sessions.delete(session.session_id)
+                self._panel.record_audit(
+                    "auth.session_revoked", actor_id=session.user_id,
+                    actor_name=session.username,
+                    details={"reason": "refresh_token_rejected"},
+                )
+                return _error(
+                    401, "Sessão encerrada. Faça login com o Discord de novo."
+                )
+            raise
+        except OAuthError:
+            self._sessions.delete(session.session_id)
+            return _error(401, "Sessão encerrada. Faça login com o Discord de novo.")
+        session.access_token = tokens.access_token
+        if tokens.refresh_token:
+            session.refresh_token = tokens.refresh_token
+        session.access_token_expires_at = (
+            now + tokens.expires_in if tokens.expires_in > 0 else 0
+        )
+        if tokens.scope:
+            session.scopes = tuple(tokens.scope.split())
+        self._sessions.save(session)
+        return True
+
+    def _session_payload(self, session: PanelSession) -> dict:
+        return {
+            "persistent": self._sessions.persistent,
+            "issued_at": session.issued_at,
+            "last_seen_at": session.last_seen_at,
+            "expires_at": session.expires_at,
+            "rolling_ttl_seconds": self._sso.config.session_ttl_seconds,
+        }
+
+    def _auth_me(self, headers) -> HttpResponse:
+        session = self._require_session(headers)
+        if isinstance(session, HttpResponse):
+            return _error(401, "Não autenticado.")
+        return _json(200, {
+            "user": session.user.to_dict(),
+            "session": self._session_payload(session),
+        })
 
     def _api_me(self, headers) -> HttpResponse:
         session = self._require_session(headers)
         if isinstance(session, HttpResponse):
             return session
-        user = self._sso.current_user_or_none(
-            read_cookie(headers.get("cookie"), SESSION_COOKIE_NAME)
-        )
         return _json(200, {
-            "user": user.to_dict() if user else None,
+            "user": session.user.to_dict(),
             "csrf_token": session.csrf_token,
             "is_admin": self._panel.is_admin(session.user_id),
             "invite_url": self._panel.invite_url(),
+            "session": self._session_payload(session),
         })
 
     def _logout(self, headers) -> HttpResponse:
         session = self._require_session(headers)
+        _RENEWED_COOKIE.set(None)  # logout nunca renova o cookie
         if isinstance(session, HttpResponse):
-            # Sem sessão válida, só limpa o cookie.
+            # Sem sessão válida: revoga o registro se houver e limpa o cookie.
+            cookie_session = self._cookie_session(headers, allow_expired=True)
+            if cookie_session is not None:
+                self._sessions.delete(cookie_session.session_id)
             return _json(200, {"ok": True}, (self._sso.codec.clear_session_cookie(),))
         csrf_error = self._check_csrf(session, headers)
         if csrf_error:

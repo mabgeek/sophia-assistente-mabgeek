@@ -9,8 +9,8 @@ escalabilidade. Para o padrão de código e processo, veja
 
 | Item | Valor |
 |---|---|
-| Versão do documento | 2.0 (15/12/2026) |
-| Baseline descrita | `develop` pós-PR nº 20 (monitoramento) |
+| Versão do documento | 2.1 (16/12/2026) |
+| Baseline descrita | `develop` pós-PR nº 32 + sessão persistente/estado do usuário |
 | Stack | Python 3.12 (back-end) · TypeScript (tipos/front) · Discord API v10 (REST + Gateway) |
 | Persistência | MongoDB + relacional (PostgreSQL/SQLite), JSON como fallback local |
 | Implantação | VM Ubuntu (systemd ou Docker Compose); hospedagem definitiva planejada |
@@ -140,9 +140,9 @@ mínimas (sem `Administrator`).
 
 | Atributo | Como a arquitetura responde hoje |
 |---|---|
-| Segurança | Segredos só por ambiente; sessão assinada HttpOnly; CSRF nas mutações; permissões mínimas no convite; varredura de segredos no CI |
+| Segurança | Segredos só por ambiente; sessão persistente no servidor (rolante, 7 dias) com cookie assinado HttpOnly; CSRF nas mutações; permissões mínimas no convite; varredura de segredos no CI |
 | Disponibilidade | Processo único com restart automático (systemd/Docker `unless-stopped`); fallback de intent de membros; JSON local se bancos não configurados |
-| Testabilidade | Domínio puro + transporte falso; suíte sem rede/token (95 testes) |
+| Testabilidade | Domínio puro + transporte falso; suíte sem rede/token |
 | Manutenibilidade | Camadas Ports & Adapters, módulos pequenos, docs no mesmo PR, Git Flow |
 | Observabilidade | Logs, `/healthz`, `/metrics` Prometheus e alertas |
 | Portabilidade | Python 3.12, stdlib no núcleo, Docker Compose, VM ou nuvem |
@@ -239,8 +239,8 @@ dependência manual e Value Objects (`EmojiRef`, `GuildConfig`).
 | Eventos de membros | `bot/member_events.py` | Decisão/embed de entrada e saída, variáveis, fallback de intent |
 | Convite | `bot/invite.py` | URL OAuth2 com permissões mínimas e explicação de cada uma |
 | Persistência | `bot/storage.py` | Fábrica Mongo/SQL/JSON/hybrid por ambiente |
-| SSO Discord | `sso/` | OAuth2 `identify`+`guilds`, sessão assinada, handlers |
-| Painel web | `panel/` | GUI pt-BR, API JSON, autorização por servidor, CSRF, `/healthz`, `/metrics` |
+| SSO Discord | `sso/` | OAuth2 `identify`+`guilds` (nunca `bot`), refresh token, sessão assinada |
+| Painel web | `panel/` | GUI pt-BR, API JSON, sessão persistente/rolante, breadcrumb, estado/preferências por usuário, autorização por servidor, CSRF, `/healthz`, `/metrics` |
 | MVP somente leitura | `mvp/` | `sync`: mensagens/anexos → arquivo organizado/Dropbox com manifest |
 | Gerador de embeds | `embed-generator/` | Builder visual, preview, webhook, templates, agendamento local, Components V2 |
 | Front-end de tipos | `frontend/` | Tipos TypeScript espelhando JSON/API |
@@ -261,11 +261,74 @@ permissões antes de atribuir/remover cargos.
 
 Servidor HTTP da stdlib, roteamento puro e testável sem sockets. Login é o
 OAuth2 do próprio Discord (a MabGeek nunca vê senha do usuário): escopos
-`identify`+`guilds`, `state` anti-CSRF assinado, cookie de sessão
-`HttpOnly`/`SameSite=Lax`/`Secure` (exceto localhost), token do usuário só
-na memória do processo. O painel lista apenas servidores onde o usuário é
+`identify`+`guilds` — **nunca `bot`** (convite é fluxo separado), `state`
+anti-CSRF assinado e cookie de sessão `HttpOnly`/`SameSite=Lax`/`Secure`
+(exceto localhost). O painel lista apenas servidores onde o usuário é
 dono/administrador/tem Gerenciar Servidor **e** a Sophia está presente;
 edição exige as duas condições (senão 403). Mutações exigem `X-CSRF-Token`.
+
+#### Especificação — autenticação, sessão persistente, breadcrumb e estado
+
+**Autenticação (SSO Discord).** `GET /auth/discord/login` redireciona ao
+Discord com `state` assinado; o callback valida o `state`, troca o `code`
+no back-end (Client Secret só no servidor), lê `/users/@me` e abre a
+sessão. A configuração recusa qualquer escopo fora de `identify`/`guilds`
+e exige `identify`; resposta de token com escopo fora disso também é
+recusada, inclusive no refresh.
+
+**Sessão persistente no servidor.** O estado autoritativo fica no backend
+configurado (`panel_sessions` em MongoDB/relacional ou seção do
+`registry.json` no fallback), não na memória do processo: reiniciar o
+painel **não desloga** o usuário. O cookie assinado carrega só usuário,
+`iat`/`exp` e `sid`; a chave do registro é o hash HMAC do `session_id` e
+access/refresh token do Discord são gravados **criptografados**
+(encrypt-then-MAC, chaves derivadas de `SOPHIA_SESSION_SECRET`, contexto
+amarrado à sessão) — nunca em texto puro, nunca no navegador/log. O token
+CSRF é derivado da sessão+segredo (só o hash é conferido), igual após
+reinícios. Novo login revoga a sessão anterior do navegador; logout e
+expiração apagam só o registro da sessão.
+
+**Validade rolante de 7 dias.** Cada uso válido rola `expires_at` para
+`agora + 7 dias` (`SOPHIA_SESSION_TTL_SECONDS`, padrão 604800) e renova o
+cookie junto, mantendo o usuário logado por todo o tempo útil de uso. O
+access token do Discord expira antes: vencido, o back-end usa o refresh
+token guardado para renovar access/refresh sem novo login. Refresh
+revogado/expirado encerra a sessão (`401`); falha transitória do Discord
+(429/5xx) responde `502` e preserva a sessão. Sete dias sem uso expiram a
+sessão: o acesso cai, mas configurações, cadastros e estado do usuário
+**não** são apagados.
+
+**Breadcrumb.** O back-end expõe a trilha de navegação pronta para o front
+renderizar — `Início > Painel de controle > <servidor> > <módulo>` — no
+bootstrap, no detalhe do servidor e no envelope de cada módulo. Cada item
+traz `id`, `label`, `path` (rota do front), `current` e, quando aplicável,
+`guild_id`/`module_id`. O front não monta a regra da trilha.
+
+**Estado e preferências por usuário.** Servidor selecionado, módulo atual,
+breadcrumb e preferências (tema `system`/`light`/`dark`; idioma
+`pt-BR`/`en-US`/`es-ES`) persistem no servidor em `panel_states`, chaveado
+por usuário e **separado da sessão**: sobrevivem a reinício, logout e
+expiração do token, e são restaurados no `GET /api/frontend/bootstrap`
+(ou `GET /api/frontend/state`). `PUT /api/frontend/state` (CSRF) valida
+módulo/tema/idioma e o RBAC por `guild_id` do servidor selecionado; navegar
+num módulo/detalhe de servidor também registra a posição atual. Se o
+servidor guardado não estiver mais acessível, a seleção é mantida salva,
+mas o breadcrumb volta ao painel sem expor nome de servidor sem acesso.
+
+**Persistência e perda do não salvo (regra do Dohko).** O servidor é a
+fonte da verdade: só persiste o que foi salvo explicitamente via API
+(configuração, estado/preferências). Se o cliente perder a sessão
+(expiração, logout, refresh revogado), **dados não salvos são perdidos** —
+não existe rascunho local recuperável e o front não deve guardar sessão,
+estado ou formulário em `localStorage`/`sessionStorage`. Ao voltar, o
+front descarta a edição não salva e recarrega bootstrap/estado/dados do
+servidor. O contrato expõe isso em `persistence`
+(`source: "server"`, `unsaved_changes_persisted: false`,
+`local_draft_recovery: false`).
+
+Contrato detalhado: [backend-frontend.md](backend-frontend.md),
+[api.md](api.md) §2 e [openapi.yaml](openapi.yaml). Testes:
+`tests/test_persistent_session.py`.
 
 ### 5.3 Gerador de embeds
 
@@ -279,8 +342,10 @@ painel/comando (cards criados, ainda não implementados).
 
 ### 5.4 Persistência
 
-Três agregados — config por servidor, painéis de reaction role e vínculos de
-button role — atrás de repositories com quatro backends intercambiáveis:
+Agregados — config por servidor, painéis de reaction role, vínculos de
+button role, cadastros/RBAC, sessões persistentes (`panel_sessions`) e
+estado/preferências do usuário (`panel_states`) — atrás de repositories
+com quatro backends intercambiáveis:
 
 | Backend | Quando | Observação |
 |---|---|---|
@@ -483,13 +548,14 @@ sequenceDiagram
     Discord-->>Admin: redirect com code + state
     Admin->>Painel: GET /auth/discord/callback
     Painel->>Painel: valida state
-    Painel->>Discord: troca code por access token (back-end)
-    Painel->>Discord: GET /users/@me e /users/@me/guilds
-    Painel->>Sessao: cria sessao em memoria
+    Painel->>Discord: troca code por access+refresh token (back-end)
+    Painel->>Discord: GET /users/@me
+    Painel->>Sessao: persiste sessao no servidor (tokens criptografados, 7 dias rolantes)
     Painel-->>Admin: cookie HttpOnly assinado + painel
-    Admin->>Painel: GET /api/guilds
+    Admin->>Painel: GET /api/frontend/bootstrap
     Painel->>Painel: filtra dono/admin + Sophia presente
-    Painel-->>Admin: servidores configuraveis
+    Painel-->>Admin: guilds + breadcrumb + estado/preferencias restaurados
+    Note over Painel,Sessao: uso valido rola validade e renova cookie; access vencido usa refresh
 ```
 
 ### 6.4 Sequência — cargo por reação
@@ -586,7 +652,7 @@ Duas formas suportadas de rodar na VM: **systemd** (serviços
 | ADR-03 | Stdlib no núcleo; `discord.py` só no Gateway | Zero dependência para CLI/painel/SSO | Painel HTTP manual; Gateway usa biblioteca madura |
 | ADR-04 | JSON como contrato e fallback | Simples, inspecionável, funciona na VM hoje | Concorrência limitada; bancos assumem em produção |
 | ADR-05 | MongoDB + relacional (hybrid) | Documentos flexíveis por guild + dados tabulares | Dois bancos para operar; MER/SGBD a definir |
-| ADR-06 | SSO pelo Discord, sem senha própria | Identidade já existe na plataforma | Sessão em memória; login de novo após restart |
+| ADR-06 | SSO pelo Discord, sem senha própria | Identidade já existe na plataforma | Sessão persistente no servidor, rolante (7 dias) com refresh; restart não desloga |
 | ADR-07 | Permissões mínimas no convite | Menor privilégio, confiança de quem convida | Recursos novos podem exigir reconvite |
 | ADR-08 | CD por *pull* na VM (timer) | VM atrás de NAT, sem segredo no GitHub | Atualização em até 5 min, não instantânea |
 | ADR-09 | CI no GitHub Actions + Sonar opcional | Código já está no GitHub; qualidade sem travar | Workflow aguarda ativação por admin; Sonar exige token |
@@ -654,12 +720,12 @@ Observação registrada pelo Dohko em 15/12/2026 e incorporada a este DAS:
 
 > Em **Y** (funcionalidade), a arquitetura está boa: camadas e módulos
 > novos entram fácil. Em **X** (mais servidores e usuários), ainda é
-> limitada: um processo só, sessões em memória e bancos locais. Para
+> limitada: um processo só e bancos locais. Para
 > escalar de verdade, precisa de sharding do bot e hospedagem definitiva.
 
 | Eixo | Significado | Estado hoje | Caminho |
 |---|---|---|---|
-| **X** — duplicação horizontal | Mais instâncias para mais guilds/usuários | **Limitado:** bot e painel são processos únicos; sessão do painel em memória; JSON local; VM única | Sharding do Gateway, sessões compartilhadas (banco/Redis), bancos gerenciados, painel stateless atrás de proxy |
+| **X** — duplicação horizontal | Mais instâncias para mais guilds/usuários | **Limitado:** bot e painel são processos únicos; JSON local; VM única (sessão/estado já persistidos no backend compartilhado) | Sharding do Gateway, bancos gerenciados, painel stateless atrás de proxy |
 | **Y** — decomposição funcional | Novas funcionalidades sem reescrever | **Bom:** módulos por capacidade atrás de ports; reaction roles, eventos e bancos entraram sem tocar o núcleo | Manter fronteiras; extrair serviço só quando um módulo pedir escala própria |
 | **Z** — particionamento de dados | Separar dados por chave (guild) | **Parcial:** tudo já é chaveado por `guild_id`; config/painéis isolados por servidor | Shard por guild, índices por `guild_id`, arquivamento de guilds inativas |
 
@@ -668,9 +734,10 @@ Observação registrada pelo Dohko em 15/12/2026 e incorporada a este DAS:
 1. **Gateway sem sharding.** O Discord exige sharding a partir de ~2.500
    guilds; antes disso, um processo atende, mas é ponto único de falha.
    Gatilho: crescimento consistente de guilds ou quedas por restart.
-2. **Sessões do painel em memória.** Restart pede novo login e impede
-   réplicas do painel. Gatilho: hospedagem definitiva com mais de uma
-   instância → sessão em banco/Redis + refresh token.
+2. **Sessões/estado do painel.** Já persistidos no backend compartilhado
+   (`panel_sessions`/`panel_states`, refresh automático), então restart não
+   desloga e réplicas leem a mesma sessão — desde que usem banco
+   (Mongo/SQL/hybrid), não JSON local por máquina.
 3. **Persistência local/JSON.** Ótima para a VM, fraca para concorrência.
    Gatilho: produção → MongoDB/PostgreSQL gerenciados, backup e MER oficial.
 4. **Sem filas/cache.** Publicações e eventos são síncronos. Gatilho:
@@ -690,7 +757,7 @@ fronteiras de ports/adapters.
 Dohko registrou em 15/12/2026 que a Sophia precisa atender clientes
 simultâneos em escala de **1 milhão de usuários**. Avaliação honesta:
 **hoje ela não está apta para esse volume** (processo único do bot sem
-sharding, sessões do painel em memória, bancos locais/VM, sem
+sharding, bancos locais/VM, sem
 cache/filas e hospedagem local). O plano completo — arquitetura-alvo
 (sharding com AutoShardedClient, painel stateless com sessões em
 Redis/banco, MongoDB replica set/sharding por `guild_id`, PostgreSQL
@@ -701,7 +768,7 @@ com gatilhos medidos — está em [scalability.md](scalability.md).
 
 ## 10. Limites atuais e planejado
 
-**Limites atuais:** processo único; sessões em memória; agendamento de
+**Limites atuais:** processo único; agendamento de
 embeds apenas local; sem slash commands; handler de menu de seleção ainda
 não no bot; Alertmanager sem destino externo por padrão; MER/SGBD e
 proteção formal de branches pendentes de decisão/admin; testes reais de
@@ -710,14 +777,14 @@ cada funcionalidade dependem da VM do Sr. Cléo.
 **Planejado (cards/roadmap):** postar embed no canal selecionado pelo painel
 e via comando do bot; editor visual de embeds no painel (fase 4); slash
 commands; agendamento 24h no servidor; identidade visual da tela principal;
-hospedagem definitiva (nuvem) com HTTPS; sharding e sessões compartilhadas
-quando a escala pedir (seção 9).
+hospedagem definitiva (nuvem) com HTTPS e sharding quando a escala pedir
+(seção 9).
 
 ## 11. Documentos relacionados
 
 - [api.md](api.md) · [openapi.yaml](openapi.yaml) — interfaces e contratos
 - [database.md](database.md) — persistência MongoDB/relacional/JSON
-- [admin-panel.md](admin-panel.md) · [sso-discord.md](sso-discord.md) — painel e login
+- [admin-panel.md](admin-panel.md) · [sso-discord.md](sso-discord.md) · [backend-frontend.md](backend-frontend.md) — painel, login, sessão/estado/breadcrumb
 - [bot-online.md](bot-online.md) · [multi-server.md](multi-server.md) — bot e convite
 - [reaction-roles.md](reaction-roles.md) · [member-events.md](member-events.md) — cargos e eventos
 - [embed-generator.md](embed-generator.md) · [mvp-readonly.md](mvp-readonly.md) — embeds e MVP

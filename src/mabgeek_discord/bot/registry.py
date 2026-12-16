@@ -40,6 +40,7 @@ DATE_FIELDS = frozenset(
     {
         "created_at", "updated_at", "issued_at", "expires_at",
         "first_login_at", "last_login_at", "run_at", "last_run_at",
+        "last_seen_at", "access_token_expires_at",
     }
 )
 
@@ -326,11 +327,79 @@ class DiscordUserRecord:
 
 
 @dataclass(frozen=True)
-class PanelSessionRecord:
-    """Sessão persistida do painel (proposta; hoje as sessões são em memória).
+class UserPanelStateRecord:
+    """Estado/preferências do painel por usuário, separado da sessão.
 
-    Guarda só o **hash** do session_id/CSRF e, se houver, o access token do
-    Discord **criptografado** no app — nunca texto puro.
+    Servidor/módulo selecionados, breadcrumb e tema/idioma ficam aqui para
+    serem restaurados ao voltar — inclusive depois de a sessão/token
+    expirar ou de logout. Apagar/expirar sessão nunca apaga este registro.
+    """
+
+    user_id: str
+    selected_guild_id: str | None = None
+    current_module_id: str | None = None
+    theme: str = "system"  # system | light | dark
+    locale: str = "pt-BR"
+    breadcrumb: tuple[dict[str, Any], ...] = ()
+    created_at: str = field(default_factory=now_iso)
+    updated_at: str = field(default_factory=now_iso)
+
+    def __post_init__(self) -> None:
+        _snowflake_text(self.user_id, "user_id")
+        _snowflake_text(self.selected_guild_id, "selected_guild_id", required=False)
+        if self.current_module_id:
+            _code(self.current_module_id, "módulo atual")
+        if self.theme not in ("system", "light", "dark"):
+            raise ValueError(f"theme inválido: {self.theme!r} (system/light/dark)")
+        if not re.fullmatch(r"[a-z]{2,3}-[A-Z]{2}", self.locale or ""):
+            raise ValueError(f"locale inválido: {self.locale!r} (ex.: pt-BR)")
+
+    @property
+    def id(self) -> str:
+        return self.user_id
+
+    @property
+    def guild_id(self) -> str | None:  # índice relacional opcional
+        return self.selected_guild_id
+
+    def to_dict(self) -> dict[str, Any]:
+        return {
+            "user_id": self.user_id,
+            "selected_guild_id": self.selected_guild_id,
+            "current_module_id": self.current_module_id,
+            "theme": self.theme,
+            "locale": self.locale,
+            "breadcrumb": [dict(item) for item in self.breadcrumb],
+            "created_at": self.created_at,
+            "updated_at": self.updated_at,
+        }
+
+    @classmethod
+    def from_dict(cls, data: dict[str, Any]) -> UserPanelStateRecord:
+        return cls(
+            user_id=str(data["user_id"]),
+            selected_guild_id=_optional_text(data.get("selected_guild_id")),
+            current_module_id=_optional_text(data.get("current_module_id")),
+            theme=str(data.get("theme", "system")),
+            locale=str(data.get("locale", "pt-BR")),
+            breadcrumb=tuple(
+                dict(item) for item in data.get("breadcrumb") or ()
+                if isinstance(item, dict)
+            ),
+            created_at=_iso(data.get("created_at")) or now_iso(),
+            updated_at=_iso(data.get("updated_at")) or now_iso(),
+        )
+
+
+@dataclass(frozen=True)
+class PanelSessionRecord:
+    """Sessão persistida do painel (SSO Discord, validade rolante).
+
+    Guarda só o **hash** do session_id/CSRF e os tokens OAuth do Discord
+    **criptografados** no app — nunca texto puro. O perfil público mínimo
+    fica junto para reconstruir a sessão após reiniciar o painel sem
+    depender do conteúdo do cookie. Expirar/apagar esta sessão não apaga
+    configurações de servidores nem cadastros do usuário.
     """
 
     session_id_hash: str
@@ -339,6 +408,14 @@ class PanelSessionRecord:
     expires_at: str
     csrf_token_hash: str = ""
     access_token_ciphertext: str | None = None
+    username: str = ""
+    global_name: str | None = None
+    avatar: str | None = None
+    discriminator: str | None = None
+    last_seen_at: str | None = None
+    access_token_expires_at: str | None = None
+    refresh_token_ciphertext: str | None = None
+    scopes: tuple[str, ...] = ()
 
     def __post_init__(self) -> None:
         if not self.session_id_hash.strip():
@@ -355,6 +432,14 @@ class PanelSessionRecord:
             "issued_at": self.issued_at, "expires_at": self.expires_at,
             "csrf_token_hash": self.csrf_token_hash,
             "access_token_ciphertext": self.access_token_ciphertext,
+            "username": self.username,
+            "global_name": self.global_name,
+            "avatar": self.avatar,
+            "discriminator": self.discriminator,
+            "last_seen_at": self.last_seen_at,
+            "access_token_expires_at": self.access_token_expires_at,
+            "refresh_token_ciphertext": self.refresh_token_ciphertext,
+            "scopes": list(self.scopes),
         }
 
     @classmethod
@@ -368,6 +453,16 @@ class PanelSessionRecord:
             access_token_ciphertext=_optional_text(
                 data.get("access_token_ciphertext")
             ),
+            username=str(data.get("username", "")),
+            global_name=_optional_text(data.get("global_name")),
+            avatar=_optional_text(data.get("avatar")),
+            discriminator=_optional_text(data.get("discriminator")),
+            last_seen_at=_iso(data.get("last_seen_at")),
+            access_token_expires_at=_iso(data.get("access_token_expires_at")),
+            refresh_token_ciphertext=_optional_text(
+                data.get("refresh_token_ciphertext")
+            ),
+            scopes=tuple(str(scope) for scope in data.get("scopes") or ()),
         )
 
 
@@ -791,6 +886,7 @@ _ENTITIES = (
     ("Feature", Feature, "features"),
     ("DiscordUser", DiscordUserRecord, "users"),
     ("PanelSession", PanelSessionRecord, "panel_sessions"),
+    ("PanelState", UserPanelStateRecord, "panel_states"),
     ("EmbedTemplate", EmbedTemplate, "embed_templates"),
     ("ScheduledMessage", ScheduledMessage, "scheduled_messages"),
 )

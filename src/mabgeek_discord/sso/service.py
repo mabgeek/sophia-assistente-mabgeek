@@ -8,7 +8,7 @@ from dataclasses import dataclass, field
 from ..client import Transport
 from .config import SsoConfig
 from .domain import DiscordUser, Session
-from .oauth import DiscordOAuthClient, OAuthError
+from .oauth import DiscordOAuthClient, OAuthError, OAuthTokens
 from .session import InvalidSessionError, SessionCodec
 
 
@@ -31,6 +31,8 @@ class LoginResult:
     # painel). Nunca serializar para o navegador nem logar.
     access_token: str = field(default="", repr=False)
     access_token_expires_in: int = 0
+    refresh_token: str = field(default="", repr=False)
+    scopes: tuple[str, ...] = ()
 
 
 class SsoService:
@@ -57,7 +59,8 @@ class SsoService:
         return LoginStart(authorize_url=self._oauth.authorize_url(state), state=state)
 
     def complete_login(
-        self, *, code: str | None, state: str | None, expected_state: str | None
+        self, *, code: str | None, state: str | None, expected_state: str | None,
+        now: int | None = None,
     ) -> LoginResult:
         """Valida o state, troca o code no back-end e abre a sessão."""
         if not code:
@@ -66,21 +69,31 @@ class SsoService:
             raise OAuthError("State inválido no callback (possível CSRF); refaça o login.")
         tokens = self._oauth.exchange_code(code)
         user = self._oauth.current_user(tokens.access_token)
-        token, session = self.codec.encode(user)
+        token, session = self.codec.encode(user, now=now)
         return LoginResult(
             user=user,
             session=session,
             session_token=token,
             access_token=tokens.access_token,
             access_token_expires_in=tokens.expires_in,
+            refresh_token=tokens.refresh_token or "",
+            scopes=tuple(tokens.scope.split()) or self.config.scopes,
         )
 
-    def current_session(self, session_token: str | None) -> Session:
-        """Sessão válida a partir do cookie; levanta InvalidSessionError se não."""
-        return self.codec.decode(session_token)
+    def refresh_tokens(self, refresh_token: str) -> OAuthTokens:
+        """Renova os tokens do Discord da sessão persistida (sem novo login)."""
+        return self._oauth.refresh_tokens(refresh_token)
 
-    def current_user_or_none(self, session_token: str | None) -> DiscordUser | None:
+    def current_session(
+        self, session_token: str | None, *, now: int | None = None
+    ) -> Session:
+        """Sessão válida a partir do cookie; levanta InvalidSessionError se não."""
+        return self.codec.decode(session_token, now=now)
+
+    def current_user_or_none(
+        self, session_token: str | None, *, now: int | None = None
+    ) -> DiscordUser | None:
         try:
-            return self.current_session(session_token).user
+            return self.current_session(session_token, now=now).user
         except InvalidSessionError:
             return None

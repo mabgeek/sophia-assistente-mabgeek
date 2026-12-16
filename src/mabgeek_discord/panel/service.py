@@ -10,6 +10,8 @@ from __future__ import annotations
 
 import time
 from collections.abc import Callable
+from dataclasses import replace
+from datetime import UTC, datetime
 
 from ..bot.admin_users import (
     _DUMMY_HASH,
@@ -25,21 +27,23 @@ from ..bot.admin_users import (
 from ..bot.audit import AuditEvent, AuditEventRepository, InMemoryAuditEventRepository
 from ..bot.guilds import GuildConfig, GuildConfigService
 from ..bot.invite import create_invite_link
-from ..bot.registry import (
-    Feature,
-    InMemoryFeatureRepository,
-    InMemoryPermissionRepository,
-    InMemoryProfileRepository,
-    Permission,
-    Profile,
-    now_iso,
-    seed_rbac,
-)
 from ..bot.reaction_roles import (
     InMemoryReactionRoleRepository,
     ReactionRolePanel,
     ReactionRoleRepository,
     with_message,
+)
+from ..bot.registry import (
+    Feature,
+    InMemoryFeatureRepository,
+    InMemoryPanelStateRepository,
+    InMemoryPermissionRepository,
+    InMemoryProfileRepository,
+    Permission,
+    Profile,
+    UserPanelStateRecord,
+    now_iso,
+    seed_rbac,
 )
 from ..bot.roles import RoleBinding, RoleBindingRepository
 from ..client import DiscordAPIError, DiscordClient
@@ -47,7 +51,16 @@ from ..sso.domain import UserGuild
 from ..sso.oauth import DiscordOAuthClient
 from .config import PanelConfig
 from .domain import PanelGuild, PanelValidationError, binding_to_dict
-from .frontend import FRONTEND_MODULES, MODULES_BY_ID, PLAN_CATALOG, module_payload
+from .frontend import (
+    FRONTEND_MODULES,
+    MODULES_BY_ID,
+    PERSISTENCE_POLICY,
+    PLAN_CATALOG,
+    SUPPORTED_LOCALES,
+    SUPPORTED_THEMES,
+    breadcrumb,
+    module_payload,
+)
 
 _CACHE_TTL_SECONDS = 30
 
@@ -77,6 +90,7 @@ class PanelService:
         profile_repository=None,
         permission_repository=None,
         feature_repository=None,
+        state_repository=None,
         clock: Callable[[], float] = time.time,
     ) -> None:
         self._config = config
@@ -96,6 +110,9 @@ class PanelService:
         if not (self._profiles.list_all() or self._permissions.list_all()
                 or self._features.list_all()):
             seed_rbac(self._features, self._permissions, self._profiles)
+        # Estado do usuário (servidor/módulo/breadcrumb/tema/idioma),
+        # separado da sessão: sobrevive a expiração/logout/reinício.
+        self._states = state_repository or InMemoryPanelStateRepository()
         self._login_failures: dict[str, list[float]] = {}
         self._clock = clock
         self._bot_guilds_cache: tuple[float, set[int]] | None = None
@@ -152,9 +169,15 @@ class PanelService:
             "neste servidor, ou ele não está na sua conta do Discord."
         )
 
-    def get_guild(self, access_token: str, guild_id: int) -> dict[str, object]:
+    def get_guild(
+        self, access_token: str, guild_id: int, *, user_id: str | None = None
+    ) -> dict[str, object]:
         guild = self._authorize(access_token, guild_id)
         config = self._guilds.get_or_create(guild_id, guild.name)
+        state = (
+            self._record_navigation(user_id, guild=guild, module_id=None)
+            if user_id else None
+        )
         return {
             "guild": PanelGuild(guild=guild, sophia_present=True, config=config).to_dict(),
             "config": config.to_dict(),
@@ -167,6 +190,8 @@ class PanelService:
             ],
             # Presença é global do bot (uma só no Discord), não por servidor.
             "presence": self._config.presence,
+            "breadcrumb": breadcrumb(guild_id=guild_id, guild_name=guild.name),
+            "state": state,
         }
 
     def _bindings_for(self, guild_id: int) -> list[RoleBinding]:
@@ -204,9 +229,191 @@ class PanelService:
         return self._bindings_for(guild_id)
 
 
+
+    # --- estado do usuário (persistido, independente da sessão) ----------
+    def _now_iso(self) -> str:
+        return datetime.fromtimestamp(self._clock(), UTC).isoformat().replace(
+            "+00:00", "Z"
+        )
+
+    def _state_record(self, user_id: str) -> UserPanelStateRecord:
+        record = self._states.get(str(user_id))
+        if record is None:
+            record = UserPanelStateRecord(
+                user_id=str(user_id),
+                breadcrumb=tuple(breadcrumb()),
+                created_at=self._now_iso(),
+                updated_at=self._now_iso(),
+            )
+            self._states.save(record)
+        return record
+
+    def _state_payload(
+        self, record: UserPanelStateRecord, *, guild_name: str = "",
+        selected_guild_available: bool | None = None,
+    ) -> dict[str, object]:
+        module = MODULES_BY_ID.get(record.current_module_id or "")
+        if record.selected_guild_id and selected_guild_available is not False:
+            trail = breadcrumb(
+                guild_id=record.selected_guild_id,
+                guild_name=guild_name,
+                module=module,
+            )
+        elif record.breadcrumb and selected_guild_available is None:
+            trail = [dict(item) for item in record.breadcrumb]
+        else:
+            # Servidor guardado indisponível agora: mantém a seleção salva,
+            # mas não expõe nome/trilha de servidor sem acesso atual.
+            trail = breadcrumb()
+        return {
+            "selected_guild_id": record.selected_guild_id,
+            "selected_guild_available": selected_guild_available,
+            "current_module_id": record.current_module_id,
+            "theme": record.theme,
+            "locale": record.locale,
+            "breadcrumb": trail,
+            "preferences": {"theme": record.theme, "locale": record.locale},
+            "persistence": dict(PERSISTENCE_POLICY),
+            "updated_at": record.updated_at,
+        }
+
+    def _save_state(
+        self, record: UserPanelStateRecord, *, guild_name: str = ""
+    ) -> dict[str, object]:
+        module = MODULES_BY_ID.get(record.current_module_id or "")
+        trail = breadcrumb(
+            guild_id=record.selected_guild_id,
+            guild_name=guild_name,
+            module=module if record.selected_guild_id else None,
+        )
+        saved = replace(
+            record, breadcrumb=tuple(trail), updated_at=self._now_iso()
+        )
+        self._states.save(saved)
+        return self._state_payload(
+            saved, guild_name=guild_name, selected_guild_available=True
+            if saved.selected_guild_id else None,
+        )
+
+    def _record_navigation(
+        self, user_id: str, *, guild: UserGuild, module_id: str | None
+    ) -> dict[str, object]:
+        record = self._state_record(user_id)
+        return self._save_state(
+            replace(
+                record,
+                selected_guild_id=str(guild.id),
+                current_module_id=module_id,
+            ),
+            guild_name=guild.name,
+        )
+
+    def ensure_frontend_state(self, user_id: str) -> dict[str, object]:
+        """Cria o estado padrão no primeiro login (sem listar servidores)."""
+        return self._state_payload(self._state_record(user_id))
+
+    def frontend_state(
+        self, access_token: str, user_id: str
+    ) -> dict[str, object]:
+        """Estado restaurável do usuário, conferido contra o RBAC atual."""
+        record = self._state_record(user_id)
+        if not record.selected_guild_id:
+            return self._state_payload(record)
+        guild_id = int(record.selected_guild_id)
+        for panel_guild in self.list_guilds(access_token):
+            if int(panel_guild.guild.id) == guild_id and panel_guild.sophia_present:
+                return self._state_payload(
+                    record, guild_name=panel_guild.guild.name,
+                    selected_guild_available=True,
+                )
+        return self._state_payload(record, selected_guild_available=False)
+
+    def update_frontend_state(
+        self, access_token: str, user_id: str, payload: object
+    ) -> dict[str, object]:
+        """Atualiza servidor/módulo/tema/idioma e regera o breadcrumb.
+
+        O breadcrumb é sempre gerado no servidor (o front só renderiza);
+        servidor selecionado precisa passar no RBAC por ``guild_id``.
+        """
+        if not isinstance(payload, dict) or not payload:
+            raise PanelValidationError("Estado deve ser um objeto JSON não vazio.")
+        allowed = {"selected_guild_id", "current_module_id", "theme", "locale"}
+        unknown = sorted(set(payload) - allowed)
+        if unknown:
+            raise PanelValidationError(
+                "Campos de estado desconhecidos: " + ", ".join(unknown)
+            )
+        record = self._state_record(user_id)
+        selected = record.selected_guild_id
+        module_id = record.current_module_id
+        theme = record.theme
+        locale = record.locale
+        guild_name = ""
+        if "selected_guild_id" in payload:
+            raw = payload["selected_guild_id"]
+            if raw is None:
+                selected, module_id = None, None
+            elif isinstance(raw, (str, int)) and str(raw).isdigit():
+                guild = self._authorize(access_token, int(raw))
+                selected, guild_name = str(guild.id), guild.name
+                if selected != record.selected_guild_id:
+                    module_id = None
+            else:
+                raise PanelValidationError("selected_guild_id deve ser snowflake ou null.")
+        if "current_module_id" in payload:
+            raw_module = payload["current_module_id"]
+            if raw_module is None:
+                module_id = None
+            elif isinstance(raw_module, str) and raw_module in MODULES_BY_ID:
+                module_id = raw_module
+            else:
+                raise PanelValidationError("current_module_id não é um módulo do painel.")
+        if module_id and not selected:
+            raise PanelValidationError(
+                "current_module_id exige um servidor selecionado."
+            )
+        if selected and not guild_name:
+            try:
+                guild_name = self._authorize(access_token, int(selected)).name
+            except PanelForbiddenError:
+                guild_name = ""
+        if "theme" in payload:
+            if payload["theme"] not in SUPPORTED_THEMES:
+                raise PanelValidationError(
+                    "theme deve ser system, light ou dark."
+                )
+            theme = str(payload["theme"])
+        if "locale" in payload:
+            if payload["locale"] not in SUPPORTED_LOCALES:
+                raise PanelValidationError(
+                    "locale deve ser um de: " + ", ".join(SUPPORTED_LOCALES)
+                )
+            locale = str(payload["locale"])
+        updated = replace(
+            record,
+            selected_guild_id=selected,
+            current_module_id=module_id,
+            theme=theme,
+            locale=locale,
+        )
+        if selected and not guild_name:
+            # Preferência salva sem apagar a seleção indisponível.
+            saved = replace(
+                updated, breadcrumb=tuple(breadcrumb()),
+                updated_at=self._now_iso(),
+            )
+            self._states.save(saved)
+            return self._state_payload(saved, selected_guild_available=False)
+        return self._save_state(updated, guild_name=guild_name)
+
     # --- contrato do front-end (PR nº 31, por guild_id) -------------------
-    def frontend_bootstrap(self, access_token: str) -> dict[str, object]:
-        """Primeira chamada do front: guilds reais + catálogo de módulos."""
+    def frontend_bootstrap(
+        self, access_token: str, *, user_id: str | None = None
+    ) -> dict[str, object]:
+        """Primeira chamada do front: guilds, módulos, breadcrumb e estado."""
+        guilds = self.list_guilds(access_token)
+        state = self.frontend_state(access_token, user_id) if user_id else None
         return {
             "demo": False,
             "auth": {
@@ -215,14 +422,20 @@ class PanelService:
                 "scopes": list(self._config.sso.scopes),
                 "csrf_header": "X-CSRF-Token",
             },
-            "guilds": [g.to_dict() for g in self.list_guilds(access_token)],
+            "guilds": [g.to_dict() for g in guilds],
             "invite_url": self.invite_url(),
             "modules": [m.to_dict() for m in FRONTEND_MODULES],
+            "breadcrumb": state["breadcrumb"] if state else breadcrumb(),
+            "state": state,
+            "preferences": state["preferences"] if state else {
+                "theme": "system", "locale": "pt-BR"
+            },
+            "persistence": dict(PERSISTENCE_POLICY),
         }
 
     def frontend_module(
         self, access_token: str, guild_id: int, module_id: str,
-        *, user: dict | None = None,
+        *, user: dict | None = None, user_id: str | None = None,
     ) -> dict[str, object]:
         """Dados reais de um módulo neste guild (RBAC do painel).
 
@@ -234,6 +447,10 @@ class PanelService:
             raise PanelNotFoundError("Módulo do painel não encontrado.")
         guild = self._authorize(access_token, guild_id)
         config = self._guilds.get_or_create(guild_id, guild.name)
+        state = (
+            self._record_navigation(user_id, guild=guild, module_id=module.id)
+            if user_id else None
+        )
         if module.status != "implemented":
             data: object = None
             if module.id == "plano":
@@ -242,6 +459,7 @@ class PanelService:
             return module_payload(
                 module, guild_id=guild_id, data=data,
                 reason="Módulo ainda sem back-end; nenhum dado real a exibir.",
+                guild_name=guild.name, state=state,
             )
         if module.id == "visao-geral":
             data = {
@@ -293,7 +511,10 @@ class PanelService:
         else:  # conta
             data = {"user": user, "guild_id": str(guild_id),
                     "guild_name": guild.name}
-        return module_payload(module, guild_id=guild_id, data=data)
+        return module_payload(
+            module, guild_id=guild_id, data=data,
+            guild_name=guild.name, state=state,
+        )
 
 
     # --- canais/cargos para a GUI (somente leitura, via bot) ---------------

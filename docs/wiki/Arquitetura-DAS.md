@@ -22,8 +22,8 @@ qualidade e escalabilidade.
 - **Y (funcionalidade): bom** — as camadas permitem adicionar módulos
   novos com baixo acoplamento.
 - **X (mais servidores/usuários): limitado hoje** — processo único do
-  bot, sessões do painel em memória e bancos locais. Caminho futuro:
-  sharding do bot, sessões compartilhadas e hospedagem definitiva.
+  bot e bancos locais (sessão/estado do painel já persistidos no backend
+  compartilhado). Caminho futuro: sharding do bot e hospedagem definitiva.
 - **Z (particionamento): parcial** — os dados já são chaveados por
   `guild_id` (servidor).
 

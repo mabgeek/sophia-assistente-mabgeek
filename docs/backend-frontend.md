@@ -15,29 +15,73 @@ protótipo não vai para produção).
   servidores e aplicar o RBAC por `guild_id`. A configuração recusa
   qualquer outro escopo (`SsoConfig`).
 - Callback `GET /auth/discord/callback` troca o `code` no back-end
-  (Client Secret só no servidor), abre a sessão (cookie HttpOnly
-  assinado) e volta para `/`. O front **nunca** cria sessão a partir de
-  `?code=` nem guarda token no `localStorage`.
-- Sem sessão, as rotas `/api/*` respondem `401`; o front mostra a tela
-  pública e o botão de login. **Modo demonstração** é só do protótipo
-  local e deve vir sinalizado na tela; em produção, `demo` é sempre
-  `false` nas respostas.
+  (Client Secret só no servidor), abre a sessão **persistente no
+  servidor** (cookie HttpOnly assinado) e volta para `/`. O front
+  **nunca** cria sessão a partir de `?code=` nem guarda token, sessão,
+  estado ou formulário no `localStorage`/`sessionStorage`.
+- **Sessão rolante de 7 dias:** cada uso válido rola a validade por mais
+  7 dias e renova o cookie; reiniciar o painel não desloga. O access
+  token do Discord é renovado pelo refresh token guardado criptografado
+  no servidor. Sem uso por 7 dias (ou refresh revogado), a sessão expira
+  e as rotas `/api/*` respondem `401` — configurações e estado salvos
+  **não** são apagados. **Modo demonstração** é só do protótipo local e
+  deve vir sinalizado na tela; em produção, `demo` é sempre `false`.
 
 ## Bootstrap e CSRF
 
 `GET /api/frontend/bootstrap` (autenticado) devolve: `demo: false`,
-`user`, `csrf_token`, `auth` (URLs e escopos), `guilds` administráveis
-(marcando `sophia_present`), `invite_url` e o catálogo `modules`
-(id, label, `status`, endpoint-template). Toda escrita exige o cabeçalho
-`X-CSRF-Token` com o `csrf_token` da sessão; `POST /auth/logout`
-também.
+`user`, `csrf_token`, `auth` (URLs e escopos), `session` (persistente,
+`expires_at`, `rolling_ttl_seconds`), `guilds` administráveis (marcando
+`sophia_present`), `invite_url`, o catálogo `modules` (id, label,
+`status`, endpoint-template), `breadcrumb`, `state`, `preferences` e
+`persistence`. Toda escrita exige o cabeçalho `X-CSRF-Token` com o
+`csrf_token` da sessão; `POST /auth/logout` também.
+
+## Breadcrumb, estado e preferências (persistidos no servidor)
+
+O back-end expõe a trilha pronta para renderizar:
+`Início > Painel de controle > <servidor> > <módulo>`, com itens
+`{id, label, path, current, guild_id?, module_id?}` (`path` é a rota do
+front; `current` é a página atual). Ela vem no bootstrap, no detalhe do
+servidor e no envelope de cada módulo — o front só renderiza.
+
+Estado do usuário (servidor selecionado, módulo atual, breadcrumb, tema
+`system|light|dark` e idioma `pt-BR|en-US|es-ES`) fica no servidor, por
+usuário e separado da sessão: é restaurado ao voltar, inclusive após
+logout/expiração do token e novo login. Atualizar:
+
+```http
+PUT /api/frontend/state
+X-CSRF-Token: <csrf_token do bootstrap>
+Content-Type: application/json
+
+{"selected_guild_id": "111...", "current_module_id": "comunidade",
+ "theme": "dark", "locale": "pt-BR"}
+```
+
+`GET /api/frontend/state` lê o estado atual. O servidor valida módulo,
+tema/idioma e o RBAC por `guild_id` (só dono/Administrador/Gerenciar
+servidor com a Sophia presente; senão `403`) e **gera o breadcrumb** —
+campo `breadcrumb` enviado pelo cliente é recusado. Navegar num módulo
+ou no detalhe do servidor também registra a posição atual.
+
+## Persistência: o não salvo é perdido (regra do Dohko)
+
+O servidor é a fonte da verdade. Só persiste o que foi salvo
+explicitamente via API. Se o cliente perder a sessão, **alterações não
+salvas são perdidas**: não há rascunho local recuperável, e o front não
+deve guardar formulário/estado em `localStorage`/`sessionStorage`. Ao
+voltar, descartar a edição não salva e recarregar bootstrap/estado/dados
+do servidor. O bootstrap expõe a regra em `persistence`:
+`{"source": "server", "saved_data_restored": true,
+"unsaved_changes_persisted": false, "local_draft_recovery": false}`.
 
 ## Módulos por guild_id
 
 `GET /api/guilds/<guild_id>/modules/<modulo>` — RBAC do painel: só
 dono/Administrador/Gerenciar servidor **e** Sophia presente no servidor
 (senão `403`; módulo inexistente `404`). Envelope único:
-`{guild_id, module, demo: false, data, reason?}`.
+`{guild_id, module, demo: false, breadcrumb, state, data, reason?}`.
 
 | Módulo | Status | `data` |
 |---|---|---|

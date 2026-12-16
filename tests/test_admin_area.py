@@ -26,12 +26,12 @@ class FakeTransport:
         if request.url.endswith("/users/@me/guilds"):
             return json.dumps([{"id": str(GUILD), "name": "MAB GEEK"}]).encode()
         if request.url.endswith("/users/@me"):
-            return json.dumps({"id": "123", "username": "dohko",
+            return json.dumps({"id": "123456789012345678", "username": "dohko",
                                "global_name": "Dohko", "avatar": None}).encode()
         raise AssertionError(request.url)
 
 
-def make_app(tmp_path, *, admin_ids=frozenset({"123"})):
+def make_app(tmp_path, *, admin_ids=frozenset({"123456789012345678"})):
     config = PanelConfig(
         sso=SsoConfig(client_id="123456789012345678",
                       client_secret="client-secret-de-teste",
@@ -91,7 +91,7 @@ def test_admin_overview_and_events(tmp_path):
         "GET", "/api/admin/events?action=guild.config_updated",
         {"Cookie": cookie}).body)["events"]
     assert len(events) == 1
-    assert events[0]["actor_id"] == "123"
+    assert events[0]["actor_id"] == "123456789012345678"
     assert events[0]["guild_id"] == str(GUILD)
     assert audit.count() >= 2
     assert app.handle("GET", "/api/admin/events?limit=abc",

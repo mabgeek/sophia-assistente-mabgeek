@@ -6,7 +6,7 @@ from .domain import PanelGuild, PanelValidationError
 from .metrics import MetricsRegistry
 from .server import build_app, run_panel
 from .service import PanelForbiddenError, PanelNotFoundError, PanelService
-from .sessions import PanelSession, PanelSessionStore
+from .sessions import PanelSession, PanelSessionStore, SessionTokenCipher
 
 __all__ = [
     "PanelApp",
@@ -18,6 +18,7 @@ __all__ = [
     "PanelService",
     "PanelSession",
     "PanelSessionStore",
+    "SessionTokenCipher",
     "PanelValidationError",
     "build_app",
     "run_panel",
