@@ -116,6 +116,13 @@ documentação e patch notes no mesmo PR.
   back-end que ele consome já está mergeado (§3 e §5). Na `develop` atual,
   a tela servida é a do painel em `panel/static/`, sem a janela nova, e
   `frontend/` é só biblioteca de tipos/formatadores TypeScript, sem UI.
+- **Fonte do front:** a Rebeca anunciou em 2026-12-16 a **especificação
+  UX completa** em `docs/especificacao-ux-sophia.md` dentro do PR nº 31
+  (14 jornadas, sessão/RBAC, acessibilidade e Premium), com testes
+  26/26. Ela é a referência de UX/telas; esta especificação técnica não
+  duplica o conteúdo dela e a trata como **em PR aberto, não mergeada**
+  — os preços Premium citados nela seguem como divergência pendente de
+  decisão do Sr. Cléo (§13).
 - **Acessibilidade/responsivo:** requisito do front novo (navegação por
   teclado, contraste nos dois temas, layout móvel); evidência são os
   testes do PR nº 31, a revalidar após o merge.
@@ -545,8 +552,9 @@ jornada, com história validada pelo Michel, card, PR, testes e docs.
   - definido em 2026-12-15: **R$ 29,90/mês ou 12× R$ 25,90** no anual,
     configuração assistida negociada à parte (é o catálogo que o
     back-end devolve hoje);
-  - apareceu no painel/PR nº 31: **Premium Básico R$ 34,99** e
-    **Premium Completo R$ 59,99**;
+  - apareceu no painel/PR nº 31 e na especificação UX da Rebeca
+    (`docs/especificacao-ux-sophia.md`, em PR aberto): **Premium Básico
+    R$ 34,99** e **Premium Completo R$ 59,99**;
   - planejamento anterior fala em planos Free/Pro com limites e trial.
   Nenhum dos três recortes foi reconciliado; esta especificação **não
   escolhe preço**. Até a decisão, tela e catálogo devem ser tratados
@@ -686,7 +694,7 @@ card — significa conferir no board antes de criar duplicado.
 | Funcionalidade | Código | Doc | PR | Card | Teste | Status |
 |---|---|---|---|---|---|---|
 | Arquitetura em camadas/DAS | `src/mabgeek_discord/` | [architecture.md](architecture.md) | 21, 27 | — | suíte inteira | Mergeado |
-| Janela principal/painel novo (TS) | front da Rebeca | [backend-frontend.md](backend-frontend.md) | 31 | jornadas da Rebeca | testes do PR 31 | PR aberto |
+| Janela principal/painel novo (TS) | front da Rebeca | [backend-frontend.md](backend-frontend.md); `docs/especificacao-ux-sophia.md` (no PR 31) | 31 | jornadas da Rebeca | testes do PR 31 (26/26) | PR aberto |
 | Convite multi-servidor | `bot/invite.py`, `bot/guilds.py` | [multi-server.md](multi-server.md) | 12 | — | `test_multi_guild.py` | Mergeado |
 | SSO Discord | `sso/` | [sso-discord.md](sso-discord.md) | 9, 32, 33 | — | `test_sso.py` | Mergeado |
 | Sessão rolante/breadcrumb/estado | `panel/sessions.py`, `panel/service.py` | [backend-frontend.md](backend-frontend.md) | 33 | `ZsB6pGNL` | `test_persistent_session.py` | Mergeado |
