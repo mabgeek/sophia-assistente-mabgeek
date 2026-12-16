@@ -6,6 +6,9 @@ Todas as mudanças relevantes deste projeto são registradas aqui, seguindo
 
 ## [Não lançado]
 
+### Corrigido
+- Front-end 0.8.1 (PATCH): tela do cliente sem dados internos; rodapé público enxuto `Sophia v0.8.1 · build sophia-assistente-alpha-build-0.8.1` (código injetado pela pipeline na meta `sophia-build`). Breadcrumb, patch notes e detalhes de pipeline ficam só nos documentos internos.
+
 ### Adicionado
 - `docs/referencia-oficial-telas.md`: conferência do PR nº 47 contra a
   versão acumulativa das telas (referência oficial), divergências

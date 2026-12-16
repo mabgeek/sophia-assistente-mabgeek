@@ -86,6 +86,10 @@ cliente existente), testes em `tests/test_patch_notes.py`.
 
 ## Não lançado (`develop`)
 
+### 2026-12-16 — Front-end 0.8.1: tela do cliente sem dados internos
+
+- Correção PATCH 0.8.1: removidos dados internos da tela do cliente; rodapé público só com `Sophia v0.8.1 · build sophia-assistente-alpha-build-0.8.1`. Breadcrumb, patch notes e pipeline seguem apenas nos documentos internos. Publicar primeiro em DEV com URL para conferência.
+
 ### 2026-12-16 — Referência oficial das telas registrada (Interno)
 
 - Registrada a conferência do PR nº 47 contra a versão acumulativa das
