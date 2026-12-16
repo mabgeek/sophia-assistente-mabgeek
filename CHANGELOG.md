@@ -49,6 +49,32 @@ Todas as mudanças relevantes deste projeto são registradas aqui, seguindo
   PT-BR/EN/ES, tema claro/escuro e acessibilidade. Modo demonstração
   sinalizado sem back-end; sem sessão/estado em `localStorage`. UX de todas
   as jornadas em `docs/ux-jornadas-sophia.md`.
+- Especificação técnica de todas as funcionalidades em
+  `docs/especificacao-tecnica.md` (v1, 2026-12-16, para revisão do
+  Michel e do Sr. Cléo): jornadas/módulos com objetivo, atores/RBAC,
+  fluxos, regras, entradas/saídas, dados por `guild_id`, erros,
+  segurança, critérios de aceite e status honesto (mergeado, PR aberto
+  nº 31, preparado local sem push, planejado, fora de escopo), matriz
+  de rastreabilidade, decisões, perguntas abertas com dono e glossário.
+  Página-resumo na wiki (`docs/wiki/Especificacao-tecnica.md`) ligada
+  na Home/sidebar e no índice `docs/README.md`. Somente documentação.
+- Pipelines/esteiras por ambiente (desenvolvimento, teste,
+  homologação e produção **blue/green**): workflows
+  `deploy-development.yml`, `deploy-homologation.yml`,
+  `deploy-production.yml` e `rollback-production.yml` versionados em
+  `deploy/github-actions-*.yml` (admin copia para
+  `.github/workflows/` na ativação; integração sem permissão de
+  workflows), scripts em `deploy/pipelines/`
+  (deploy por ambiente, troca de cor no Caddy com restauração em
+  falha, smoke test, override de Compose com portas/volumes por
+  ambiente) e testes em `tests/test_pipelines.py`. Deploy real
+  nasce **desligado** pelo gate `SOPHIA_DEPLOY_ENABLED`, via OIDC +
+  SSM sem chave longa/SSH, aprovação no Environment `production`
+  para a troca de tráfego e trava de concorrência. Documentação em
+  `docs/pipelines.md` + wiki `Pipelines-e-ambientes`; ativação
+  depende de AWS/IAM/OIDC/domínio e de **GMUD aprovado**
+  (`docs/gmud/gmud-esteiras-sophia.md`, entregue pelo Paulo e
+  aguardando aprovação de Sr. Cléo, Nones e TL).
 - Gerenciamento de sessões do usuário: `GET /api/frontend/sessions`
   (dispositivos/sessões ativas), `DELETE /api/frontend/sessions/<id>`
   (revoga uma) e `POST /api/frontend/sessions/revoke-all` (encerra todas,
