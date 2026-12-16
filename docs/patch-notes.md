@@ -86,6 +86,17 @@ cliente existente), testes em `tests/test_patch_notes.py`.
 
 ## Não lançado (`develop`)
 
+### 2026-12-16 — Documento de ambientes e URLs (Interno)
+
+- A Sophia ganhou a **fonte única das URLs dos ambientes**
+  (`docs/ambientes-urls.md`, ligada no índice e na wiki): dev, tst,
+  homologação e produção blue/green, front e back separados, com
+  responsável de cada um e o estado honesto de cada URL.
+- Impacto: ninguém precisa caçar endereço no chat. Homologação
+  segue **sem URL no ar** (bootstrap com o Paulo; URL nativa a
+  publicar no documento), tst preparado/manual e produção
+  desligada até o GMUD aprovado — nada de URL inventada.
+
 ### 2026-12-16 — Pipelines separadas de front-end e back-end (PR nº 41, Interno)
 
 - As esteiras de desenvolvimento, teste (tst) e homologação agora são
