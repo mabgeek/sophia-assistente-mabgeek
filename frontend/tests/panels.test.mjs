@@ -260,6 +260,17 @@ test("catálogo detalhado: referências, categorias, sinônimos e Bolso", () => 
     ["s!ban", "s!banir", "s!hackban", "s!forceban"]);
   assert.ok(filterCommands("desbanir", "Moderação").some((c) => c.name === "/unban"));
   assert.ok(filterCommands("trancar", "Moderação").some((c) => c.name === "/lock"));
+  const fun = COMMAND_CATALOG.filter((c) => c.category === "Diversão");
+  assert.deepEqual(fun.map((c) => c.name), [
+    "/evento entrar", "/evento stats", "/evento inventario", "/evento rank",
+    "/evento sair", "/evento boost", "/dancadascadeiras", "/ship", "/rolar",
+    "/girarmoeda", "/oraculo", "/cancelar", "/jogosvorazes", "/invocar",
+    "/jankenpon", "/avaliar waifu", "/avaliar husbando", "/texto maiusculo",
+    "/texto minusculo", "/texto zombar", "/texto qualidade",
+  ]);
+  assert.equal(COMMAND_CATALOG.find((c) => c.name === "/ship").pocket, true);
+  assert.ok(filterCommands("oráculo", "Diversão").some((c) => c.name === "/oraculo"));
+  assert.ok(filterCommands("coinflip", "Diversão").some((c) => c.name === "/girarmoeda"));
   assert.equal(new Set(names).size, names.length);
   const groups = groupCommandsByCategory(COMMAND_CATALOG);
   assert.deepEqual(groups.map((g) => g.category), [...COMMAND_CATEGORIES]);

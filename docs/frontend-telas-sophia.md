@@ -548,7 +548,7 @@ identidade própria, a partir das referências enviadas pela Rebeca:
   Sophia instalada na conta; sem permissão de aplicativos externos no
   canal, a resposta é efêmera.
 - **Atalhos de categoria** ("Sem tempo? Pule diretamente para uma
-  categoria!"): Todas, Discord, Moderação, Comunidade, Suporte,
+  categoria!"): Todas, Discord, Moderação, Diversão, Comunidade, Suporte,
   Conteúdo, Experiência, Geral e Menus de contexto, com busca (nome,
   descrição, categoria e sinônimos, sem acento/caixa) e contador de
   resultados.
@@ -574,6 +574,15 @@ identidade própria, a partir das referências enviadas pela Rebeca:
   `/aviso` viraram sinônimos de `/mute` e `/warn`. Além disso, o
   catálogo já existente (cargo, ticket, boas-vindas, anúncio, nível,
   ranking, ajuda).
+- **Categoria Diversão** (referências de 2026-12-16): `/evento entrar`,
+  `/evento stats`, `/evento inventario`, `/evento rank`, `/evento sair`,
+  `/evento boost`, `/dancadascadeiras`, `/ship`, `/rolar`,
+  `/girarmoeda`, `/oraculo`, `/cancelar`, `/jogosvorazes`, `/invocar`,
+  `/jankenpon`, `/avaliar waifu`, `/avaliar husbando`,
+  `/texto maiusculo`, `/texto minusculo`, `/texto zombar` e
+  `/texto qualidade`, com descrições, sinônimos pelo prefixo, selo
+  Sophia de Bolso nos comandos pessoais e toggle por `guild_id` no
+  mesmo RBAC do catálogo.
 - **RBAC por `guild_id`:** o toggle é por servidor (desativar num
   `guild_id` não afeta outro). No modo demonstração sinalizado, muda só
   em memória; com back-end, escrita exige gestão no `guild_id` e sessão

@@ -338,7 +338,11 @@ Cancelar a autorização mantém deslogado, sem sessão parcial.
   (demo em memória; real somente leitura até endpoint, RBAC com motivo).
   Categoria Moderação completa: `/baninfo`, `/painel`, `/limpar`,
   `/modlog`, `/ban`, `/kick`, `/warn`, `/mute`, `/unban`, `/unmute`,
-  `/unwarn`, `/warnlist` e `/lock`, com sinônimos e toggle por servidor;
+  `/unwarn`, `/warnlist` e `/lock`, e categoria Diversão (`/evento …`,
+  `/dancadascadeiras`, `/ship`, `/rolar`, `/girarmoeda`, `/oraculo`,
+  `/cancelar`, `/jogosvorazes`, `/invocar`, `/jankenpon`,
+  `/avaliar waifu|husbando`, `/texto …`), com sinônimos e toggle por
+  servidor;
   prefixo
   com prévia (`s!ajuda`) sem quebrar barra; canais permitir/bloquear;
   personalizados CRUD com limite (Grátis 5, Básico 50, Completo

@@ -7,6 +7,13 @@ Todas as mudanças relevantes deste projeto são registradas aqui, seguindo
 ## [Não lançado]
 
 ### Adicionado
+- Comandos de Diversão no catálogo do painel (PR nº 31): `/evento
+  entrar|stats|inventario|rank|sair|boost`, `/dancadascadeiras`,
+  `/ship`, `/rolar`, `/girarmoeda`, `/oraculo`, `/cancelar`,
+  `/jogosvorazes`, `/invocar`, `/jankenpon`, `/avaliar waifu|husbando`
+  e `/texto maiusculo|minusculo|zombar|qualidade`, com descrições,
+  sinônimos pelo prefixo, selo Sophia de Bolso, toggle por `guild_id`,
+  RBAC, i18n PT-BR/EN/ES e testes.
 - Comandos de Moderação no catálogo do painel (PR nº 31): `/baninfo`,
   `/painel` (Sophia de Bolso), `/limpar`, `/modlog`, `/ban`, `/kick`,
   `/warn`, `/mute`, `/unban`, `/unmute`, `/unwarn`, `/warnlist` e

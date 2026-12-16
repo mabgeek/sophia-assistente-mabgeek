@@ -86,6 +86,16 @@ cliente existente), testes em `tests/test_patch_notes.py`.
 
 ## Não lançado (`develop`)
 
+### 2026-12-16 — Comandos de Diversão no catálogo (PR nº 31)
+
+- Nova categoria Diversão com evento (entrar/stats/inventário/rank/
+  sair/boost), dança das cadeiras, ship, rolar, girar moeda, oráculo,
+  cancelar, jogos vorazes, invocar, jankenpon, avaliar waifu/husbando
+  e textos divertidos, com sinônimos e ativar/desativar por servidor.
+- Impacto: dá para validar a categoria completa no ambiente de teste;
+  salvar de verdade depende do endpoint do back-end.
+- Detalhe técnico: PR nº 31 · `docs/frontend-telas-sophia.md`.
+
 ### 2026-12-16 — Comandos de Moderação no catálogo (PR nº 31)
 
 - A categoria Moderação do catálogo ganhou `/baninfo`, `/painel`,

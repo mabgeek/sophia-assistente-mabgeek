@@ -150,7 +150,7 @@ Matriz completa perfil × funcionalidade na tela **Permissões**
 
 - **Comandos da Sophia:** catálogo detalhado com introdução da Sophia de
   Bolso, atalhos de categoria (Discord/Moderação/Comunidade/Suporte/
-  Conteúdo/Experiência/Geral/Menus de contexto), busca por nome,
+  Diversão/Conteúdo/Experiência/Geral/Menus de contexto), busca por nome,
   descrição e sinônimos, e cards com slash, descrição, sinônimos com o
   prefixo do servidor, selo Sophia de Bolso e toggle por `guild_id`
   (demo em memória; real somente leitura até endpoint, com motivo por
@@ -159,7 +159,10 @@ Matriz completa perfil × funcionalidade na tela **Permissões**
   `/verificarmensagem …`, `/notificarmensagem`, menus de contexto e a
   categoria **Moderação** completa (`/baninfo`, `/painel`, `/limpar`,
   `/modlog`, `/ban`, `/kick`, `/warn`, `/mute`, `/unban`, `/unmute`,
-  `/unwarn`, `/warnlist`, `/lock`).
+  `/unwarn`, `/warnlist`, `/lock`) e **Diversão** (`/evento …`,
+  `/dancadascadeiras`, `/ship`, `/rolar`, `/girarmoeda`, `/oraculo`,
+  `/cancelar`, `/jogosvorazes`, `/invocar`, `/jankenpon`,
+  `/avaliar waifu|husbando`, `/texto maiusculo|minusculo|zombar|qualidade`).
 - **Comandos por Prefixo:** prefixo configurável com prévia ao vivo
   (`s!ajuda`); comandos de barra continuam funcionando.
 - **Canais de Comandos:** permitir/bloquear por canal.
