@@ -86,7 +86,7 @@ cliente existente), testes em `tests/test_patch_notes.py`.
 
 ## Não lançado (`develop`)
 
-### 2026-12-16 — Servidores favoritos guardados no servidor
+### 2026-12-16 — Servidores favoritos guardados no servidor (PR nº 35)
 
 - O painel agora guarda os **servidores favoritos** de cada usuário no
   servidor (`favorite_guild_ids` no estado do front-end): favoritar num
@@ -95,7 +95,8 @@ cliente existente), testes em `tests/test_patch_notes.py`.
   ação explícita. Nada fica guardado só no navegador.
 - Impacto: a janela de escolha de servidores mostra os favoritos no topo
   sem depender do aparelho.
-- Detalhe técnico: contrato em `docs/backend-frontend.md`.
+- Detalhe técnico: [PR nº 35](https://github.com/mabgeek/sophia-assistente-mabgeek/pull/35),
+  contrato em `docs/backend-frontend.md`.
 
 ### 2026-12-16 — Patch notes da Sophia e publicação no canal de atualizações
 
