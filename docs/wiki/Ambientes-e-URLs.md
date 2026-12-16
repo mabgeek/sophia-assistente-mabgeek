@@ -9,8 +9,10 @@ Resumo em 2026-12-16:
 
 - **Dev**: sem URL pública, execução local da `develop`
   (front: Rebeca; back: Dohko).
-- **Tst**: esteira preparada/manual, sem URL pública; sem QAs,
-  promoção dev -> hml direto.
+- **Tst**: ainda sem URL no ar; URL pública requerida pelo
+  Sr. Cléo para os QAs, a publicar após o bootstrap do Paulo
+  (definitiva planejada `https://dash-tst.sophia.com.br`);
+  promoção dev -> hml direto até tst subir.
 - **Homologação**: ainda **sem URL no ar** — EC2 criada, bootstrap
   Docker/Caddy com o Paulo; URL nativa **a publicar** no documento,
   definitiva planejada `https://dash-hml.sophia.com.br`.

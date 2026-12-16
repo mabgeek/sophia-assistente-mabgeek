@@ -21,8 +21,8 @@ da EC2 e por publicar a URL nativa de homologação).
 |---|---|---|---|---|---|
 | Desenvolvimento (dev) | Front-end | Rebeca | Sem URL pública — execução local a partir da `develop` | Em uso pelo time | Esteira `frontend-development`; baseline é a `develop`. |
 | Desenvolvimento (dev) | Back-end | Dohko | Sem URL pública — execução local a partir da `develop` | Em uso pelo time | Esteira `backend-development`; bot local só com token próprio. |
-| Teste (tst) | Front-end | Rebeca | **A publicar** (sem URL pública) | Esteira preparada, disparo manual | Sem QAs no momento (decisão do Sr. Cléo, 2026-12-16): promoção dev -> hml direto. |
-| Teste (tst) | Back-end | Dohko | **A publicar** (sem URL pública) | Esteira preparada, disparo manual | Idem: tst pronto para quando houver QA. |
+| Teste (tst) | Front-end | Rebeca (bootstrap: Paulo) | **A publicar** — URL pública requerida pelo Sr. Cléo para os QAs; endereço nativo a publicar após o bootstrap; definitiva planejada: `https://dash-tst.sophia.com.br` | Ainda sem URL no ar | Esteira tst separada preparada, disparo manual (PR nº 41); falta bootstrap e subir tst isolado de hml. Promoção dev -> hml direto segue até tst estar no ar. |
+| Teste (tst) | Back-end | Dohko (bootstrap: Paulo) | **A publicar** — mesma URL pública de tst acima | Ainda sem URL no ar | Portas próprias front/back, isolado de hml; validar healthcheck/login/salvar antes de marcar no ar. |
 | Homologação (hml) | Front-end | Rebeca | **A publicar** — URL nativa da EC2 a ser preenchida pelo Paulo após o bootstrap; definitiva planejada: `https://dash-hml.sophia.com.br` | Bootstrap em andamento (Paulo) | Front estático atrás do Caddy, proxy da API para o back-end hml. |
 | Homologação (hml) | Back-end | Dohko (bootstrap: Paulo) | **A publicar** — URL nativa da EC2 a ser preenchida pelo Paulo após o bootstrap; definitiva planejada: `https://dash-hml.sophia.com.br` | Bootstrap em andamento (Paulo) | EC2 criada; falta concluir bootstrap Docker Compose + Caddy, subir a `develop` atual e validar sessão/CSRF/RBAC/OAuth2. Domínio `sophia.com.br` a solucionar esta semana; HTTPS e retorno OAuth2 do Discord limitados até o domínio/DNS. |
 | Produção blue | Aplicação inteira | Paulo | **A publicar** — cor inativa, sem URL pública própria; definitiva planejada: `https://dash.sophia.com.br` (aponta para a cor ativa) | Desligada | Só ativa com GMUD aprovado; smoke sem tráfego antes da troca. |
@@ -34,10 +34,20 @@ da EC2 e por publicar a URL nativa de homologação).
 Ao concluir o bootstrap, o Paulo preenche aqui — no mesmo PR/commit
 que subir o ambiente — e avisa no canal `#sophia-assistente-mabgeek`:
 
+- URL pública/nativa de teste (tst, para os QAs): **a publicar**
 - URL nativa de homologação (front + back): **a publicar**
 - Data/hora da validação (healthcheck, SSO, salvar atrás do Caddy,
   comando do bot): **a publicar**
 - Commit/versão implantada em hml: **a publicar**
+
+## Pendências (Paulo)
+
+- Bootstrap de tst + hml na EC2 (Docker Compose + Caddy) e subida da
+  baseline da `develop`, publicando as URLs nativas acima.
+- Copiar os workflows `deploy/github-actions-*.yml` para
+  `.github/workflows/` (admin) e criar os GitHub Environments
+  separados front/back.
+- GMUD aprovado antes de qualquer produção.
 
 ## Regras de atualização
 

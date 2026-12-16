@@ -94,7 +94,8 @@ cliente existente), testes em `tests/test_patch_notes.py`.
   responsável de cada um e o estado honesto de cada URL.
 - Impacto: ninguém precisa caçar endereço no chat. Homologação
   segue **sem URL no ar** (bootstrap com o Paulo; URL nativa a
-  publicar no documento), tst preparado/manual e produção
+  publicar no documento), tst ainda sem URL no ar (URL pública
+  requerida para os QAs) e produção
   desligada até o GMUD aprovado — nada de URL inventada.
 
 ### 2026-12-16 — Pipelines separadas de front-end e back-end (PR nº 41, Interno)
