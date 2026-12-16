@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sophia — Sua comunidade no Discord, organizada com sabedoria!</title>
+<meta name="description" content="Painel da Sophia: página principal, login via SSO do Discord e módulos de gestão de comunidades.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;700;800&family=Nunito:wght@400;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<header class="topbar">
+  <a class="brand" href="#" data-nav="home"><span class="owl" aria-hidden="true">🦉</span><span class="brand-name">Sophia</span></a>
+  <nav class="topmenu" aria-label="Menu principal">
+    <button data-nav="home" class="active">Início</button>
+    <button data-nav="features">Funcionalidades</button>
+    <button data-nav="commands">Comandos</button>
+    <button data-nav="plans">Planos</button>
+    <button data-nav="support">Suporte</button>
+  </nav>
+  <div class="top-actions">
+    <span id="userChip" class="user-chip" hidden></span>
+    <button id="loginBtn" class="btn btn-discord">Entrar com Discord</button>
+    <button id="logoutBtn" class="btn btn-ghost" hidden>Sair</button>
+  </div>
+</header>
+
+<main id="homeView">
+  <section class="hero">
+    <div class="hero-copy">
+      <p class="eyebrow">✨ Bot + painel para comunidades no Discord</p>
+      <h1>Sua comunidade no Discord, <span>organizada com sabedoria!</span></h1>
+      <p class="lead">Automatize, modere e engaje sua comunidade em segundos. Painel completo, bonito e 100% personalizável para gerenciar tudo direto do navegador.</p>
+      <div class="hero-cta">
+        <button class="btn btn-pink btn-lg" id="addBtn">Adicionar ao Discord</button>
+        <button class="btn btn-white btn-lg" data-login>Entrar com Discord</button>
+      </div>
+      <ul class="hero-stats">
+        <li><strong>12.500+</strong><span>Servidores ativos</span></li>
+        <li><strong>3,6M+</strong><span>Mensagens por mês</span></li>
+        <li><strong>99,9%</strong><span>Uptime estável</span></li>
+      </ul>
+    </div>
+    <div class="hero-art" aria-hidden="true">
+      <div class="mascot">🦉</div>
+      <div class="bubble b1">💬 Boas-vindas automáticas</div>
+      <div class="bubble b2">🏷️ Cargos por reação</div>
+      <div class="bubble b3">🛡️ Moderação inteligente</div>
+      <div class="bubble b4">🎟️ Tickets de suporte</div>
+    </div>
+  </section>
+
+  <section id="features" class="section">
+    <h2>Recursos em destaque ✨</h2>
+    <div class="cards" id="featureCards"></div>
+  </section>
+
+  <section id="commands" class="section">
+    <h2>Comandos</h2>
+    <input id="commandSearch" class="search" type="search" placeholder="Buscar comando… (ex.: cargo, ticket, ban)">
+    <div class="cards" id="commandCards"></div>
+  </section>
+
+  <section id="plans" class="section">
+    <h2>Planos</h2>
+    <div class="cards">
+      <article class="card"><h3>Grátis</h3><p class="price">R$ 0</p><p>Para começar: boas-vindas, cargos por reação e moderação básica.</p></article>
+      <article class="card featured"><h3>Premium mensal</h3><p class="price">R$ 29,90<span>/mês</span></p><p>Todos os módulos, automações, estatísticas e suporte prioritário.</p></article>
+      <article class="card"><h3>Premium anual</h3><p class="price">12× R$ 25,90</p><p>Mesmo Premium, com desconto no plano anual.</p></article>
+    </div>
+  </section>
+
+  <section id="support" class="section">
+    <h2>Suporte</h2>
+    <p>Precisa de ajuda? Abra um ticket pelo painel (menu Suporte) ou fale com a equipe da MAB GEEK no servidor oficial.</p>
+  </section>
+</main>
+
+<main id="panelView" hidden>
+  <aside class="sidebar" aria-label="Menu do painel">
+    <div class="side-head">
+      <div class="avatar">🦉</div>
+      <strong>Sophia</strong>
+      <span class="online">● Online</span>
+      <label class="guild-label">Servidor
+        <select id="guildSelect"><option>MAB GEEK</option><option>Comunidade de testes</option></select>
+      </label>
+    </div>
+    <nav id="sideMenu"></nav>
+  </aside>
+  <section class="workspace" id="workspace" aria-live="polite"></section>
+</main>
+
+<div id="toast" role="status" hidden></div>
+<script src="config.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
