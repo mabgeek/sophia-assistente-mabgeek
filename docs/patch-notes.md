@@ -86,6 +86,24 @@ cliente existente), testes em `tests/test_patch_notes.py`.
 
 ## Não lançado (`develop`)
 
+### 2026-12-16 — Comando de embed e liga/desliga de comandos por servidor
+
+- Quem gerencia mensagens ou o servidor agora publica **embed único**
+  direto no canal com `!embed Título | Descrição | cor: #5865F2 |
+  imagem: URL | rodapé: texto | campo: Nome=Valor` ou pelo slash
+  `/embed` — título, descrição, campos, imagem, rodapé e cor, com erro
+  claro para quem não tem permissão.
+- A tela de comandos do painel ganhou back-end real: catálogo dos
+  comandos da Sophia com **liga/desliga por comando e por servidor**,
+  salvo no servidor; o bot respeita o desligamento na hora.
+- A Sophia parou de responder a ajuda a cada menção: agora só responde
+  a menção no canal configurado do servidor (`mention_channel_id`);
+  sem canal definido, fica em silêncio. Ajuda completa só no canal de
+  comandos, com cooldown de 30 segundos por canal (`!help` e `/help`).
+- Cargos por reação já estavam completos (painel publica, reação
+  atribui/remove, modo único exclusivo) — falta só o teste real no
+  Discord com a hierarquia de cargos conferida.
+
 ### 2026-12-16 — Especificação técnica de todas as funcionalidades (PR nº 38, Interno)
 
 - A Sophia ganhou a **especificação técnica completa**
