@@ -167,3 +167,16 @@ test("iniciais do servidor para o cabeçalho sem ícone", () => {
   assert.equal(guildInitials("Sophia"), "S");
   assert.equal(guildInitials("  "), "🦉");
 });
+
+import { PREMIUM_PLANS, formatBrl, planAnnualTotal, planMonthlyPrice } from "../dist/app/panels.js";
+
+test("premium: valores vigentes e anual -20% calculado", () => {
+  const [basico, completo] = PREMIUM_PLANS;
+  assert.equal(formatBrl(basico.monthlyBrl), "34,99");
+  assert.equal(formatBrl(completo.monthlyBrl), "59,99");
+  assert.equal(formatBrl(planMonthlyPrice(basico, "anual")), "27,99");
+  assert.equal(formatBrl(planMonthlyPrice(completo, "anual")), "47,99");
+  assert.equal(formatBrl(planAnnualTotal(basico)), "335,90");
+  assert.equal(formatBrl(planAnnualTotal(completo)), "575,90");
+  assert.equal(completo.recommended, true);
+});

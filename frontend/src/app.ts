@@ -38,7 +38,9 @@ import {
   DAILY_REWARD, NOTIFICATION_OPTIONS, OAUTH_SCOPE_LABELS, SHOP_ITEMS,
   buyItem, claimDaily, guildAccess, loginAction, nextOnboardingStep,
   normalizeFavoriteGuildIds, onboardingCanFinish, shipScore,
-  guildInitials, sortFavoritesFirst, toggleFavoriteGuildId,
+  PAYMENT_METHODS, PREMIUM_COMPARISON, PREMIUM_PLANS, formatBrl,
+  guildInitials, planAnnualTotal, planMonthlyPrice, sortFavoritesFirst,
+  toggleFavoriteGuildId, type BillingCycle,
   visibleModuleIds, visibleServerNav, visibleSubfunctions, type OnboardingStep,
 } from "./panels.js";
 import { translate } from "./i18n.js";
@@ -1207,6 +1209,7 @@ async function openModule(moduleId: ModuleId, subId: string | null = null): Prom
     prependSubfunctionBar(moduleId);
     enhanceAccessibility(workspace);
     bindDemo(moduleId);
+    if (moduleId === "plano") bindPremium(() => void openModule("plano"));
     return;
   }
 
@@ -1266,6 +1269,55 @@ function emptyState(label: string, reason?: string): string {
     <article class="card"><h3>🚧 Módulo em construção</h3>
     <p>${esc(reason ?? "Módulo ainda sem back-end; nenhum dado real a exibir.")}</p>
     <p>Assim que o back-end liberar, os dados reais aparecem aqui — sem métricas fictícias.</p></article>`;
+}
+
+let billingCycle: BillingCycle = "mensal";
+
+function premiumView(demo: boolean): string {
+  const toggle = `<div class="billing-toggle" role="group" aria-label="${esc(t("Período de cobrança"))}">
+    <button data-billing="mensal" class="${billingCycle === "mensal" ? "active" : ""}" aria-pressed="${billingCycle === "mensal"}">${t("Mensal")}</button>
+    <button data-billing="anual" class="${billingCycle === "anual" ? "active" : ""}" aria-pressed="${billingCycle === "anual"}">${t("Anual")} <span class="badge-new">-20%</span></button>
+  </div>`;
+  const cards = PREMIUM_PLANS.map((plan) => `
+    <article class="card ${plan.recommended ? "featured" : ""}">
+      ${plan.recommended ? `<span class="badge-new">${t("RECOMENDADO")}</span>` : ""}
+      <h3>${esc(t(plan.label))}</h3>
+      <p class="price">R$ ${formatBrl(planMonthlyPrice(plan, billingCycle))}<span>/${t("mês")}</span></p>
+      <p>${billingCycle === "anual"
+        ? `${t("Cobrado anualmente")}: R$ ${formatBrl(planAnnualTotal(plan))} (-20%)`
+        : t("Cobrado mensalmente, cancele quando quiser.")}</p>
+      <button class="btn ${plan.recommended ? "btn-pink" : "btn-ghost"}" data-buy-plan="${plan.id}" ${demo ? "" : "disabled"}>
+        ${demo ? t("Assinar (demonstração)") : t("Assinatura em breve")}</button>
+    </article>`).join("");
+  const rows = PREMIUM_COMPARISON.map((row) => `<tr>
+    <th scope="row">${esc(t(row.feature))}</th>
+    <td>${esc(t(row.gratis))}</td><td>${esc(t(row.basico))}</td><td>${esc(t(row.completo))}</td></tr>`).join("");
+  return `<h2>👑 ${t("Premium para Servidores")}</h2>
+    <p class="subtitle">${demo ? `🧪 ${t("Demonstração — compra simulada, sem cobrança.")} ` : ""}${t("Recursos extras para a sua comunidade crescer com a Sophia.")}</p>
+    <p class="payment-methods"><strong>${t("Nós aceitamos")}:</strong>
+      ${PAYMENT_METHODS.map((m) => `<span class="subfunction-chip">${esc(t(m))}</span>`).join(" ")}</p>
+    ${toggle}
+    <div class="panel-grid">${cards}</div>
+    <article class="card"><h3>${t("Compare os planos")}</h3>
+      <div class="table-wrap"><table class="compare-table">
+        <thead><tr><th scope="col">${t("Recurso")}</th><th scope="col">${t("Grátis")}</th>
+        <th scope="col">${t("Básico")}</th><th scope="col">${t("Completo")}</th></tr></thead>
+        <tbody>${rows}</tbody></table></div></article>`;
+}
+
+function bindPremium(rerender: () => void): void {
+  document.querySelectorAll<HTMLElement>("[data-billing]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      billingCycle = (btn.dataset.billing as BillingCycle) ?? "mensal";
+      rerender();
+    });
+  });
+  document.querySelectorAll<HTMLElement>("[data-buy-plan]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const plan = PREMIUM_PLANS.find((p) => p.id === btn.dataset.buyPlan);
+      toast(`${t("Compra de demonstração")}: ${t(plan?.label ?? "")} ${t(billingCycle)} — ${t("nenhuma cobrança foi feita")} 🧪`);
+    });
+  });
 }
 
 function realView<M extends ModuleId>(
@@ -1367,15 +1419,9 @@ function realView<M extends ModuleId>(
         ${expires ? `<p>Sessão rolante válida até ${esc(expires.slice(0, 16).replace("T", " "))} (renova a cada uso).</p>` : ""}
         <button class="btn btn-ghost" id="logoutFromConta">Sair</button></article>`;
     }
-    case "plano": {
-      const d = data as PlanoData;
-      const cards = d.catalog.map((plan) => `
-        <article class="card"><h3>${esc(plan.label)}</h3>
-        <p class="price">${plan.installments ? `${plan.installments}× ` : ""}R$ ${esc(plan.price_brl.replace(".", ","))}<span>/mês</span></p></article>`).join("");
-      return `<h2>Plano</h2><p class="subtitle">Assinatura da comunidade.</p>
-        <article class="card"><p>Este servidor ainda não tem assinatura ativa.</p></article>
-        <div class="panel-grid">${cards}</div>`;
-    }
+    case "plano":
+      return premiumView(false)
+        + `<article class="card"><p>${t("Este servidor ainda não tem assinatura ativa.")}</p></article>`;
     case "moderacao":
     case "suporte":
     case "conteudo":
@@ -1542,6 +1588,7 @@ function bindReal<M extends ModuleId>(
   if (moduleId === "conta") {
     $("#logoutFromConta").addEventListener("click", () => void logout());
   }
+  if (moduleId === "plano") bindPremium(() => void openModule("plano"));
   void envelope;
 }
 
@@ -1659,9 +1706,7 @@ function demoView(moduleId: ModuleId): string {
         ${demoSwitch("notifications", "Notificações do painel", "Avisos de tickets e ações de moderação.")}
         </article>`;
     case "plano":
-      return `<h2>Plano</h2>${note}<div class="panel-grid">
-        <article class="card featured"><h3>Premium mensal</h3><p class="price">R$ 29,90<span>/mês</span></p><p>Todos os módulos liberados.</p></article>
-        <article class="card"><h3>Premium anual</h3><p class="price">12× R$ 25,90</p><p>Mesmo Premium, com desconto no plano anual.</p></article></div>`;
+      return note + premiumView(true);
   }
 }
 

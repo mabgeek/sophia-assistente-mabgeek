@@ -463,3 +463,24 @@ atual limpa a sessão no front e exige nova jornada. `401` é tratado
 como sessão expirada (limpa usuário/perfil/permissões/CSRF e volta à
 página pública). Revogar não apaga configurações salvas. No modo
 demonstração sinalizado, a lista é de exemplo e só muda em memória.
+
+## Premium para Servidores (referência de 2026-12-16)
+
+Tela Premium para Servidores com identidade Sophia: **Nós aceitamos**
+Pix, cartão de crédito, cartão de débito e boleto; alternância
+**Mensal/Anual (-20%)**; planos **Básico** e **Completo (RECOMENDADO)**;
+tabela Recurso × Grátis/Básico/Completo (canais sociais, acompanhamentos
+da Twitch, contadores de membros, badge Premium, cargos de Level Up,
+comandos personalizados, multiplicador da recompensa diária, drops de
+Estrelas e dias sem taxas na lojinha). Página principal atualizada com
+os mesmos valores.
+
+**Mudança de valores:** o aprovado anteriormente pelo Sr. Cléo era
+R$ 29,90/mês ou 12× R$ 25,90. Por correção da Rebeca em 2026-12-16, os
+valores vigentes são **Básico R$ 34,99/mês** e **Completo
+R$ 59,99/mês**, com anual de -20% calculado (Básico R$ 27,99/mês,
+R$ 335,90/ano; Completo R$ 47,99/mês, R$ 575,90/ano). Compra é
+demonstração sem cobrança; com back-end, assinatura fica "em breve" até
+existir checkout — nenhum endpoint de pagamento foi inventado. O
+catálogo de planos do back-end (`plano`) ainda pode trazer os valores
+antigos e precisa ser atualizado pelo time para não divergir da tela.

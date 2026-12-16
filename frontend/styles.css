@@ -149,3 +149,11 @@ img{max-width:100%}
 .subfunction-chip{background:var(--surface);border:1px solid var(--line);border-radius:999px;padding:6px 12px;font-weight:800;font-size:13px}
 .session-current{outline:3px solid var(--cyan);outline-offset:2px}
 .confirm-box{border:2px solid var(--pink);margin-bottom:16px}
+.billing-toggle{display:inline-flex;gap:6px;background:var(--surface);border:1px solid var(--line);border-radius:999px;padding:5px;margin:10px 0 18px}
+.billing-toggle button{border:0;background:transparent;font:inherit;font-weight:800;padding:9px 20px;border-radius:999px;cursor:pointer;color:var(--text)}
+.billing-toggle button.active{background:linear-gradient(135deg,var(--pink),var(--purple));color:#fff}
+.payment-methods{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.table-wrap{overflow-x:auto}
+.compare-table{width:100%;border-collapse:collapse;min-width:520px}
+.compare-table th,.compare-table td{padding:10px 12px;border-bottom:1px solid var(--line);text-align:center}
+.compare-table th[scope="row"]{text-align:left}

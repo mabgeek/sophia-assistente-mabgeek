@@ -465,3 +465,59 @@ export function guildInitials(name: string): string {
   if (!words.length) return "🦉";
   return words.slice(0, 2).map((w) => [...w][0]?.toUpperCase() ?? "").join("");
 }
+
+/* ---------------- Premium para Servidores ---------------- */
+
+export type BillingCycle = "mensal" | "anual";
+
+export interface PremiumPlan {
+  id: "basico" | "completo";
+  label: string;
+  monthlyBrl: number;
+  recommended: boolean;
+}
+
+/**
+ * Valores vigentes (correção da Rebeca em 2026-12-16, substituindo o
+ * aprovado anterior de R$ 29,90/mês ou 12× R$ 25,90): Básico
+ * R$ 34,99/mês e Completo R$ 59,99/mês; anual com -20% calculado.
+ */
+export const PREMIUM_PLANS: PremiumPlan[] = [
+  { id: "basico", label: "Básico", monthlyBrl: 34.99, recommended: false },
+  { id: "completo", label: "Completo", monthlyBrl: 59.99, recommended: true },
+];
+
+export const ANNUAL_DISCOUNT = 0.2;
+
+const round2 = (v: number) => Math.round(v * 100) / 100;
+
+/** Preço por mês no ciclo; anual = mensal × 0,8 (ex.: 59,99 → 47,99). */
+export function planMonthlyPrice(plan: PremiumPlan, cycle: BillingCycle): number {
+  return cycle === "anual" ? round2(plan.monthlyBrl * (1 - ANNUAL_DISCOUNT)) : plan.monthlyBrl;
+}
+
+/** Total cobrado no ano (mensal × 12 × 0,8). */
+export function planAnnualTotal(plan: PremiumPlan): number {
+  return round2(plan.monthlyBrl * 12 * (1 - ANNUAL_DISCOUNT));
+}
+
+export function formatBrl(value: number): string {
+  return value.toFixed(2).replace(".", ",");
+}
+
+/** Tabela Recurso × Grátis/Básico/Completo (identidade Sophia). */
+export const PREMIUM_COMPARISON: Array<{
+  feature: string; gratis: string; basico: string; completo: string;
+}> = [
+  { feature: "Canais sociais conectados", gratis: "1", basico: "5", completo: "Ilimitado" },
+  { feature: "Acompanhamentos da Twitch", gratis: "1", basico: "10", completo: "Ilimitado" },
+  { feature: "Contadores de membros", gratis: "1", basico: "5", completo: "Ilimitado" },
+  { feature: "Badge Premium no perfil", gratis: "—", basico: "✅", completo: "✅" },
+  { feature: "Cargos de Level Up", gratis: "5", basico: "25", completo: "Ilimitado" },
+  { feature: "Comandos personalizados", gratis: "5", basico: "50", completo: "Ilimitado" },
+  { feature: "Multiplicador da recompensa diária", gratis: "1×", basico: "1,5×", completo: "2×" },
+  { feature: "Drops de Estrelas", gratis: "—", basico: "✅", completo: "✅" },
+  { feature: "Dias sem taxas na lojinha", gratis: "—", basico: "7 dias/mês", completo: "30 dias/mês" },
+];
+
+export const PAYMENT_METHODS = ["Pix", "Cartão de crédito", "Cartão de débito", "Boleto"] as const;
