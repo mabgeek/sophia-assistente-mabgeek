@@ -7,6 +7,15 @@ Todas as mudanças relevantes deste projeto são registradas aqui, seguindo
 ## [Não lançado]
 
 ### Adicionado
+- Especificação técnica de todas as funcionalidades em
+  `docs/especificacao-tecnica.md` (v1, 2026-12-16, para revisão do
+  Michel e do Sr. Cléo): jornadas/módulos com objetivo, atores/RBAC,
+  fluxos, regras, entradas/saídas, dados por `guild_id`, erros,
+  segurança, critérios de aceite e status honesto (mergeado, PR aberto
+  nº 31, preparado local sem push, planejado, fora de escopo), matriz
+  de rastreabilidade, decisões, perguntas abertas com dono e glossário.
+  Página-resumo na wiki (`docs/wiki/Especificacao-tecnica.md`) ligada
+  na Home/sidebar e no índice `docs/README.md`. Somente documentação.
 - Pipelines/esteiras por ambiente (desenvolvimento, teste,
   homologação e produção **blue/green**): workflows
   `deploy-development.yml`, `deploy-homologation.yml`,

@@ -31,6 +31,7 @@ Bem-vindo à wiki da **Sophia**, a assistente do Discord da MabGeek
 | Página | Assunto |
 |---|---|
 | [Arquitetura e DAS](Arquitetura-DAS.md) | Camadas, módulos, UML, decisões e escalabilidade |
+| [Especificação técnica](Especificacao-tecnica.md) | Todas as funcionalidades, status honesto e rastreabilidade |
 | [Instalação e VM](Instalacao-e-VM.md) | Subir a Sophia do zero, na VM ou local |
 | [Painel e administração](Painel-e-administracao.md) | Visão pública × visão do time, RBAC, auditoria |
 | [Banco de dados e MER](Banco-de-dados-MER.md) | MongoDB + relacional, modelo de dados |

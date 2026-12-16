@@ -71,6 +71,7 @@ junto ao código.
 | [../README.md](../README.md) | Visão geral, estrutura e início rápido |
 | [getting-started.md](getting-started.md) | Setup do ambiente e primeiros comandos |
 | [architecture.md](architecture.md) | DAS: visão, contexto, módulos, UML (Mermaid), ADRs, implantação, qualidade e escalabilidade X/Y/Z |
+| [especificacao-tecnica.md](especificacao-tecnica.md) | Especificação técnica de todas as funcionalidades: jornadas/módulos, regras, RBAC, dados, aceite, status honesto (mergeado/PR aberto/local/planejado), rastreabilidade e perguntas abertas |
 | [contributing.md](contributing.md) | Fluxo de contribuição e checklist de PR |
 | [development-standard.md](development-standard.md) | Padrão oficial aprovado (Git Flow + design patterns) |
 | [../GIT-FLOW.md](../GIT-FLOW.md) | Modelo de branches em uma página |
