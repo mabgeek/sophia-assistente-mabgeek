@@ -26,9 +26,9 @@ da EC2 e por publicar a URL nativa de homologação).
 | Teste (tst) | Back-end | Dohko (bootstrap: Paulo) | **A publicar** — mesma URL pública de tst acima | Ainda sem URL no ar | Portas próprias front/back, isolado de hml; validar healthcheck/login/salvar antes de marcar no ar. |
 | Homologação (hml) | Front-end | Rebeca | **A publicar** — URL nativa da EC2 a ser preenchida pelo Paulo após o bootstrap; definitiva planejada: `https://dash-hml.sophia.com.br` | Bootstrap em andamento (Paulo) | Front estático atrás do Caddy, proxy da API para o back-end hml. |
 | Homologação (hml) | Back-end | Dohko (bootstrap: Paulo) | **A publicar** — URL nativa da EC2 a ser preenchida pelo Paulo após o bootstrap; definitiva planejada: `https://dash-hml.sophia.com.br` | Bootstrap em andamento (Paulo) | EC2 criada; falta concluir bootstrap Docker Compose + Caddy, subir a `develop` atual e validar sessão/CSRF/RBAC/OAuth2. Domínio `sophia.com.br` a solucionar esta semana; HTTPS e retorno OAuth2 do Discord limitados até o domínio/DNS. |
-| Produção (prd-blue) | Aplicação inteira | Paulo | **A publicar** — cor inativa, sem URL pública própria; definitiva planejada: `https://dash.sophia.com.br` (aponta para a cor ativa) | Desligada | Só ativa com GMUD aprovado; smoke sem tráfego antes da troca. |
+| Produção (prd-blue) | Aplicação inteira | Paulo | **A publicar** — cor inativa, sem URL pública própria; definitiva planejada: `https://dash.sophia.com.br` (aponta para a cor ativa) | Desligada | Só ativa com GMUD aprovado e aprovações de Michel (negócios) e Sr. Cléo (soluções); smoke sem tráfego antes da troca. |
 | Produção (prd-green) | Aplicação inteira | Paulo | **A publicar** — cor inativa, sem URL pública própria; definitiva planejada: `https://dash.sophia.com.br` (aponta para a cor ativa) | Desligada | Idem: blue/green com rollback para a cor anterior. |
-| Produção (ativa) | Aplicação inteira | Paulo | Planejada: `https://dash.sophia.com.br` | Não ativa | Deploy desligado pelo gate `SOPHIA_DEPLOY_ENABLED` até GMUD aprovado (Sr. Cléo, Nones e TL), domínio/DNS e janela definidos. Ver [gmud/gmud-esteiras-sophia.md](gmud/gmud-esteiras-sophia.md). |
+| Produção (ativa) | Aplicação inteira | Paulo | Planejada: `https://dash.sophia.com.br` | Não ativa | Deploy desligado pelo gate `SOPHIA_DEPLOY_ENABLED` até GMUD aprovado, aprovações de Michel (arquiteto de negócios) e Sr. Cléo (arquiteto de soluções) para ir a PRD, domínio/DNS e janela definidos. Ver [gmud/gmud-esteiras-sophia.md](gmud/gmud-esteiras-sophia.md). |
 
 ## Campos a preencher (Paulo)
 
@@ -49,6 +49,7 @@ que subir o ambiente — e avisa no canal `#sophia-assistente-mabgeek`:
   `.github/workflows/` (admin) e criar os GitHub Environments
   separados front/back.
 - GMUD aprovado antes de qualquer produção.
+- **Gate de produção (decisão do Sr. Cléo, 2026-12-16): ir para produção (PRD) exige aprovação de Michel Piroutek (arquiteto de negócios) e do Sr. Cléo (arquiteto de soluções), além do GMUD aprovado.** Sem essas aprovações registradas, não se ativa produção, não se liga o gate de deploy e não se troca tráfego blue/green.
 
 ## Regras de atualização
 
@@ -62,5 +63,5 @@ que subir o ambiente — e avisa no canal `#sophia-assistente-mabgeek`:
 4. Endereço nativo temporário (hml) deve ser substituído pela URL
    com domínio assim que o DNS estiver ativo, e o redirect OAuth2
    do Discord atualizado junto.
-5. Produção só muda de status com GMUD aprovado; registrar a cor
+5. Produção só muda de status com GMUD aprovado e aprovações de Michel (negócios) e Sr. Cléo (soluções) registradas; registrar a cor
    ativa (blue/green) aqui a cada troca.

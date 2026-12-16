@@ -86,6 +86,15 @@ cliente existente), testes em `tests/test_patch_notes.py`.
 
 ## Não lançado (`develop`)
 
+### 2026-12-16 — Gate de aprovação para produção (Interno)
+
+- Registrada a decisão do Sr. Cléo: **ir para produção (PRD) exige
+  aprovação de Michel Piroutek (arquiteto de negócios) e do Sr. Cléo
+  (arquiteto de soluções), além do GMUD aprovado**. A regra entrou no
+  documento de ambientes/URLs, nos dois GMUDs, nas pipelines e na wiki.
+- Impacto: nenhum gate foi ativado; produção segue desligada até as
+  aprovações existirem e serem registradas.
+
 ### 2026-12-16 — Documento de ambientes e URLs (Interno)
 
 - A Sophia ganhou a **fonte única das URLs dos ambientes**
