@@ -123,8 +123,11 @@ dono/Administrador/Gerenciar servidor **e** Sophia presente no servidor
 | `engajamento` | implemented | boas-vindas/despedida reais da `GuildConfig` |
 | `registros` | implemented | eventos de auditoria do guild (últimos 50) |
 | `conta` | implemented | usuário da sessão + guild selecionado |
-| `moderacao`, `suporte`, `conteudo`, `voz` | not_implemented | `null` + `reason` |
-| `plano` | not_implemented | `subscription: null` + catálogo ainda no valor anterior (R$ 29,90/mês; 12× R$ 25,90) — atualizar para a tabela oficial Premium Básico R$ 34,99 / Completo R$ 59,99 (Sr. Cléo, 2026-12-16) |
+| `moderacao` | implemented | config + casos recentes (manual/automod) e totais |
+| `suporte` | implemented | config + fila de tickets e totais por status |
+| `conteudo` | implemented | config + anúncios (rascunho/agendado/aprovado/publicado) |
+| `voz` | implemented | config de canais temporários (`capabilities.temporary_channels: "config_only"`) |
+| `plano` | not_implemented | `subscription: null` + catálogo oficial (Premium Básico R$ 34,99/mês; Completo R$ 59,99/mês) |
 
 Módulo sem back-end **não inventa dado**: `data: null` (ou assinatura
 `null`) com `reason`. O front deve mostrar estado vazio/"em breve", não
@@ -152,6 +155,89 @@ Contrato fechado para a tela de comandos (toggle por comando):
   (`GET|POST|PUT|DELETE .../reaction-roles`, `POST .../publish`): o
   painel publica o embed com as reações e o bot atribui/remove o cargo
   (modo `unique` = escolha exclusiva). Ver `reaction-roles.md`.
+## Módulos vendáveis: Moderação, Suporte, Conteúdo e Voz
+
+Back-end real dos quatro módulos (núcleo do MVP de janeiro), por
+`guild_id`, com o mesmo RBAC do painel e **CSRF em toda escrita**.
+Configuração persistida por servidor no mesmo backend dos demais
+cadastros (JSON local, MongoDB ou relacional — `docs/database.md`):
+coleções/tabelas `guild_module_configs`, `support_tickets`,
+`announcements` e `moderation_cases`. Padrão seguro: módulo desligado,
+automod desligado, listas vazias — nada age sem o admin ligar.
+
+### Configurar um módulo
+
+```http
+PUT /api/guilds/<guild_id>/modules/<moderacao|suporte|conteudo|voz>/config
+X-CSRF-Token: <csrf_token do bootstrap>
+
+{"enabled": true, "settings": { ...parcial, só campos do módulo... }}
+```
+
+Validação estrita: campo desconhecido, tipo errado ou valor fora da
+faixa → `400` com o motivo (nada é ignorado em silêncio). Resposta:
+`{module_id, data}` com o mesmo `data` do `GET` do módulo.
+
+| Módulo | `settings` |
+|---|---|
+| `moderacao` | `log_channel_id`, `automod_enabled`, `blocked_words` (≤50, palavra inteira), `block_invite_links`, `block_links`, `max_mentions` (0–20, 0=sem limite), `automod_action` (`delete`/`warn`), `warn_message` (≤300) |
+| `suporte` | `support_channel_id`, `staff_role_id`, `welcome_message` (≤500), `categories` (1–10, padrão `["geral"]`) |
+| `conteudo` | `default_channel_id`, `require_approval` |
+| `voz` | `lobby_channel_id`, `naming_template` (exige `{user}`), `default_user_limit` (0–99), `default_bitrate_kbps` (8–384), `auto_delete_empty` |
+
+IDs de canal/cargo são snowflakes em texto ou `null`.
+
+### Moderação
+
+- **Automod básico no bot (Gateway):** com módulo + `automod_enabled`
+  ligados, mensagem com palavra bloqueada, convite de outro servidor,
+  link (se bloqueado) ou menções acima do limite é apagada
+  (`automod_action: "delete"`, exige *Gerenciar mensagens*) ou só
+  advertida (`"warn"`), com aviso no canal e caso `automod_block`
+  registrado. Bots e DM nunca são barrados.
+- **Ação manual:** `POST .../modules/moderacao/cases` com
+  `{action: "warn"|"note"|"timeout"|"kick"|"ban", target_user_id,
+  reason?, duration_minutes?}` (timeout: 1–40320 min). Timeout/kick/ban
+  executam no Discord pelo bot **antes** de registrar — sem
+  permissão/hierarquia, responde `502` e nada fica registrado como
+  feito. `warn`/`note` registram o caso (e postam no `log_channel_id`,
+  se configurado; resposta traz `log_posted`). O convite do bot já pede
+  *Expulsar/Banir/Moderar membros* (sem Administrator).
+
+### Suporte (fila de tickets)
+
+- `POST .../modules/suporte/tickets` `{subject, description?,
+  category?, priority?: "low"|"normal"|"high"}` → `201 {ticket}`
+  (solicitante = usuário da sessão; categoria precisa existir na
+  config do servidor).
+- `PUT .../modules/suporte/tickets/<ticket_id>` `{status?:
+  "open"|"in_progress"|"resolved"|"closed", priority?, category?,
+  assigned_to_user_id?}`. Ticket de outro servidor → `404`.
+- O `GET` do módulo traz os 100 tickets recentes e totais por status.
+
+### Conteúdo (anúncios)
+
+- `POST .../modules/conteudo/announcements` `{title, body?,
+  channel_id?, scheduled_for?, status?: "draft"|"scheduled"}` →
+  `201`. Sem `channel_id`, usa o canal padrão da config.
+  `scheduled_for` é ISO-8601 no futuro.
+- `PUT|DELETE .../announcements/<id>` edita/exclui (publicado não).
+- `POST .../announcements/<id>/approve` aprova; com
+  `require_approval` ligado, publicar sem aprovar → `400`.
+- `POST .../announcements/<id>/publish` publica **agora**, como a
+  Sophia (embed única título+corpo), e guarda `message_id`/
+  `published_at`. Nesta etapa o agendamento é **rascunho persistido**
+  com data — a publicação é manual/aprovada pelo painel
+  (`capabilities.scheduled_execution: "persisted_draft"`); o executor
+  automático no horário é a etapa seguinte, sem fingir que já roda.
+
+### Voz
+
+Configuração persistida dos canais temporários (canal de espera,
+modelo de nome com `{user}`, limite de usuários, bitrate e apagar sala
+vazia). A criação automática de canais pelo bot é a etapa seguinte; o
+payload declara `capabilities.temporary_channels: "config_only"` para
+o front não prometer o que ainda não executa.
 
 ## Escrita (já existente, reusar)
 

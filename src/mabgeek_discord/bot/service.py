@@ -20,6 +20,13 @@ from .domain import (
     status_text,
 )
 from .embed_command import EmbedCommandError, EmbedSpec, build_embed_spec, parse_embed_args
+from .domain import BotCommand, IncomingMessage, Reply, help_text, parse_command, status_text
+from .guild_modules import (
+    AutomodDecision,
+    ModerationCase,
+    evaluate_automod,
+    new_case_id,
+)
 from .guilds import GuildConfig, GuildConfigService
 from .member_events import MemberEvent, MemberEventMessage, build_member_event_message
 from .reaction_roles import EmojiRef, ReactionRoleResult, ReactionRoleService
@@ -41,6 +48,8 @@ class SophiaBotService:
         reaction_service: ReactionRoleService | None = None,
         clock: Callable[[], float] = time.monotonic,
         help_cooldown_seconds: float = HELP_COOLDOWN_SECONDS,
+        module_config_repository=None,
+        moderation_case_repository=None,
     ) -> None:
         self._prefix = prefix
         self._role_service = role_service
@@ -49,6 +58,10 @@ class SophiaBotService:
         self._clock = clock
         self._help_cooldown = help_cooldown_seconds
         self._help_last_at: dict[tuple[int | None, int | None], float] = {}
+        # Módulos por servidor (moderação/automod): config relida a cada
+        # mensagem, como a GuildConfig — o que o painel salva vale já.
+        self._module_configs = module_config_repository
+        self._moderation_cases = moderation_case_repository
 
     @property
     def prefix(self) -> str:
@@ -177,6 +190,33 @@ class SophiaBotService:
         except EmbedCommandError as exc:
             return Reply(f"⚠️ {exc}")
         return Reply("", embed=spec.to_embed_dict())
+    def check_automod(
+        self, message: IncomingMessage, *, author_id: int | None = None,
+        author_name: str = "",
+    ) -> AutomodDecision | None:
+        """Automod básico: decide se a mensagem é barrada neste servidor.
+
+        Com decisão, registra o caso (``automod_block``) para o histórico
+        do módulo Moderação; quem apaga/avisa é o adaptador do Gateway.
+        Bots e DM nunca são barrados.
+        """
+        if message.author_is_bot or message.guild_id is None:
+            return None
+        if self._module_configs is None:
+            return None
+        config = self._module_configs.get(f"{message.guild_id}:moderacao")
+        decision = evaluate_automod(config, message.content)
+        if decision is None:
+            return None
+        if self._moderation_cases is not None:
+            self._moderation_cases.save(ModerationCase(
+                id=new_case_id(), guild_id=str(message.guild_id),
+                action="automod_block",
+                target_user_id=str(author_id) if author_id else None,
+                target_name=author_name, reason=decision.reason,
+                actor_name="Sophia (automod)",
+            ))
+        return decision
 
     def handle_button(
         self,

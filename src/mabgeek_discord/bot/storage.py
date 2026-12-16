@@ -85,6 +85,20 @@ from .registry import (
     SqlScheduledMessageRepository,
     SqlTeamMemberRepository,
 )
+from .guild_modules import (
+    JsonAnnouncementRepository,
+    JsonGuildModuleConfigRepository,
+    JsonModerationCaseRepository,
+    JsonSupportTicketRepository,
+    MongoAnnouncementRepository,
+    MongoGuildModuleConfigRepository,
+    MongoModerationCaseRepository,
+    MongoSupportTicketRepository,
+    SqlAnnouncementRepository,
+    SqlGuildModuleConfigRepository,
+    SqlModerationCaseRepository,
+    SqlSupportTicketRepository,
+)
 from .roles import (
     JsonFileRoleBindingRepository,
     RoleBinding,
@@ -202,6 +216,12 @@ class Repositories:
     panel_states: Any = None
     embed_templates: Any = None
     scheduled_messages: Any = None
+    # Módulos por servidor (bot/guild_modules.py): moderação/suporte/
+    # conteúdo/voz — config, tickets, anúncios e casos de moderação.
+    module_configs: Any = None
+    support_tickets: Any = None
+    announcements: Any = None
+    moderation_cases: Any = None
 
 
 # --- MongoDB -----------------------------------------------------------------
@@ -371,6 +391,10 @@ class _SqlStore:
                 ("panel_states", "TEXT"),
                 ("embed_templates", "TEXT"),
                 ("scheduled_messages", "TEXT"),
+                ("guild_module_configs", "TEXT"),
+                ("support_tickets", "TEXT"),
+                ("announcements", "TEXT"),
+                ("moderation_cases", "TEXT"),
             ):
                 self._execute(
                     f"CREATE TABLE IF NOT EXISTS {table} ("
@@ -646,6 +670,10 @@ def _json_registry(path: str) -> dict[str, Any]:
         "panel_states": JsonPanelStateRepository(path),
         "embed_templates": JsonEmbedTemplateRepository(path),
         "scheduled_messages": JsonScheduledMessageRepository(path),
+        "module_configs": JsonGuildModuleConfigRepository(path),
+        "support_tickets": JsonSupportTicketRepository(path),
+        "announcements": JsonAnnouncementRepository(path),
+        "moderation_cases": JsonModerationCaseRepository(path),
     }
 
 
@@ -664,6 +692,16 @@ def _mongo_registry(database: Any) -> dict[str, Any]:
         "scheduled_messages": MongoScheduledMessageRepository(
             database["scheduled_messages"]
         ),
+        "module_configs": MongoGuildModuleConfigRepository(
+            database["guild_module_configs"]
+        ),
+        "support_tickets": MongoSupportTicketRepository(
+            database["support_tickets"]
+        ),
+        "announcements": MongoAnnouncementRepository(database["announcements"]),
+        "moderation_cases": MongoModerationCaseRepository(
+            database["moderation_cases"]
+        ),
     }
 
 
@@ -678,4 +716,8 @@ def _sql_registry(store: _SqlStore) -> dict[str, Any]:
         "panel_states": SqlPanelStateRepository(store),
         "embed_templates": SqlEmbedTemplateRepository(store),
         "scheduled_messages": SqlScheduledMessageRepository(store),
+        "module_configs": SqlGuildModuleConfigRepository(store),
+        "support_tickets": SqlSupportTicketRepository(store),
+        "announcements": SqlAnnouncementRepository(store),
+        "moderation_cases": SqlModerationCaseRepository(store),
     }

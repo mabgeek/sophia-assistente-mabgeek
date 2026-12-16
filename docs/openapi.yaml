@@ -843,7 +843,7 @@ paths:
                    conteudo, engajamento, voz, registros, conta, plano]
       responses:
         '200':
-          description: Envelope do módulo (data null se sem back-end)
+          description: Envelope do módulo (data real; null só no plano)
           content:
             application/json:
               schema:
@@ -865,6 +865,338 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '404':
           $ref: '#/components/responses/NotFound'
+  /api/guilds/{guild_id}/modules/{module}/config:
+    put:
+      tags: [frontend]
+      summary: Configura um módulo do servidor (ligar/desligar + settings)
+      operationId: updateGuildModuleConfig
+      security:
+        - sessionCookie: []
+      parameters:
+        - $ref: '#/components/parameters/GuildId'
+        - name: module
+          in: path
+          required: true
+          schema:
+            type: string
+            enum: [moderacao, suporte, conteudo, voz]
+        - $ref: '#/components/parameters/CsrfToken'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              properties:
+                enabled: { type: boolean }
+                settings: { type: object, additionalProperties: true, description: 'Campos validados por módulo (docs/backend-frontend.md)' }
+      responses:
+        '200':
+          description: '{module_id, data} com a configuração persistida'
+          content:
+            application/json:
+              schema: { type: object, additionalProperties: true }
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+  /api/guilds/{guild_id}/modules/suporte/tickets:
+    post:
+      tags: [frontend]
+      summary: Abre ticket na fila de suporte do servidor
+      operationId: createSupportTicket
+      security:
+        - sessionCookie: []
+      parameters:
+        - $ref: '#/components/parameters/GuildId'
+        - $ref: '#/components/parameters/CsrfToken'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [subject]
+              additionalProperties: false
+              properties:
+                subject: { type: string, maxLength: 120 }
+                description: '{ type: string, maxLength: 2000 }'
+                category: { type: string }
+                priority: { type: string, enum: [low, normal, high] }
+      responses:
+        '201':
+          description: '{ticket} criado'
+          content:
+            application/json:
+              schema: { type: object, additionalProperties: true }
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+  /api/guilds/{guild_id}/modules/suporte/tickets/{ticket_id}:
+    put:
+      tags: [frontend]
+      summary: Atualiza ticket (status/prioridade/categoria/responsável)
+      operationId: updateSupportTicket
+      security:
+        - sessionCookie: []
+      parameters:
+        - $ref: '#/components/parameters/GuildId'
+        - name: ticket_id
+          in: path
+          required: true
+          description: ID interno do ticket
+          schema: { type: string }
+        - $ref: '#/components/parameters/CsrfToken'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              properties:
+                status: { type: string, enum: [open, in_progress, resolved, closed] }
+                priority: { type: string, enum: [low, normal, high] }
+                category: { type: string }
+                assigned_to_user_id: { type: string, nullable: true }
+      responses:
+        '200':
+          description: '{ticket} atualizado'
+          content:
+            application/json:
+              schema: { type: object, additionalProperties: true }
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /api/guilds/{guild_id}/modules/conteudo/announcements:
+    post:
+      tags: [frontend]
+      summary: Cria anúncio (rascunho ou agendado persistido)
+      operationId: createAnnouncement
+      security:
+        - sessionCookie: []
+      parameters:
+        - $ref: '#/components/parameters/GuildId'
+        - $ref: '#/components/parameters/CsrfToken'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [title]
+              additionalProperties: false
+              properties:
+                title: { type: string, maxLength: 200 }
+                body: { type: string, maxLength: 4000 }
+                channel_id: { type: string, nullable: true }
+                scheduled_for: { type: string, format: date-time, nullable: true }
+                status: { type: string, enum: [draft, scheduled] }
+      responses:
+        '201':
+          description: '{announcement} criado'
+          content:
+            application/json:
+              schema: { type: object, additionalProperties: true }
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+  /api/guilds/{guild_id}/modules/conteudo/announcements/{announcement_id}:
+    put:
+      tags: [frontend]
+      summary: Edita anúncio não publicado
+      operationId: updateAnnouncement
+      security:
+        - sessionCookie: []
+      parameters:
+        - $ref: '#/components/parameters/GuildId'
+        - name: announcement_id
+          in: path
+          required: true
+          description: ID interno do anúncio
+          schema: { type: string }
+        - $ref: '#/components/parameters/CsrfToken'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              properties:
+                title: { type: string, maxLength: 200 }
+                body: { type: string, maxLength: 4000 }
+                channel_id: { type: string, nullable: true }
+                scheduled_for: { type: string, format: date-time, nullable: true }
+                status: { type: string, enum: [draft, scheduled] }
+      responses:
+        '200':
+          description: '{announcement} atualizado'
+          content:
+            application/json:
+              schema: { type: object, additionalProperties: true }
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    delete:
+      tags: [frontend]
+      summary: Exclui anúncio não publicado
+      operationId: deleteAnnouncement
+      security:
+        - sessionCookie: []
+      parameters:
+        - $ref: '#/components/parameters/GuildId'
+        - name: announcement_id
+          in: path
+          required: true
+          description: ID interno do anúncio
+          schema: { type: string }
+        - $ref: '#/components/parameters/CsrfToken'
+      responses:
+        '200':
+          description: '{ok: true}'
+          content:
+            application/json:
+              schema: { type: object, additionalProperties: true }
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /api/guilds/{guild_id}/modules/conteudo/announcements/{announcement_id}/approve:
+    post:
+      tags: [frontend]
+      summary: Aprova anúncio para publicação
+      operationId: approveAnnouncement
+      security:
+        - sessionCookie: []
+      parameters:
+        - $ref: '#/components/parameters/GuildId'
+        - name: announcement_id
+          in: path
+          required: true
+          description: ID interno do anúncio
+          schema: { type: string }
+        - $ref: '#/components/parameters/CsrfToken'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: true
+      responses:
+        '200':
+          description: '{announcement} atualizado'
+          content:
+            application/json:
+              schema: { type: object, additionalProperties: true }
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /api/guilds/{guild_id}/modules/conteudo/announcements/{announcement_id}/publish:
+    post:
+      tags: [frontend]
+      summary: Publica o anúncio agora, como a Sophia
+      operationId: publishAnnouncement
+      security:
+        - sessionCookie: []
+      parameters:
+        - $ref: '#/components/parameters/GuildId'
+        - name: announcement_id
+          in: path
+          required: true
+          description: ID interno do anúncio
+          schema: { type: string }
+        - $ref: '#/components/parameters/CsrfToken'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: true
+      responses:
+        '200':
+          description: '{announcement} atualizado'
+          content:
+            application/json:
+              schema: { type: object, additionalProperties: true }
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '502':
+          $ref: '#/components/responses/DiscordUnavailable'
+  /api/guilds/{guild_id}/modules/moderacao/cases:
+    post:
+      tags: [frontend]
+      summary: Ação manual de moderação (warn/note/timeout/kick/ban)
+      operationId: createModerationCase
+      security:
+        - sessionCookie: []
+      parameters:
+        - $ref: '#/components/parameters/GuildId'
+        - $ref: '#/components/parameters/CsrfToken'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [action, target_user_id]
+              additionalProperties: false
+              properties:
+                action: { type: string, enum: [warn, note, timeout, kick, ban] }
+                target_user_id: { type: string, pattern: '^[0-9]+$' }
+                target_name: { type: string }
+                reason: { type: string, maxLength: 500 }
+                duration_minutes: { type: integer, minimum: 1, maximum: 40320, description: 'Só para timeout' }
+      responses:
+        '201':
+          description: '{case} registrado (timeout/kick/ban executados no Discord)'
+          content:
+            application/json:
+              schema: { type: object, additionalProperties: true }
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '502':
+          $ref: '#/components/responses/DiscordUnavailable'
   /api/guilds:
     get:
       tags: [servidores]
@@ -1365,7 +1697,7 @@ components:
       properties:
         id: { type: string, example: dashboard.view }
         name: { type: string }
-        description: { type: string }
+        description: '{ type: string }'
         active: { type: boolean }
         created_at: { type: string, format: date-time }
         updated_at: { type: string, format: date-time }
@@ -1375,7 +1707,7 @@ components:
       properties:
         id: { type: string }
         name: { type: string }
-        description: { type: string }
+        description: '{ type: string }'
         active: { type: boolean, default: true }
     RbacPermission:
       allOf:
@@ -1449,13 +1781,13 @@ components:
         mention_message: { type: string, maxLength: 500, description: Vazio usa a ajuda padrão }
         welcome_channel_id: { type: integer, format: int64, nullable: true, description: Canal do embed de boas-vindas; null não posta }
         welcome_title: { type: string, maxLength: 256, description: 'Variáveis {usuario} {nome} {servidor} {membros}' }
-        welcome_description: { type: string, maxLength: 2000 }
+        welcome_description: '{ type: string, maxLength: 2000 }'
         welcome_color: { type: integer, minimum: 0, maximum: 16777215 }
         welcome_image_url: { type: string, maxLength: 2048, description: URL http(s) ou vazio }
         farewell_enabled: { type: boolean, description: Embed de despedida na saída de membro }
         farewell_channel_id: { type: integer, format: int64, nullable: true, description: Canal do embed de despedida; null não posta }
         farewell_title: { type: string, maxLength: 256 }
-        farewell_description: { type: string, maxLength: 2000 }
+        farewell_description: '{ type: string, maxLength: 2000 }'
         farewell_color: { type: integer, minimum: 0, maximum: 16777215 }
         farewell_image_url: { type: string, maxLength: 2048, description: URL http(s) ou vazio }
         active: { type: boolean, description: false quando a Sophia saiu do servidor (config preservada) }
@@ -1474,13 +1806,13 @@ components:
         welcome_enabled: { type: boolean }
         welcome_channel_id: { type: string, nullable: true, description: Snowflake como texto ou null }
         welcome_title: { type: string, maxLength: 256 }
-        welcome_description: { type: string, maxLength: 2000 }
+        welcome_description: '{ type: string, maxLength: 2000 }'
         welcome_color: { description: 'Inteiro 0-16777215 ou "#RRGGBB"', oneOf: [{ type: integer, minimum: 0, maximum: 16777215 }, { type: string, pattern: '^#[0-9a-fA-F]{6}$' }] }
         welcome_image_url: { type: string, maxLength: 2048 }
         farewell_enabled: { type: boolean }
         farewell_channel_id: { type: string, nullable: true, description: Snowflake como texto ou null }
         farewell_title: { type: string, maxLength: 256 }
-        farewell_description: { type: string, maxLength: 2000 }
+        farewell_description: '{ type: string, maxLength: 2000 }'
         farewell_color: { description: 'Inteiro 0-16777215 ou "#RRGGBB"', oneOf: [{ type: integer, minimum: 0, maximum: 16777215 }, { type: string, pattern: '^#[0-9a-fA-F]{6}$' }] }
         farewell_image_url: { type: string, maxLength: 2048 }
     PanelGuild:
@@ -1679,7 +2011,7 @@ components:
         channel_id: { type: string, pattern: '^[0-9]+$' }
         message_id: { type: string, pattern: '^[0-9]+$', nullable: true, description: null até publicar (ou mensagem existente informada) }
         title: { type: string, maxLength: 256 }
-        description: { type: string, maxLength: 2000 }
+        description: '{ type: string, maxLength: 2000 }'
         mode: { type: string, enum: [normal, unique, binding, verify, drop, reversed] }
         pairs:
           type: array
@@ -1702,7 +2034,7 @@ components:
             - { type: string, pattern: '^[0-9]+$' }
             - { type: integer, format: int64, minimum: 1 }
         title: { type: string, maxLength: 256 }
-        description: { type: string, maxLength: 2000 }
+        description: '{ type: string, maxLength: 2000 }'
         mode: { type: string, enum: [normal, unique, binding, verify, drop, reversed], default: normal }
         pairs:
           type: array

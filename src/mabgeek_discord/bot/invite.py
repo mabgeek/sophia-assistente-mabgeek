@@ -24,6 +24,8 @@ INVITE_SCOPES = ("bot", "applications.commands")
 class BotPermission(IntFlag):
     """Bits oficiais de permissão do Discord usados pela Sophia."""
 
+    KICK_MEMBERS = 1 << 1
+    BAN_MEMBERS = 1 << 2
     ADD_REACTIONS = 1 << 6
     VIEW_CHANNEL = 1 << 10
     SEND_MESSAGES = 1 << 11
@@ -32,6 +34,7 @@ class BotPermission(IntFlag):
     READ_MESSAGE_HISTORY = 1 << 16
     MANAGE_ROLES = 1 << 28
     USE_APPLICATION_COMMANDS = 1 << 31
+    MODERATE_MEMBERS = 1 << 40  # timeout do módulo Moderação
 
 
 #: Permissão de administrador — deliberadamente FORA do convite padrão.
@@ -40,7 +43,10 @@ ADMINISTRATOR = 1 << 3
 #: Conjunto mínimo para as funcionalidades atuais (comandos, menções,
 #: button roles, cargos por reação) + comandos de barra futuros.
 DEFAULT_PERMISSIONS = (
-    BotPermission.ADD_REACTIONS
+    BotPermission.KICK_MEMBERS
+    | BotPermission.BAN_MEMBERS
+    | BotPermission.MODERATE_MEMBERS
+    | BotPermission.ADD_REACTIONS
     | BotPermission.VIEW_CHANNEL
     | BotPermission.SEND_MESSAGES
     | BotPermission.MANAGE_MESSAGES
@@ -51,10 +57,16 @@ DEFAULT_PERMISSIONS = (
 )
 
 _PERMISSION_REASONS_PT_BR: dict[BotPermission, str] = {
+    BotPermission.KICK_MEMBERS: "remover membro na ação de moderação do painel",
+    BotPermission.BAN_MEMBERS: "banir membro na ação de moderação do painel",
+    BotPermission.MODERATE_MEMBERS: "silenciar membro (timeout) pelo módulo Moderação",
     BotPermission.ADD_REACTIONS: "adicionar as reações dos painéis de cargos por reação",
     BotPermission.VIEW_CHANNEL: "enxergar os canais onde a Sophia vai atuar",
     BotPermission.SEND_MESSAGES: "responder comandos (!ping/!status/!help) e menções",
-    BotPermission.MANAGE_MESSAGES: "remover a reação do membro nos modos verify/drop de cargos por reação",
+    BotPermission.MANAGE_MESSAGES: (
+        "remover a reação do membro nos modos verify/drop de cargos por "
+        "reação e apagar mensagem barrada pelo automod"
+    ),
     BotPermission.EMBED_LINKS: "enviar respostas e embeds formatados",
     BotPermission.READ_MESSAGE_HISTORY: "ler o contexto recente das conversas",
     BotPermission.MANAGE_ROLES: "dar/remover cargos (button roles e cargos por reação)",

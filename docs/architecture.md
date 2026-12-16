@@ -235,6 +235,7 @@ dependência manual e Value Objects (`EmojiRef`, `GuildConfig`).
 |---|---|---|
 | Cliente REST + CLI | `client.py`, `cli.py` | API v10 somente leitura, comandos com saída JSON, `invite-url`, `bot`, `panel`, `sync` |
 | Bot Gateway | `bot/adapter.py`, `bot/service.py`, `bot/domain.py` | Presença, `!ping`/`!status`/`!help`, menções, entrada/saída de guilds |
+| Módulos por servidor | `bot/guild_modules.py` | Moderação (automod + casos), Suporte (tickets), Conteúdo (anúncios) e Voz (configuração): entidades, validação de `settings` e repositories |
 | Config por servidor | `bot/guilds.py` | `GuildConfig`, prefixo, toggles, boas-vindas/despedida, serviço e repositories |
 | Button roles | `bot/roles.py` | Vínculos `sophia:role:<slug>`, toggle de cargo por clique |
 | Reaction roles | `bot/reaction_roles.py` | Painéis emoji → cargo, seis modos, eventos raw de reação |
@@ -344,6 +345,40 @@ servidor. O contrato expõe isso em `persistence`
 Contrato detalhado: [backend-frontend.md](backend-frontend.md),
 [api.md](api.md) §2 e [openapi.yaml](openapi.yaml). Testes:
 `tests/test_persistent_session.py`.
+
+#### Especificação — módulos vendáveis por servidor (MVP de janeiro)
+
+Moderação, Suporte, Conteúdo e Voz têm back-end real por `guild_id`
+(`bot/guild_modules.py` + rotas em `panel/`), com o RBAC do painel
+(dono/Administrador/Gerenciar servidor + Sophia presente) e CSRF nas
+escritas. Configuração de cada módulo (`enabled` + `settings` validadas
+por schema estrito, padrão desligado) persiste em
+`guild_module_configs`; tickets em `support_tickets`, anúncios em
+`announcements` e casos em `moderation_cases` — mesmo padrão
+JSON/MongoDB/relacional dos demais agregados, compartilhado entre painel
+e bot.
+
+- **Moderação:** automod básico no Gateway (palavra bloqueada, convite
+  de outro servidor, links, spam de menções; apagar ou advertir, sempre
+  com caso `automod_block` registrado) e ação manual pelo painel
+  (`warn`/`note` registrados; `timeout`/`kick`/`ban` executados via REST
+  do bot antes de registrar — sem permissão/hierarquia, `502` e nada é
+  dado como feito). Convite do bot pede Expulsar/Banir/Moderar membros,
+  nunca Administrator.
+- **Suporte:** fila de tickets do servidor (abrir, priorizar,
+  categorizar pelas categorias configuradas, atribuir, resolver/fechar).
+- **Conteúdo:** anúncios em rascunho/agendado persistido, aprovação
+  opcional por servidor e publicação manual como embed única da Sophia;
+  o executor automático no horário agendado é a etapa seguinte
+  (`scheduled_execution: "persisted_draft"` no contrato).
+- **Voz:** configuração persistida de canais temporários (lobby, nome
+  com `{user}`, limite, bitrate, apagar sala vazia); criação automática
+  de canais é a etapa seguinte (`temporary_channels: "config_only"`).
+
+Limites honestos no contrato (`capabilities`) em vez de dado fictício:
+o front mostra o que executa hoje e o que é configuração/rascunho.
+Contrato: [backend-frontend.md](backend-frontend.md). Testes:
+`tests/test_guild_modules.py`.
 
 ### 5.3 Gerador de embeds
 

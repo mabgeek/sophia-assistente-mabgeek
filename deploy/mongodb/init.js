@@ -499,6 +499,109 @@ const collections = {
       },
     ],
   },
+  // Módulos por servidor (bot/guild_modules.py): moderação/suporte/
+  // conteúdo/voz — config, tickets, anúncios e casos de moderação.
+  guild_module_configs: {
+    validator: {
+      $jsonSchema: {
+        bsonType: "object",
+        required: ["guild_id", "module_id", "enabled", "settings"],
+        properties: {
+          guild_id: snowflakeText,
+          module_id: { enum: ["moderacao", "suporte", "conteudo", "voz"] },
+          enabled: { bsonType: "bool" },
+          settings: { bsonType: "object" },
+          updated_by: { bsonType: "string" },
+          created_at: { bsonType: "date" },
+          updated_at: { bsonType: "date" },
+        },
+      },
+    },
+    indexes: [
+      { keys: { guild_id: 1, module_id: 1 }, options: { name: "guild_module" } },
+    ],
+  },
+
+  support_tickets: {
+    validator: {
+      $jsonSchema: {
+        bsonType: "object",
+        required: ["id", "guild_id", "subject", "status", "priority"],
+        properties: {
+          id: { bsonType: "string" },
+          guild_id: snowflakeText,
+          subject: { bsonType: "string", minLength: 1, maxLength: 120 },
+          description: { bsonType: "string", maxLength: 2000 },
+          category: { bsonType: "string" },
+          priority: { enum: ["low", "normal", "high"] },
+          status: { enum: ["open", "in_progress", "resolved", "closed"] },
+          requester_user_id: { bsonType: "string" },
+          requester_name: { bsonType: "string" },
+          assigned_to_user_id: snowflakeTextOrNull,
+          created_at: { bsonType: "date" },
+          updated_at: { bsonType: "date" },
+        },
+      },
+    },
+    indexes: [
+      { keys: { guild_id: 1, status: 1 }, options: { name: "guild_status" } },
+    ],
+  },
+
+  announcements: {
+    validator: {
+      $jsonSchema: {
+        bsonType: "object",
+        required: ["id", "guild_id", "title", "status"],
+        properties: {
+          id: { bsonType: "string" },
+          guild_id: snowflakeText,
+          title: { bsonType: "string", minLength: 1, maxLength: 200 },
+          body: { bsonType: "string", maxLength: 4000 },
+          channel_id: snowflakeTextOrNull,
+          status: {
+            enum: ["draft", "scheduled", "approved", "published", "cancelled"],
+          },
+          scheduled_for: stringOrNull,
+          message_id: snowflakeTextOrNull,
+          created_by: { bsonType: "string" },
+          created_at: { bsonType: "date" },
+          updated_at: { bsonType: "date" },
+          published_at: stringOrNull,
+        },
+      },
+    },
+    indexes: [
+      { keys: { guild_id: 1, status: 1 }, options: { name: "guild_status" } },
+    ],
+  },
+
+  moderation_cases: {
+    validator: {
+      $jsonSchema: {
+        bsonType: "object",
+        required: ["id", "guild_id", "action"],
+        properties: {
+          id: { bsonType: "string" },
+          guild_id: snowflakeText,
+          action: {
+            enum: ["warn", "note", "timeout", "kick", "ban", "automod_block"],
+          },
+          target_user_id: snowflakeTextOrNull,
+          target_name: { bsonType: "string" },
+          reason: { bsonType: "string", maxLength: 500 },
+          actor_user_id: { bsonType: "string" },
+          actor_name: { bsonType: "string" },
+          duration_minutes: { bsonType: ["int", "long", "null"] },
+          created_at: { bsonType: "date" },
+        },
+      },
+    },
+    indexes: [
+      { keys: { guild_id: 1, created_at: -1 }, options: { name: "guild_recent" } },
+    ],
+  },
+
 };
 
 const existing = sophiaDb.getCollectionNames();

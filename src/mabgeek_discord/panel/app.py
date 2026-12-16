@@ -20,6 +20,13 @@ Rotas:
 - ``POST /api/frontend/sessions/revoke-all`` encerra todas (CSRF)
 - ``GET|DELETE|POST /api/admin/sessions...`` sessões de um usuário (users.manage)
 - ``GET  /api/guilds/<id>/modules/<m>`` dados reais do módulo (por guild_id)
+- ``PUT  /api/guilds/<id>/modules/<m>/config`` configura módulo (admin+CSRF)
+- ``POST /api/guilds/<id>/modules/suporte/tickets`` abre ticket (CSRF)
+- ``PUT  .../suporte/tickets/<ticket>`` atualiza ticket (CSRF)
+- ``POST /api/guilds/<id>/modules/conteudo/announcements`` cria anúncio
+- ``PUT|DELETE .../conteudo/announcements/<id>`` edita/exclui anúncio
+- ``POST .../conteudo/announcements/<id>/approve|publish`` aprova/publica
+- ``POST /api/guilds/<id>/modules/moderacao/cases`` ação de moderação
 - ``GET  /api/guilds``                  servidores administráveis do usuário
 - ``GET  /api/guilds/<id>``             config + botões de cargo do servidor
 - ``PUT  /api/guilds/<id>/config``      edita config (admin + CSRF)
@@ -526,10 +533,9 @@ class PanelApp:
             return _json(200, self._panel.get_guild(
                 session.access_token, guild_id, user_id=session.user_id
             ))
-        if method == "GET" and len(parts) == 5 and parts[3] == "modules":
-            return _json(200, self._panel.frontend_module(
-                session.access_token, guild_id, parts[4],
-                user=session.user.to_dict(), user_id=session.user_id))
+        if len(parts) >= 5 and parts[3] == "modules":
+            return self._module_routes(
+                method, parts, session, guild_id, headers, body)
         if method == "GET" and len(parts) == 4 and parts[3] in ("channels", "roles"):
             if parts[3] == "channels":
                 return _json(200, {
@@ -573,6 +579,101 @@ class PanelApp:
             self._audit(headers, "guild.button_roles_updated", guild_id=guild_id,
                         details={"bindings_total": len(saved)})
             return _json(200, {"button_role_bindings": [binding_to_dict(b) for b in saved]})
+        return _error(404, "Página não encontrada.")
+
+
+    def _module_routes(self, method, parts, session, guild_id, headers, body):
+        """Módulos por guild_id: leitura + escritas com CSRF e auditoria."""
+        module_id = parts[4]
+        if method == "GET" and len(parts) == 5:
+            return _json(200, self._panel.frontend_module(
+                session.access_token, guild_id, module_id,
+                user=session.user.to_dict(), user_id=session.user_id))
+        csrf_error = self._check_csrf(session, headers)
+        if csrf_error:
+            return csrf_error
+        payload = None
+        if method in ("POST", "PUT"):
+            payload = self._json_body(body)
+            if isinstance(payload, HttpResponse):
+                return payload
+        token = session.access_token
+        user = session.user.to_dict()
+        if method == "PUT" and len(parts) == 6 and parts[5] == "config":
+            data = self._panel.update_module_config(
+                token, guild_id, module_id, payload, actor_id=session.user_id)
+            self._audit(headers, "module.config_updated", guild_id=guild_id,
+                        details={"module_id": module_id,
+                                 "enabled": data["config"]["enabled"]})
+            return _json(200, {"module_id": module_id, "data": data})
+        if module_id == "suporte" and len(parts) >= 6 and parts[5] == "tickets":
+            if method == "POST" and len(parts) == 6:
+                ticket = self._panel.create_ticket(
+                    token, guild_id, payload, user=user)
+                self._audit(headers, "support.ticket_created",
+                            guild_id=guild_id,
+                            details={"ticket_id": ticket["id"],
+                                     "category": ticket["category"],
+                                     "priority": ticket["priority"]})
+                return _json(201, {"ticket": ticket})
+            if method == "PUT" and len(parts) == 7:
+                ticket = self._panel.update_ticket(
+                    token, guild_id, parts[6], payload)
+                self._audit(headers, "support.ticket_updated",
+                            guild_id=guild_id,
+                            details={"ticket_id": ticket["id"],
+                                     "status": ticket["status"]})
+                return _json(200, {"ticket": ticket})
+        if module_id == "conteudo" and len(parts) >= 6 \
+                and parts[5] == "announcements":
+            if method == "POST" and len(parts) == 6:
+                announcement = self._panel.create_announcement(
+                    token, guild_id, payload, actor_id=session.user_id)
+                self._audit(headers, "content.announcement_created",
+                            guild_id=guild_id,
+                            details={"announcement_id": announcement["id"],
+                                     "status": announcement["status"]})
+                return _json(201, {"announcement": announcement})
+            if len(parts) == 7 and method in ("PUT", "DELETE"):
+                if method == "DELETE":
+                    self._panel.delete_announcement(token, guild_id, parts[6])
+                    self._audit(headers, "content.announcement_deleted",
+                                guild_id=guild_id,
+                                details={"announcement_id": parts[6]})
+                    return _json(200, {"ok": True})
+                announcement = self._panel.update_announcement(
+                    token, guild_id, parts[6], payload)
+                self._audit(headers, "content.announcement_updated",
+                            guild_id=guild_id,
+                            details={"announcement_id": announcement["id"],
+                                     "status": announcement["status"]})
+                return _json(200, {"announcement": announcement})
+            if method == "POST" and len(parts) == 8 \
+                    and parts[7] in ("approve", "publish"):
+                if parts[7] == "approve":
+                    announcement = self._panel.approve_announcement(
+                        token, guild_id, parts[6])
+                    action = "content.announcement_approved"
+                else:
+                    announcement = self._panel.publish_announcement(
+                        token, guild_id, parts[6])
+                    action = "content.announcement_published"
+                self._audit(headers, action, guild_id=guild_id,
+                            details={"announcement_id": announcement["id"],
+                                     "status": announcement["status"],
+                                     "channel_id": announcement["channel_id"],
+                                     "message_id": announcement["message_id"]})
+                return _json(200, {"announcement": announcement})
+        if module_id == "moderacao" and method == "POST" \
+                and len(parts) == 6 and parts[5] == "cases":
+            case = self._panel.create_moderation_case(
+                token, guild_id, payload, user=user)
+            self._audit(headers, "moderation.case_created",
+                        guild_id=guild_id,
+                        details={"case_id": case["id"],
+                                 "action": case["action"],
+                                 "target_user_id": case["target_user_id"]})
+            return _json(201, {"case": case})
         return _error(404, "Página não encontrada.")
 
     def _reaction_routes(self, method, parts, session, guild_id, headers, body):

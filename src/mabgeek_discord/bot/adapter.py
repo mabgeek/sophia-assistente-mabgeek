@@ -59,6 +59,8 @@ def build_service(config: BotConfig) -> SophiaBotService:
             repositories.guild_configs, default_prefix=config.prefix
         ),
         reaction_service=ReactionRoleService(repositories.reaction_roles),
+        module_config_repository=repositories.module_configs,
+        moderation_case_repository=repositories.moderation_cases,
     )
 
 
@@ -245,19 +247,42 @@ def build_client(
 
         async def on_message(self, message: discord.Message) -> None:
             permissions = getattr(message.author, "guild_permissions", None)
+            incoming = IncomingMessage(
+                content=message.content or "",
+                author_is_bot=bool(message.author.bot),
+                mentions_bot=self.user is not None and self.user in message.mentions,
+                guild_name=message.guild.name if message.guild else None,
+                guild_id=message.guild.id if message.guild else None,
+                author_can_manage_messages=bool(
+                    permissions and permissions.manage_messages),
+                author_can_manage_guild=bool(
+                    permissions and permissions.manage_guild),
+                channel_id=message.channel.id,
+            )
+            decision = svc.check_automod(
+                incoming, author_id=message.author.id,
+                author_name=str(message.author),
+            )
+            if decision is not None:
+                if decision.action == "delete":
+                    try:
+                        await message.delete()
+                    except discord.HTTPException:
+                        logger.warning(
+                            "Automod: sem permissão para apagar mensagem "
+                            "no canal %s (Gerenciar mensagens?).",
+                            message.channel.id,
+                        )
+                try:
+                    await message.channel.send(
+                        f"{message.author.mention} {decision.reason}"
+                        + (f" {decision.warn_message}" if decision.warn_message else "")
+                    )
+                except discord.HTTPException:
+                    pass
+                return
             reply = svc.handle_message(
-                IncomingMessage(
-                    content=message.content or "",
-                    author_is_bot=bool(message.author.bot),
-                    mentions_bot=self.user is not None and self.user in message.mentions,
-                    guild_name=message.guild.name if message.guild else None,
-                    guild_id=message.guild.id if message.guild else None,
-                    author_can_manage_messages=bool(
-                        permissions and permissions.manage_messages),
-                    author_can_manage_guild=bool(
-                        permissions and permissions.manage_guild),
-                    channel_id=message.channel.id,
-                ),
+                incoming,
                 guild_count=len(self.guilds),
                 latency_ms=self.latency * 1000 if self.latency == self.latency else None,
             )
