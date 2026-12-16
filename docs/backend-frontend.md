@@ -45,7 +45,8 @@ O back-end expõe a trilha pronta para renderizar:
 front; `current` é a página atual). Ela vem no bootstrap, no detalhe do
 servidor e no envelope de cada módulo — o front só renderiza.
 
-Estado do usuário (servidor selecionado, módulo atual, breadcrumb, tema
+Estado do usuário (servidor selecionado, servidores favoritos
+`favorite_guild_ids`, módulo atual, breadcrumb, tema
 `system|light|dark` e idioma `pt-BR|en-US|es-ES`) fica no servidor, por
 usuário e separado da sessão: é restaurado ao voltar, inclusive após
 logout/expiração do token e novo login. Atualizar:
@@ -55,11 +56,17 @@ PUT /api/frontend/state
 X-CSRF-Token: <csrf_token do bootstrap>
 Content-Type: application/json
 
-{"selected_guild_id": "111...", "current_module_id": "comunidade",
+{"selected_guild_id": "111...", "favorite_guild_ids": ["111..."],
+ "current_module_id": "comunidade",
  "theme": "dark", "locale": "pt-BR"}
 ```
 
-`GET /api/frontend/state` lê o estado atual. O servidor valida módulo,
+`GET /api/frontend/state` lê o estado atual (incluindo
+`favorite_guild_ids`, padrão `[]`). Favoritos são lista de até 100
+snowflakes, deduplicada na ordem enviada, só de servidores que o usuário
+administra (a Sophia pode ainda não estar neles — fluxo de convite);
+limpar é enviar `[]`. Nada de favorito em persistência local paralela:
+vale a mesma regra do estado salvo no servidor. O servidor valida módulo,
 tema/idioma e o RBAC por `guild_id` (só dono/Administrador/Gerenciar
 servidor com a Sophia presente; senão `403`) e **gera o breadcrumb** —
 campo `breadcrumb` enviado pelo cliente é recusado. Navegar num módulo

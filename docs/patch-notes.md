@@ -86,6 +86,17 @@ cliente existente), testes em `tests/test_patch_notes.py`.
 
 ## Não lançado (`develop`)
 
+### 2026-12-16 — Servidores favoritos guardados no servidor
+
+- O painel agora guarda os **servidores favoritos** de cada usuário no
+  servidor (`favorite_guild_ids` no estado do front-end): favoritar num
+  aparelho vale em todos, e continua lá depois de sair e entrar de novo.
+- Só dá para favoritar servidor que a pessoa administra; limpar é uma
+  ação explícita. Nada fica guardado só no navegador.
+- Impacto: a janela de escolha de servidores mostra os favoritos no topo
+  sem depender do aparelho.
+- Detalhe técnico: contrato em `docs/backend-frontend.md`.
+
 ### 2026-12-16 — Patch notes da Sophia e publicação no canal de atualizações
 
 - Nasce este documento: histórico por versão/data em linguagem de

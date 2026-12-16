@@ -267,6 +267,7 @@ class PanelService:
             trail = breadcrumb()
         return {
             "selected_guild_id": record.selected_guild_id,
+            "favorite_guild_ids": list(record.favorite_guild_ids),
             "selected_guild_available": selected_guild_available,
             "current_module_id": record.current_module_id,
             "theme": record.theme,
@@ -331,14 +332,15 @@ class PanelService:
     def update_frontend_state(
         self, access_token: str, user_id: str, payload: object
     ) -> dict[str, object]:
-        """Atualiza servidor/módulo/tema/idioma e regera o breadcrumb.
+        """Atualiza servidor/favoritos/módulo/tema/idioma e regera o breadcrumb.
 
         O breadcrumb é sempre gerado no servidor (o front só renderiza);
         servidor selecionado precisa passar no RBAC por ``guild_id``.
         """
         if not isinstance(payload, dict) or not payload:
             raise PanelValidationError("Estado deve ser um objeto JSON não vazio.")
-        allowed = {"selected_guild_id", "current_module_id", "theme", "locale"}
+        allowed = {"selected_guild_id", "favorite_guild_ids",
+                   "current_module_id", "theme", "locale"}
         unknown = sorted(set(payload) - allowed)
         if unknown:
             raise PanelValidationError(
@@ -346,6 +348,7 @@ class PanelService:
             )
         record = self._state_record(user_id)
         selected = record.selected_guild_id
+        favorites = record.favorite_guild_ids
         module_id = record.current_module_id
         theme = record.theme
         locale = record.locale
@@ -361,6 +364,32 @@ class PanelService:
                     module_id = None
             else:
                 raise PanelValidationError("selected_guild_id deve ser snowflake ou null.")
+        if "favorite_guild_ids" in payload:
+            raw_favorites = payload["favorite_guild_ids"]
+            if not isinstance(raw_favorites, list) or len(raw_favorites) > 100:
+                raise PanelValidationError(
+                    "favorite_guild_ids deve ser lista de até 100 snowflakes."
+                )
+            parsed: list[str] = []
+            for item in raw_favorites:
+                if not isinstance(item, (str, int)) or isinstance(item, bool) \
+                        or not str(item).isdigit():
+                    raise PanelValidationError(
+                        "favorite_guild_ids deve conter só snowflakes."
+                    )
+                if str(item) not in parsed:
+                    parsed.append(str(item))
+            # Favorito só de servidor que o usuário administra (RBAC atual);
+            # a Sophia pode ainda não estar nele (fluxo de convite).
+            administrable = {
+                str(panel_guild.guild.id)
+                for panel_guild in self.list_guilds(access_token)
+            }
+            if any(guild_id not in administrable for guild_id in parsed):
+                raise PanelForbiddenError(
+                    "favorite_guild_ids contém servidor fora do seu acesso."
+                )
+            favorites = tuple(parsed)
         if "current_module_id" in payload:
             raw_module = payload["current_module_id"]
             if raw_module is None:
@@ -393,6 +422,7 @@ class PanelService:
         updated = replace(
             record,
             selected_guild_id=selected,
+            favorite_guild_ids=favorites,
             current_module_id=module_id,
             theme=theme,
             locale=locale,

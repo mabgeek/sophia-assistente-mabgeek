@@ -708,7 +708,8 @@ paths:
       tags: [frontend]
       summary: Salva estado/preferências no servidor (breadcrumb gerado pelo back-end)
       description: |
-        Aceita selected_guild_id, current_module_id, theme e locale.
+        Aceita selected_guild_id, favorite_guild_ids (até 100 snowflakes de
+        servidores administrados pelo usuário), current_module_id, theme e locale.
         Campo breadcrumb enviado pelo cliente é recusado (400). Servidor
         selecionado exige RBAC por guild_id (403). Só o salvo aqui persiste:
         dado não salvo é perdido ao perder a sessão, sem rascunho local.
@@ -1414,9 +1415,13 @@ components:
         locale: { type: string, enum: [pt-BR, en-US, es-ES] }
     UserPanelState:
       type: object
-      required: [selected_guild_id, selected_guild_available, current_module_id, breadcrumb, preferences, persistence]
+      required: [selected_guild_id, favorite_guild_ids, selected_guild_available, current_module_id, breadcrumb, preferences, persistence]
       properties:
         selected_guild_id: { type: string, nullable: true, pattern: '^[0-9]+$' }
+        favorite_guild_ids:
+          type: array
+          maxItems: 100
+          items: { type: string, pattern: '^[0-9]+$' }
         selected_guild_available: { type: boolean }
         current_module_id: { type: string, nullable: true }
         breadcrumb:
@@ -1450,6 +1455,10 @@ components:
       additionalProperties: false
       properties:
         selected_guild_id: { type: string, nullable: true, pattern: '^[0-9]+$' }
+        favorite_guild_ids:
+          type: array
+          maxItems: 100
+          items: { type: string, pattern: '^[0-9]+$' }
         current_module_id: { type: string, nullable: true }
         theme: { type: string, enum: [system, light, dark] }
         locale: { type: string, enum: [pt-BR, en-US, es-ES] }
