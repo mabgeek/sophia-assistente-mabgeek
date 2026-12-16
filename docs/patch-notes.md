@@ -98,8 +98,8 @@ cliente existente), testes em `tests/test_patch_notes.py`.
   salvo no servidor; o bot respeita o desligamento na hora.
 - A Sophia parou de responder a ajuda a cada menção: agora só responde
   a menção no canal configurado do servidor (`mention_channel_id`);
-  sem canal definido, fica em silêncio. Comandos com prefixo seguem
-  normais em qualquer canal.
+  sem canal definido, fica em silêncio. Ajuda completa só no canal de
+  comandos, com cooldown de 30 segundos por canal (`!help` e `/help`).
 - Cargos por reação já estavam completos (painel publica, reação
   atribui/remove, modo único exclusivo) — falta só o teste real no
   Discord com a hierarquia de cargos conferida.

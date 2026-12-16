@@ -152,3 +152,22 @@ def test_mencao_so_responde_no_canal_configurado():
     # Comando com prefixo segue funcionando em qualquer canal.
     assert service.handle_message(
         IncomingMessage("!ping", guild_id=GUILD, channel_id=888)) is not None
+
+
+def test_help_cooldown_e_canal_de_comandos():
+    now = [1000.0]
+    guilds = GuildConfigService(InMemoryGuildConfigRepository())
+    service = SophiaBotService(guild_service=guilds, clock=lambda: now[0])
+    guilds.update(GUILD, "MAB", mention_channel_id=999)
+    fora = service.handle_message(
+        IncomingMessage("!help", guild_id=GUILD, channel_id=888))
+    assert "<#999>" in fora.text  # curta, aponta o canal de comandos
+    # Cooldown: repetir no mesmo canal silencia; outro canal responde.
+    assert service.handle_message(
+        IncomingMessage("!help", guild_id=GUILD, channel_id=888)) is None
+    dentro = service.handle_message(
+        IncomingMessage("!help", guild_id=GUILD, channel_id=999))
+    assert "!embed" in dentro.text  # ajuda completa só no canal certo
+    assert service.handle_help_command(guild_id=GUILD, channel_id=999) is None
+    now[0] += 31
+    assert service.handle_help_command(guild_id=GUILD, channel_id=999) is not None

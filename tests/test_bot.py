@@ -41,7 +41,9 @@ def test_service_ping_status_help_and_mention():
     status = svc.handle_message(IncomingMessage("!status"), guild_count=1, latency_ms=12)
     assert "online" in status.text and "Servidores: 1" in status.text
     assert "!ping" in svc.handle_message(IncomingMessage("!help")).text
-    assert "!ping" in svc.handle_message(IncomingMessage("oi Sophia", mentions_bot=True)).text
+    # Menção em outro canal (a ajuda tem cooldown por canal).
+    assert "!ping" in svc.handle_message(
+        IncomingMessage("oi Sophia", mentions_bot=True, channel_id=42)).text
 
 
 def test_service_ignores_bots_and_plain_messages():

@@ -725,7 +725,9 @@ Regras:
   (via `PUT /api/guilds/<id>/config`); sem canal configurado ou em outro
   canal, silêncio — nada de ajuda a cada menção. No canal certo responde
   `mention_message`, se configurada; senão, a ajuda. Desligável também
-  por `mention_reply_enabled`; comandos com prefixo não são afetados.
+  por `mention_reply_enabled`. Ajuda completa (`!help`/`/help`) só no
+  canal de comandos (`mention_channel_id`); fora dele, resposta curta
+  apontando o canal — e tudo com **cooldown de 30s por canal**.
 - Em DM vale o prefixo/comportamento global (sem config de servidor);
   `embed` em DM é recusado (só dentro de servidor).
 - **Toggle por comando:** `GET|PUT /api/guilds/<id>/commands` (PUT com

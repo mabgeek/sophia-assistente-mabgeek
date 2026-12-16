@@ -8,7 +8,8 @@ nada muda para quem já usa a Sophia num servidor só.
 
 from __future__ import annotations
 
-from collections.abc import Iterable
+import time
+from collections.abc import Callable, Iterable
 
 from .domain import (
     BotCommand,
@@ -25,6 +26,10 @@ from .reaction_roles import EmojiRef, ReactionRoleResult, ReactionRoleService
 from .roles import RoleToggleResult, RoleToggleService, is_button_role_custom_id
 
 
+#: Cooldown da ajuda por canal (anti-spam): segundos entre respostas.
+HELP_COOLDOWN_SECONDS = 30.0
+
+
 class SophiaBotService:
     """Regras do bot: comandos, menção, button roles e entrada/saída de servidores."""
 
@@ -34,11 +39,16 @@ class SophiaBotService:
         role_service: RoleToggleService | None = None,
         guild_service: GuildConfigService | None = None,
         reaction_service: ReactionRoleService | None = None,
+        clock: Callable[[], float] = time.monotonic,
+        help_cooldown_seconds: float = HELP_COOLDOWN_SECONDS,
     ) -> None:
         self._prefix = prefix
         self._role_service = role_service
         self._guild_service = guild_service
         self._reaction_service = reaction_service
+        self._clock = clock
+        self._help_cooldown = help_cooldown_seconds
+        self._help_last_at: dict[tuple[int | None, int | None], float] = {}
 
     @property
     def prefix(self) -> str:
@@ -82,7 +92,8 @@ class SophiaBotService:
                 return Reply(text)
             if command is BotCommand.STATUS:
                 return Reply(status_text(guild_count, latency_ms))
-            return Reply(help_text(prefix))  # HELP
+            return self._help_reply(config, prefix, message.channel_id,
+                                    message.guild_id)
         if message.mentions_bot:
             if config is not None and not config.mention_reply_enabled:
                 return None
@@ -95,8 +106,42 @@ class SophiaBotService:
                 return None
             if config is not None and config.mention_message.strip():
                 return Reply(config.mention_message.strip())
-            return Reply(help_text(prefix))
+            return self._help_reply(config, prefix, message.channel_id,
+                                    message.guild_id)
         return None
+
+    def _help_reply(self, config, prefix, channel_id, guild_id) -> Reply | None:
+        """Ajuda completa só no canal de comandos; com cooldown por canal.
+
+        Canal de comandos = ``mention_channel_id`` do servidor. Fora dele
+        (quando configurado), resposta curta apontando o canal. Dentro do
+        cooldown, silêncio — nada de spam de ajuda.
+        """
+        key = (guild_id, channel_id)
+        now = self._clock()
+        last = self._help_last_at.get(key)
+        if last is not None and now - last < self._help_cooldown:
+            return None
+        self._help_last_at[key] = now
+        if (
+            config is not None
+            and config.mention_channel_id is not None
+            and channel_id != config.mention_channel_id
+        ):
+            return Reply(
+                f"Use `{prefix}help` no canal de comandos "
+                f"<#{config.mention_channel_id}>.")
+        return Reply(help_text(prefix))
+
+    def handle_help_command(
+        self, *, guild_id: int | None, channel_id: int | None,
+    ) -> Reply | None:
+        """``/help`` (slash): mesma regra de canal/cooldown do ``!help``."""
+        config = self._guild_config(guild_id)
+        if config is not None and not config.command_enabled(BotCommand.HELP.value):
+            return None
+        prefix = config.prefix if config is not None else self._prefix
+        return self._help_reply(config, prefix, channel_id, guild_id)
 
     def _embed_reply(self, *, guild_id, can_manage, args, prefix) -> Reply:
         if guild_id is None:

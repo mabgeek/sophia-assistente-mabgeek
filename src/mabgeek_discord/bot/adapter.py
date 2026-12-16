@@ -148,6 +148,20 @@ def build_client(
                     await interaction.response.send_message(
                         reply.text, ephemeral=True)
 
+            @self.tree.command(
+                name="help", description="Ajuda da Sophia (canal de comandos)")
+            async def help_command(interaction: discord.Interaction) -> None:
+                reply = svc.handle_help_command(
+                    guild_id=interaction.guild.id if interaction.guild else None,
+                    channel_id=interaction.channel.id if interaction.channel else None,
+                )
+                if reply is None:
+                    await interaction.response.send_message(
+                        "Ajuda em cooldown neste canal; tente de novo em "
+                        "alguns segundos.", ephemeral=True)
+                else:
+                    await interaction.response.send_message(reply.text)
+
         async def setup_hook(self) -> None:
             # Publica /embed; falha de sync não derruba o bot (!embed segue).
             try:
