@@ -404,14 +404,22 @@ Na `develop`, o módulo é `not_implemented`. A cópia local preparada
   limites do Discord, envio via webhook, copiar/baixar/importar JSON,
   botões/menus, templates com variáveis, agendamento **local** (só com a
   página aberta) e Components V2. URL de webhook é segredo: não é salva
-  nem exportada. Fase 4 (editor visual no painel + slash) é planejada.
-  Detalhe: [embed-generator.md](embed-generator.md).
+  nem exportada. Da fase 4, o **comando de embed** foi entregue:
+  `!embed Título | Descrição | cor: #RRGGBB | imagem: URL | rodapé:
+  texto | campo: Nome=Valor` e `/embed` publicam embed único no canal,
+  só para quem gerencia mensagens/servidor; editor visual no painel
+  segue planejado. Detalhe: [embed-generator.md](embed-generator.md).
+- **Toggle de comandos por servidor — Mergeado:** catálogo real do bot
+  (`ping`/`status`/`help`/`embed`) em `GET /api/guilds/<id>/commands` e
+  liga/desliga por comando em `PUT` (sessão+CSRF+RBAC), persistido por
+  `guild_id` em `disabled_commands`; o bot respeita na execução.
+  Contrato em [backend-frontend.md](backend-frontend.md).
 - **Anúncios — Preparado local:** rascunho/agendamento persistido por
   servidor, aprovação opcional e publicação manual como **embed única**
   da Sophia (texto + imagem no rodapé + linha lateral na cor da
   identidade). Sem executor automático do agendamento nesta etapa.
 - **Planejado:** postar embed no canal escolhido pelo painel (card
-  `8kfcb19o`), postar por comando do bot (card `PNfpdZVU`), comandos
+  `8kfcb19o`), comandos
   personalizados/respostas automáticas e agendamento 24h no servidor.
   A embed única pedida pelo Sr. Cléo deve ser testada em canal de testes
   antes do canal definitivo.

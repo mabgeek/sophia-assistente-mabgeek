@@ -17,7 +17,7 @@ terceiros sem licença.
 | 1 | Builder de embed + preview + envio via webhook | ✅ pronta |
 | 2 | Botões/menus no builder + button roles no bot | ✅ pronta, falta teste com webhook/bot reais |
 | 3 | Mensagens agendadas locais, Components V2 e templates | ✅ pronta (disparo local, página aberta) |
-| 4 | Editor visual no Painel Web + slash commands | 🔜 planejada |
+| 4 | Editor visual no Painel Web + slash commands | 🟡 slash/comando entregues (`!embed` e `/embed` no bot, com permissão de gerenciar mensagens/servidor); editor visual no painel segue planejado |
 
 ## Como usar (resumo)
 

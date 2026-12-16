@@ -23,6 +23,7 @@ Rotas:
 - ``GET  /api/guilds``                  servidores administráveis do usuário
 - ``GET  /api/guilds/<id>``             config + botões de cargo do servidor
 - ``PUT  /api/guilds/<id>/config``      edita config (admin + CSRF)
+- ``GET|PUT /api/guilds/<id>/commands`` catálogo/toggle de comandos (PUT: CSRF)
 - ``PUT  /api/guilds/<id>/button-roles`` substitui botões (admin + CSRF)
 - ``GET  /api/guilds/<id>/channels``    canais de texto (admin)
 - ``GET  /api/guilds/<id>/roles``       cargos do servidor (admin)
@@ -537,6 +538,21 @@ class PanelApp:
             return _json(200, {
                 "roles": self._panel.list_roles(session.access_token, guild_id)
             })
+        if len(parts) == 4 and parts[3] == "commands" and method in ("GET", "PUT"):
+            if method == "GET":
+                return _json(200, self._panel.list_commands(
+                    session.access_token, guild_id))
+            csrf_error = self._check_csrf(session, headers)
+            if csrf_error:
+                return csrf_error
+            payload = self._json_body(body)
+            if isinstance(payload, HttpResponse):
+                return payload
+            result = self._panel.update_command_toggle(
+                session.access_token, guild_id, payload)
+            self._audit(headers, "guild.commands_updated", guild_id=guild_id,
+                        details={"disabled_commands": result["disabled_commands"]})
+            return _json(200, result)
         if len(parts) >= 4 and parts[3] == "reaction-roles":
             return self._reaction_routes(method, parts, session, guild_id, headers, body)
         if method == "PUT" and len(parts) == 4 and parts[3] in ("config", "button-roles"):

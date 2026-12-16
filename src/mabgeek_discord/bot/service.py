@@ -10,7 +10,15 @@ from __future__ import annotations
 
 from collections.abc import Iterable
 
-from .domain import BotCommand, IncomingMessage, Reply, help_text, parse_command, status_text
+from .domain import (
+    BotCommand,
+    IncomingMessage,
+    Reply,
+    help_text,
+    parse_command_invocation,
+    status_text,
+)
+from .embed_command import EmbedCommandError, EmbedSpec, build_embed_spec, parse_embed_args
 from .guilds import GuildConfig, GuildConfigService
 from .member_events import MemberEvent, MemberEventMessage, build_member_event_message
 from .reaction_roles import EmojiRef, ReactionRoleResult, ReactionRoleService
@@ -53,10 +61,20 @@ class SophiaBotService:
             return None  # nunca responder a bots (evita loops)
         config = self._guild_config(message.guild_id, message.guild_name or "")
         prefix = config.prefix if config is not None else self._prefix
-        command = parse_command(message.content, prefix)
-        if command is not None:
-            if config is not None and not config.commands_enabled:
-                return None  # comandos desligados neste servidor
+        invocation = parse_command_invocation(message.content, prefix)
+        if invocation is not None:
+            command, args = invocation
+            if config is not None and not config.command_enabled(command.value):
+                return None  # desligado neste servidor (geral ou por comando)
+            if command is BotCommand.EMBED:
+                return self._embed_reply(
+                    guild_id=message.guild_id,
+                    can_manage=(
+                        message.author_can_manage_messages
+                        or message.author_can_manage_guild
+                    ),
+                    args=args, prefix=prefix,
+                )
             if command is BotCommand.PING:
                 text = "🏓 Pong!"
                 if latency_ms is not None:
@@ -72,6 +90,41 @@ class SophiaBotService:
                 return Reply(config.mention_message.strip())
             return Reply(help_text(prefix))
         return None
+
+    def _embed_reply(self, *, guild_id, can_manage, args, prefix) -> Reply:
+        if guild_id is None:
+            return Reply("O comando de embed só funciona dentro de um servidor.")
+        if not can_manage:
+            return Reply(
+                "Você não tem permissão para publicar embeds: é preciso "
+                "poder gerenciar mensagens ou gerenciar o servidor.")
+        try:
+            spec = parse_embed_args(args)
+        except EmbedCommandError as exc:
+            return Reply(f"⚠️ {exc}")
+        return Reply("", embed=spec.to_embed_dict())
+
+    def handle_embed_command(
+        self, *, guild_id: int | None, can_manage: bool, spec_kwargs: dict,
+    ) -> Reply | None:
+        """``/embed`` (slash): mesma regra do ``!embed``.
+
+        None = comando desligado neste servidor (silêncio, como no prefixo).
+        """
+        config = self._guild_config(guild_id)
+        if config is not None and not config.command_enabled(BotCommand.EMBED.value):
+            return None
+        if guild_id is None:
+            return Reply("O comando de embed só funciona dentro de um servidor.")
+        if not can_manage:
+            return Reply(
+                "Você não tem permissão para publicar embeds: é preciso "
+                "poder gerenciar mensagens ou gerenciar o servidor.")
+        try:
+            spec: EmbedSpec = build_embed_spec(**spec_kwargs)
+        except EmbedCommandError as exc:
+            return Reply(f"⚠️ {exc}")
+        return Reply("", embed=spec.to_embed_dict())
 
     def handle_button(
         self,

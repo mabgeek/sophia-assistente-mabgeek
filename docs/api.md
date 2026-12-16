@@ -714,6 +714,8 @@ prefixo do servidor, §6.1; menção antes do comando é ignorada na leitura):
 | `<prefixo>ping` | `🏓 Pong!` (+ `Latência: N ms.` quando conhecida) |
 | `<prefixo>status` | `✅ Sophia online e conectada ao Gateway do Discord. Servidores: N. Latência: N ms.` (contadores só quando conhecidos) |
 | `<prefixo>help` ou `<prefixo>ajuda` | ajuda pt-BR com os comandos do prefixo vigente |
+| `<prefixo>embed Título \| Descrição \| cor: #5865F2 \| imagem: URL \| rodapé: texto \| campo: Nome=Valor` | publica **embed único** no canal (título, descrição, campos, imagem, rodapé/imagem do rodapé e cor); só quem pode **gerenciar mensagens ou o servidor** |
+| `/embed` (slash) | mesmo embed único, com parâmetros `titulo`, `descricao`, `cor`, `imagem`, `rodape`, `imagem_rodape`; mesma permissão |
 
 Regras:
 
@@ -721,7 +723,13 @@ Regras:
 - Menção à Sophia sem comando: responde `mention_message` do servidor, se
   configurada; senão, a ajuda. Desligável por servidor
   (`mention_reply_enabled`); comandos desligáveis com `commands_enabled`.
-- Em DM vale o prefixo/comportamento global (sem config de servidor).
+- Em DM vale o prefixo/comportamento global (sem config de servidor);
+  `embed` em DM é recusado (só dentro de servidor).
+- **Toggle por comando:** `GET|PUT /api/guilds/<id>/commands` (PUT com
+  CSRF + RBAC) lista o catálogo real com `enabled` por comando e grava
+  `disabled_commands` na config do servidor; o bot silencia comando
+  desligado naquele `guild_id` (prefixo e slash). Contrato do front em
+  [backend-frontend.md](backend-frontend.md).
 - Sem `message_content`, comandos de prefixo em servidor não são lidos;
   menções e botões continuam funcionando.
 - **Button roles:** clique em botão com `custom_id` `sophia:role:<slug>`

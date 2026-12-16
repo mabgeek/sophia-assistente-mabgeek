@@ -1041,6 +1041,72 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '502': { $ref: '#/components/responses/DiscordUnavailable' }
+  /api/guilds/{guild_id}/commands:
+    get:
+      tags: [comandos]
+      summary: Catálogo de comandos do bot com liga/desliga neste servidor
+      operationId: listGuildCommands
+      security:
+        - sessionCookie: []
+      parameters:
+        - $ref: '#/components/parameters/GuildId'
+      responses:
+        '200':
+          description: Catálogo real + estado por comando neste guild_id
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [guild_id, commands_enabled, prefix, disabled_commands, commands]
+                properties:
+                  guild_id: { type: string }
+                  commands_enabled: { type: boolean }
+                  prefix: { type: string }
+                  disabled_commands:
+                    type: array
+                    items: { type: string, enum: [ping, status, help, embed] }
+                  commands:
+                    type: array
+                    items:
+                      type: object
+                      required: [id, label, description, category, usage, enabled]
+                      properties:
+                        id: { type: string }
+                        label: { type: string }
+                        description: { type: string }
+                        category: { type: string }
+                        usage: { type: string }
+                        enabled: { type: boolean }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+    put:
+      tags: [comandos]
+      summary: Liga/desliga comando(s) neste servidor (CSRF + RBAC)
+      operationId: updateGuildCommandToggle
+      security:
+        - sessionCookie: []
+      parameters:
+        - $ref: '#/components/parameters/GuildId'
+        - $ref: '#/components/parameters/CsrfToken'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              description: Um toggle ou a lista completa de desligados
+              properties:
+                command: { type: string, enum: [ping, status, help, embed] }
+                enabled: { type: boolean }
+                disabled_commands:
+                  type: array
+                  items: { type: string, enum: [ping, status, help, embed] }
+      responses:
+        '200':
+          description: Catálogo atualizado (mesmo payload do GET)
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
   /api/guilds/{guild_id}/reaction-roles:
     get:
       tags: [cargos-por-reacao]

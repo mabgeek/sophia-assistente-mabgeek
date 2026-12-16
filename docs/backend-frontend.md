@@ -130,6 +130,29 @@ Módulo sem back-end **não inventa dado**: `data: null` (ou assinatura
 `null`) com `reason`. O front deve mostrar estado vazio/"em breve", não
 métricas fictícias como reais.
 
+## Comandos do bot por servidor (tela de comandos)
+
+Contrato fechado para a tela de comandos (toggle por comando):
+
+- `GET /api/guilds/<id>/commands` — sessão + RBAC do servidor. Devolve
+  `{guild_id, commands_enabled, prefix, disabled_commands, commands[]}`,
+  cada comando `{id, label, description, category, usage, enabled}`.
+  O catálogo é o dos comandos **reais** do bot (`ping`, `status`,
+  `help`, `embed`); comando novo entra no catálogo do back-end e a tela
+  passa a listá-lo sem mudança de contrato.
+- `PUT /api/guilds/<id>/commands` — sessão + CSRF + RBAC. Corpo de um
+  toggle: `{"command": "embed", "enabled": false}`; ou lista completa:
+  `{"disabled_commands": ["embed"]}`. Devolve o mesmo payload do GET já
+  atualizado. Comando desconhecido: `400`; sem CSRF/RBAC: `403`.
+- O estado é persistido **no servidor, por `guild_id`** (config do
+  servidor compartilhada painel/bot): o front não guarda toggle local e
+  o bot respeita o desligamento na execução (prefixo e `/embed`).
+  `commands_enabled=false` na config desliga todos de uma vez.
+- Cargos por reação já têm contrato próprio
+  (`GET|POST|PUT|DELETE .../reaction-roles`, `POST .../publish`): o
+  painel publica o embed com as reações e o bot atribui/remove o cargo
+  (modo `unique` = escolha exclusiva). Ver `reaction-roles.md`.
+
 ## Escrita (já existente, reusar)
 
 - `PUT /api/guilds/<id>/config` — config/boas-vindas (CSRF).
