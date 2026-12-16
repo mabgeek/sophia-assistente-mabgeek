@@ -86,7 +86,7 @@ cliente existente), testes em `tests/test_patch_notes.py`.
 
 ## Não lançado (`develop`)
 
-### 2026-12-16 — Gate de aprovação para produção (Interno)
+### 2026-12-16 — Gate de aprovação para produção (PR nº 45, Interno)
 
 - Registrada a decisão do Sr. Cléo: **ir para produção (PRD) exige
   aprovação de Michel Piroutek (arquiteto de negócios) e do Sr. Cléo
@@ -94,6 +94,7 @@ cliente existente), testes em `tests/test_patch_notes.py`.
   documento de ambientes/URLs, nos dois GMUDs, nas pipelines e na wiki.
 - Impacto: nenhum gate foi ativado; produção segue desligada até as
   aprovações existirem e serem registradas.
+- Detalhe técnico: https://github.com/mabgeek/sophia-assistente-mabgeek/pull/45
 
 ### 2026-12-16 — Documento de ambientes e URLs (Interno)
 
