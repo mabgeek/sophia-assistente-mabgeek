@@ -98,6 +98,7 @@ junto ao código.
 | [openapi.yaml](openapi.yaml) | Especificação OpenAPI 3.0.3 das rotas HTTP do painel/SSO |
 | [wiki/Home.md](wiki/Home.md) | Wiki do projeto versionada no repositório (Home, arquitetura, instalação, painel, banco/MER, CI/CD/Docker, monitoramento, contribuição) + guia para publicar na aba Wiki do GitHub |
 | [patch-notes.md](patch-notes.md) | Patch notes: o que mudou, em linguagem de equipe/cliente, atualizado a cada merge |
+| [patch-notes-dev.md](patch-notes-dev.md) | Patch notes DEV: baseline develop até o PR nº 49 (front/back/bot/infra), limitações e critérios de aceite |
 | [../CHANGELOG.md](../CHANGELOG.md) | Histórico de versões (registro técnico) |
 
 ## Como manter esta documentação
