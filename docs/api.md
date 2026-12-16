@@ -15,7 +15,8 @@ A especificação legível por máquina das rotas HTTP está em
 [`openapi.yaml`](openapi.yaml) (OpenAPI 3.0.3). Guias de uso e operação:
 [painel](admin-panel.md), [SSO](sso-discord.md), [bot online](bot-online.md),
 [multi-servidor](multi-server.md), [MVP somente leitura](mvp-readonly.md),
-[gerador de embeds](embed-generator.md) e [guia da VM](vm-guide.md).
+[gerador de embeds](embed-generator.md), [guia da VM](vm-guide.md) e
+[contrato do front-end](backend-frontend.md) (`GET /api/frontend/bootstrap` e `GET /api/guilds/<id>/modules/<modulo>`).
 
 > **Escopo:** este documento descreve somente o que existe no código. Não há
 > API pública com chave/Bearer própria da Sophia, webhooks de entrada,

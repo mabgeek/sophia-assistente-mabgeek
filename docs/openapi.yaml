@@ -645,6 +645,76 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '403':
           $ref: '#/components/responses/Forbidden'
+  /api/frontend/bootstrap:
+    get:
+      tags: [frontend]
+      summary: Contrato do front-end (usuário, CSRF, guilds e módulos)
+      operationId: frontendBootstrap
+      security:
+        - sessionCookie: []
+      responses:
+        '200':
+          description: Bootstrap do painel (demo sempre false)
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [demo, user, csrf_token, auth, guilds, modules]
+                properties:
+                  demo: { type: boolean, enum: [false] }
+                  user: { type: object, additionalProperties: true, nullable: true }
+                  csrf_token: { type: string }
+                  auth: { type: object, additionalProperties: true }
+                  guilds:
+                    type: array
+                    items: { $ref: '#/components/schemas/PanelGuild' }
+                  invite_url: { type: string, format: uri }
+                  modules:
+                    type: array
+                    items: { type: object, additionalProperties: true }
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '502':
+          $ref: '#/components/responses/DiscordUnavailable'
+  /api/guilds/{guild_id}/modules/{module}:
+    get:
+      tags: [frontend]
+      summary: Dados reais de um módulo do painel neste servidor
+      operationId: frontendModule
+      security:
+        - sessionCookie: []
+      parameters:
+        - name: guild_id
+          in: path
+          required: true
+          schema: { type: string, pattern: '^[0-9]+$' }
+        - name: module
+          in: path
+          required: true
+          schema:
+            type: string
+            enum: [visao-geral, comunidade, moderacao, seguranca, suporte,
+                   conteudo, engajamento, voz, registros, conta, plano]
+      responses:
+        '200':
+          description: Envelope do módulo (data null se sem back-end)
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [guild_id, module, demo, data]
+                properties:
+                  guild_id: { type: string }
+                  module: { type: object, additionalProperties: true }
+                  demo: { type: boolean, enum: [false] }
+                  data: { nullable: true }
+                  reason: { type: string }
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
   /api/guilds:
     get:
       tags: [servidores]
