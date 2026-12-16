@@ -394,7 +394,6 @@ function refreshAuthChrome(): void {
     chip.innerHTML = "";
     chip.removeAttribute("title");
   }
-  $("#demoBanner").hidden = state.mode !== "demo";
 }
 
 /* ---------------- Login, convite e escolha do servidor ---------------- */
