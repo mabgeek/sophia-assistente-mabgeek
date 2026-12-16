@@ -124,7 +124,7 @@ dono/Administrador/Gerenciar servidor **e** Sophia presente no servidor
 | `registros` | implemented | eventos de auditoria do guild (últimos 50) |
 | `conta` | implemented | usuário da sessão + guild selecionado |
 | `moderacao`, `suporte`, `conteudo`, `voz` | not_implemented | `null` + `reason` |
-| `plano` | not_implemented | `subscription: null` + catálogo (R$ 29,90/mês; 12× R$ 25,90) |
+| `plano` | not_implemented | `subscription: null` + catálogo ainda no valor anterior (R$ 29,90/mês; 12× R$ 25,90) — atualizar para a tabela oficial Premium Básico R$ 34,99 / Completo R$ 59,99 (Sr. Cléo, 2026-12-16) |
 
 Módulo sem back-end **não inventa dado**: `data: null` (ou assinatura
 `null`) com `reason`. O front deve mostrar estado vazio/"em breve", não

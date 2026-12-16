@@ -22,8 +22,9 @@ resumo de navegação; o documento principal é a fonte.
   de embeds, CLI e sync somente leitura.
 - Persistência MongoDB/relacional/JSON, segurança/LGPD, monitoramento,
   patch notes a cada merge e qualidade/CI.
-- Planos/assinatura com a **divergência de preços registrada** para
-  decisão do Sr. Cléo, MVP de 35 funcionalidades, jornadas e épicos.
+- Planos/assinatura com a **tabela oficial** Premium Básico R$ 34,99 /
+  Completo R$ 59,99 (Sr. Cléo, 2026-12-16), MVP de 35 funcionalidades,
+  jornadas e épicos.
 - Pipelines dev/teste/homologação/produção blue/green com GMUD como
   gate, escala para 1 milhão de usuários por gatilhos e fora de escopo
   explícito (selfbot, clonar servidor, streaming, apostas com custódia).

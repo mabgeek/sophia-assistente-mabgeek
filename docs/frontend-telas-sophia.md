@@ -40,7 +40,8 @@ aplicação bot Sophia (MAB GEEK), para o time acompanhar decisões e próximos 
 - Topo com logo e menus: Início, Funcionalidades, Comandos, Planos e Suporte.
 - Botões de destaque: **Entrar com Discord** (SSO) e **Adicionar ao Discord**.
 - Hero ilustrada com a mascote, cartões de funcionalidades, busca de comandos,
-  planos (Grátis, Premium mensal R$ 29,90, Premium anual 12× R$ 25,90) e suporte.
+  planos (Grátis, Premium Básico R$ 34,99/mês, Premium Completo
+  R$ 59,99/mês — tabela oficial do Sr. Cléo, 2026-12-16) e suporte.
 
 ### Login via SSO do Discord
 
@@ -471,10 +472,9 @@ comandos personalizados, multiplicador da recompensa diária, drops de
 Estrelas e dias sem taxas na lojinha). Página principal atualizada com
 os mesmos valores.
 
-**Mudança de valores:** o aprovado anteriormente pelo Sr. Cléo era
-R$ 29,90/mês ou 12× R$ 25,90. Por correção da Rebeca em 2026-12-16, os
-valores vigentes são **Básico R$ 34,99/mês** e **Completo
-R$ 59,99/mês**, com anual de -20% calculado (Básico R$ 27,99/mês,
+**Tabela oficial:** definida pelo Sr. Cléo em 2026-12-16, substituindo
+o valor anterior (R$ 29,90/mês ou 12× R$ 25,90): **Básico
+R$ 34,99/mês** e **Completo R$ 59,99/mês**, com anual de -20% calculado (Básico R$ 27,99/mês,
 R$ 335,90/ano; Completo R$ 47,99/mês, R$ 575,90/ano). Compra é
 demonstração sem cobrança; com back-end, assinatura fica "em breve" até
 existir checkout — nenhum endpoint de pagamento foi inventado. O

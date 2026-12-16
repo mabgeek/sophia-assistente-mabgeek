@@ -114,9 +114,9 @@ Matriz completa perfil × funcionalidade na tela **Permissões**
 
 - **Valores:** Básico **R$ 34,99/mês** e Completo **RECOMENDADO
   R$ 59,99/mês**; anual **-20%** calculado (Básico R$ 27,99/mês,
-  R$ 335,90/ano; Completo R$ 47,99/mês, R$ 575,90/ano). Mudança vs
-  aprovado anterior (R$ 29,90/mês ou 12× R$ 25,90) documentada; página
-  principal com os mesmos valores.
+  R$ 335,90/ano; Completo R$ 47,99/mês, R$ 575,90/ano). Tabela oficial
+  definida pelo Sr. Cléo em 2026-12-16, substituindo o valor anterior
+  (R$ 29,90/mês ou 12× R$ 25,90); página principal com os mesmos valores.
 - **Tela:** "Nós aceitamos" Pix, crédito, débito e boleto; alternância
   Mensal/Anual -20%; tabela Recurso × Grátis/Básico/Completo (canais
   sociais, acompanhamentos Twitch, contadores, badge, cargos Level Up,
