@@ -156,7 +156,10 @@ Matriz completa perfil × funcionalidade na tela **Permissões**
   (demo em memória; real somente leitura até endpoint, com motivo por
   perfil/401/403). Inclui `/sophia …`, `/webhook …`, `/user …`,
   `/expressions …`, `/servidor …`, `/emoji info`, `/convite info`,
-  `/verificarmensagem …`, `/notificarmensagem` e menus de contexto.
+  `/verificarmensagem …`, `/notificarmensagem`, menus de contexto e a
+  categoria **Moderação** completa (`/baninfo`, `/painel`, `/limpar`,
+  `/modlog`, `/ban`, `/kick`, `/warn`, `/mute`, `/unban`, `/unmute`,
+  `/unwarn`, `/warnlist`, `/lock`).
 - **Comandos por Prefixo:** prefixo configurável com prévia ao vivo
   (`s!ajuda`); comandos de barra continuam funcionando.
 - **Canais de Comandos:** permitir/bloquear por canal.

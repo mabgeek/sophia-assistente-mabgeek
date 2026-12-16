@@ -563,9 +563,17 @@ identidade própria, a partir das referências enviadas pela Rebeca:
   info|canal info`, `/emoji info`, `/convite info`,
   `/verificarmensagem url|arquivo`, `/notificarmensagem` e os menus de
   contexto Ver avatar/informações/perfil, Ver figurinha da mensagem,
-  Salvar Mensagem (Enviar Aqui/na DM) e Transformar Menções em IDs —
-  além do catálogo já existente (cargo, ticket, ban, silenciar, aviso,
-  boas-vindas, anúncio, nível, ranking, ajuda).
+  Salvar Mensagem (Enviar Aqui/na DM) e Transformar Menções em IDs.
+- **Categoria Moderação** (referências de 2026-12-16): `/baninfo`,
+  `/painel` (link de configuração, selo Sophia de Bolso), `/limpar`
+  (1 a 1.000 mensagens), `/modlog`, `/ban`, `/kick`, `/warn`, `/mute`,
+  `/unban`, `/unmute`, `/unwarn`, `/warnlist` e `/lock`, cada um com
+  descrição, sinônimos pelo prefixo do servidor e toggle por
+  `guild_id` no mesmo RBAC do catálogo (demo em memória; real somente
+  leitura até endpoint, 401/403 com motivo). Os antigos `/silenciar` e
+  `/aviso` viraram sinônimos de `/mute` e `/warn`. Além disso, o
+  catálogo já existente (cargo, ticket, boas-vindas, anúncio, nível,
+  ranking, ajuda).
 - **RBAC por `guild_id`:** o toggle é por servidor (desativar num
   `guild_id` não afeta outro). No modo demonstração sinalizado, muda só
   em memória; com back-end, escrita exige gestão no `guild_id` e sessão

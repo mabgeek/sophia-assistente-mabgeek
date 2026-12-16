@@ -431,6 +431,19 @@ export const EN: Record<string, string> = {
   "Salvar Mensagem (Enviar Aqui)": "Save Message (Send Here)",
   "Salvar Mensagem (Enviar na DM)": "Save Message (Send in DM)",
   "Transformar Menções em IDs": "Turn Mentions into IDs",
+  "Mostra as informações do banimento de um usuário.": "Shows information about a user's ban.",
+  "Receba o link para configurar o seu servidor.": "Get the link to configure your server.",
+  "Escolha um número de 1 a 1.000 mensagens para limpar, de pessoas específicas ou não.": "Choose a number from 1 to 1,000 messages to clear, from specific people or not.",
+  "Veja o histórico de punições de um usuário.": "View a user's punishment history.",
+  "Bane usuários do seu servidor.": "Bans users from your server.",
+  "Expulsa usuários do seu servidor.": "Kicks users from your server.",
+  "Avisa usuários do seu servidor.": "Warns users in your server.",
+  "Silencia usuários do seu servidor.": "Mutes users in your server.",
+  "Desbane usuários do seu servidor.": "Unbans users from your server.",
+  "Remove o silenciamento de usuários do seu servidor.": "Removes the mute from users in your server.",
+  "Remove avisos de um usuário do seu servidor.": "Removes warnings from a user in your server.",
+  "Veja a lista de avisos de um usuário do seu servidor.": "View the list of warnings for a user in your server.",
+  "Tranca um canal para que outras pessoas não possam falar nele.": "Locks a channel so other people cannot talk in it.",
 };
 
 export const ES: Record<string, string> = {
@@ -856,6 +869,19 @@ export const ES: Record<string, string> = {
   "Salvar Mensagem (Enviar Aqui)": "Guardar Mensaje (Enviar Aquí)",
   "Salvar Mensagem (Enviar na DM)": "Guardar Mensaje (Enviar en DM)",
   "Transformar Menções em IDs": "Convertir Menciones en IDs",
+  "Mostra as informações do banimento de um usuário.": "Muestra la información del baneo de un usuario.",
+  "Receba o link para configurar o seu servidor.": "Recibe el enlace para configurar tu servidor.",
+  "Escolha um número de 1 a 1.000 mensagens para limpar, de pessoas específicas ou não.": "Elige un número de 1 a 1.000 mensajes para limpiar, de personas específicas o no.",
+  "Veja o histórico de punições de um usuário.": "Ve el historial de sanciones de un usuario.",
+  "Bane usuários do seu servidor.": "Banea usuarios de tu servidor.",
+  "Expulsa usuários do seu servidor.": "Expulsa usuarios de tu servidor.",
+  "Avisa usuários do seu servidor.": "Advierte a usuarios de tu servidor.",
+  "Silencia usuários do seu servidor.": "Silencia usuarios de tu servidor.",
+  "Desbane usuários do seu servidor.": "Desbanea usuarios de tu servidor.",
+  "Remove o silenciamento de usuários do seu servidor.": "Quita el silencio de usuarios de tu servidor.",
+  "Remove avisos de um usuário do seu servidor.": "Quita advertencias de un usuario de tu servidor.",
+  "Veja a lista de avisos de um usuário do seu servidor.": "Ve la lista de advertencias de un usuario de tu servidor.",
+  "Tranca um canal para que outras pessoas não possam falar nele.": "Bloquea un canal para que otras personas no puedan hablar en él.",
 };
 
 const DICTS: Record<Locale, Record<string, string>> = {

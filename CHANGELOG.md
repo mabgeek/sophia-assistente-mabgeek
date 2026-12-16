@@ -7,6 +7,12 @@ Todas as mudanças relevantes deste projeto são registradas aqui, seguindo
 ## [Não lançado]
 
 ### Adicionado
+- Comandos de Moderação no catálogo do painel (PR nº 31): `/baninfo`,
+  `/painel` (Sophia de Bolso), `/limpar`, `/modlog`, `/ban`, `/kick`,
+  `/warn`, `/mute`, `/unban`, `/unmute`, `/unwarn`, `/warnlist` e
+  `/lock`, com descrições, sinônimos pelo prefixo do servidor, toggle
+  por `guild_id` e RBAC (demo em memória; real somente leitura até
+  endpoint, 401/403 com motivo), i18n PT-BR/EN/ES e testes.
 - Catálogo detalhado de Comandos da Sophia no painel (PR nº 31): atalhos
   de categoria, busca por nome/descrição/sinônimos, cards slash com
   sinônimos pelo prefixo do servidor, selo Sophia de Bolso, menus de

@@ -86,6 +86,17 @@ cliente existente), testes em `tests/test_patch_notes.py`.
 
 ## Não lançado (`develop`)
 
+### 2026-12-16 — Comandos de Moderação no catálogo (PR nº 31)
+
+- A categoria Moderação do catálogo ganhou `/baninfo`, `/painel`,
+  `/limpar`, `/modlog`, `/ban`, `/kick`, `/warn`, `/mute`, `/unban`,
+  `/unmute`, `/unwarn`, `/warnlist` e `/lock`, com descrição, sinônimos
+  pelo prefixo do servidor e ativar/desativar por servidor.
+- Impacto: a equipe moderadora valida todos os comandos de moderação no
+  ambiente de teste; salvar de verdade depende do endpoint do back-end
+  (no painel real, somente leitura com o motivo).
+- Detalhe técnico: PR nº 31 · `docs/frontend-telas-sophia.md`.
+
 ### 2026-12-16 — Catálogo detalhado de Comandos da Sophia (PR nº 31)
 
 - A tela Comandos da Sophia ganhou atalhos de categoria, busca e cards

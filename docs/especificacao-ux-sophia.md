@@ -335,7 +335,10 @@ Cancelar a autorização mantém deslogado, sem sessão parcial.
 - **Comandos:** catálogo detalhado com atalhos de categoria, busca por
   nome/descrição/sinônimos, cards slash + descrição + sinônimos com o
   prefixo do servidor + selo Sophia de Bolso + toggle por `guild_id`
-  (demo em memória; real somente leitura até endpoint, RBAC com motivo);
+  (demo em memória; real somente leitura até endpoint, RBAC com motivo).
+  Categoria Moderação completa: `/baninfo`, `/painel`, `/limpar`,
+  `/modlog`, `/ban`, `/kick`, `/warn`, `/mute`, `/unban`, `/unmute`,
+  `/unwarn`, `/warnlist` e `/lock`, com sinônimos e toggle por servidor;
   prefixo
   com prévia (`s!ajuda`) sem quebrar barra; canais permitir/bloquear;
   personalizados CRUD com limite (Grátis 5, Básico 50, Completo

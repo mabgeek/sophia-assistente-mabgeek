@@ -246,7 +246,20 @@ test("catálogo detalhado: referências, categorias, sinônimos e Bolso", () => 
     "Ver avatar", "Ver informações", "Ver perfil",
     "Ver figurinha da mensagem", "Salvar Mensagem (Enviar Aqui)",
     "Salvar Mensagem (Enviar na DM)", "Transformar Menções em IDs",
+    "/baninfo", "/painel", "/limpar", "/modlog", "/ban", "/kick",
+    "/warn", "/mute", "/unban", "/unmute", "/unwarn", "/warnlist", "/lock",
   ]) assert.ok(names.includes(name), name);
+  const moderation = COMMAND_CATALOG.filter((c) => c.category === "Moderação");
+  assert.deepEqual(moderation.map((c) => c.name), [
+    "/baninfo", "/painel", "/limpar", "/modlog", "/ban", "/kick",
+    "/warn", "/mute", "/unban", "/unmute", "/unwarn", "/warnlist", "/lock",
+  ]);
+  assert.equal(COMMAND_CATALOG.find((c) => c.name === "/painel").pocket, true);
+  assert.deepEqual(
+    commandSynonymsWithPrefix(COMMAND_CATALOG.find((c) => c.name === "/ban"), "s!"),
+    ["s!ban", "s!banir", "s!hackban", "s!forceban"]);
+  assert.ok(filterCommands("desbanir", "Moderação").some((c) => c.name === "/unban"));
+  assert.ok(filterCommands("trancar", "Moderação").some((c) => c.name === "/lock"));
   assert.equal(new Set(names).size, names.length);
   const groups = groupCommandsByCategory(COMMAND_CATALOG);
   assert.deepEqual(groups.map((g) => g.category), [...COMMAND_CATEGORIES]);
