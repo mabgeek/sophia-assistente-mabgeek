@@ -337,6 +337,7 @@ class UserPanelStateRecord:
 
     user_id: str
     selected_guild_id: str | None = None
+    favorite_guild_ids: tuple[str, ...] = ()
     current_module_id: str | None = None
     theme: str = "system"  # system | light | dark
     locale: str = "pt-BR"
@@ -347,6 +348,14 @@ class UserPanelStateRecord:
     def __post_init__(self) -> None:
         _snowflake_text(self.user_id, "user_id")
         _snowflake_text(self.selected_guild_id, "selected_guild_id", required=False)
+        if len(self.favorite_guild_ids) > 100:
+            raise ValueError("favorite_guild_ids aceita no máximo 100 servidores.")
+        seen: set[str] = set()
+        for guild_id in self.favorite_guild_ids:
+            _snowflake_text(guild_id, "favorite_guild_ids")
+            if guild_id in seen:
+                raise ValueError("favorite_guild_ids não aceita duplicados.")
+            seen.add(guild_id)
         if self.current_module_id:
             _code(self.current_module_id, "módulo atual")
         if self.theme not in ("system", "light", "dark"):
@@ -366,6 +375,7 @@ class UserPanelStateRecord:
         return {
             "user_id": self.user_id,
             "selected_guild_id": self.selected_guild_id,
+            "favorite_guild_ids": list(self.favorite_guild_ids),
             "current_module_id": self.current_module_id,
             "theme": self.theme,
             "locale": self.locale,
@@ -379,6 +389,10 @@ class UserPanelStateRecord:
         return cls(
             user_id=str(data["user_id"]),
             selected_guild_id=_optional_text(data.get("selected_guild_id")),
+            favorite_guild_ids=tuple(dict.fromkeys(
+                str(item) for item in data.get("favorite_guild_ids") or ()
+                if isinstance(item, (str, int)) and str(item).isdigit()
+            ))[:100],
             current_module_id=_optional_text(data.get("current_module_id")),
             theme=str(data.get("theme", "system")),
             locale=str(data.get("locale", "pt-BR")),
