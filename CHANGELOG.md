@@ -7,6 +7,9 @@ Todas as mudanças relevantes deste projeto são registradas aqui, seguindo
 ## [Não lançado]
 
 ### Adicionado
+- `docs/referencia-oficial-telas.md`: conferência do PR nº 47 contra a
+  versão acumulativa das telas (referência oficial), divergências
+  registradas e critério de pronto de tst/hml.
 - Tabela oficial de preços registrada (Sr. Cléo, 2026-12-16): Premium
   Básico R$ 34,99/mês e Completo R$ 59,99/mês; especificação técnica,
   DAS, wiki e documentos de UX/front alinhados.
