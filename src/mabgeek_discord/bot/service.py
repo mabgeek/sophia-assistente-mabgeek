@@ -8,13 +8,26 @@ nada muda para quem já usa a Sophia num servidor só.
 
 from __future__ import annotations
 
-from collections.abc import Iterable
+import time
+from collections.abc import Callable, Iterable
 
-from .domain import BotCommand, IncomingMessage, Reply, help_text, parse_command, status_text
+from .domain import (
+    BotCommand,
+    IncomingMessage,
+    Reply,
+    help_text,
+    parse_command_invocation,
+    status_text,
+)
+from .embed_command import EmbedCommandError, EmbedSpec, build_embed_spec, parse_embed_args
 from .guilds import GuildConfig, GuildConfigService
 from .member_events import MemberEvent, MemberEventMessage, build_member_event_message
 from .reaction_roles import EmojiRef, ReactionRoleResult, ReactionRoleService
 from .roles import RoleToggleResult, RoleToggleService, is_button_role_custom_id
+
+
+#: Cooldown da ajuda por canal (anti-spam): segundos entre respostas.
+HELP_COOLDOWN_SECONDS = 30.0
 
 
 class SophiaBotService:
@@ -26,11 +39,16 @@ class SophiaBotService:
         role_service: RoleToggleService | None = None,
         guild_service: GuildConfigService | None = None,
         reaction_service: ReactionRoleService | None = None,
+        clock: Callable[[], float] = time.monotonic,
+        help_cooldown_seconds: float = HELP_COOLDOWN_SECONDS,
     ) -> None:
         self._prefix = prefix
         self._role_service = role_service
         self._guild_service = guild_service
         self._reaction_service = reaction_service
+        self._clock = clock
+        self._help_cooldown = help_cooldown_seconds
+        self._help_last_at: dict[tuple[int | None, int | None], float] = {}
 
     @property
     def prefix(self) -> str:
@@ -53,10 +71,20 @@ class SophiaBotService:
             return None  # nunca responder a bots (evita loops)
         config = self._guild_config(message.guild_id, message.guild_name or "")
         prefix = config.prefix if config is not None else self._prefix
-        command = parse_command(message.content, prefix)
-        if command is not None:
-            if config is not None and not config.commands_enabled:
-                return None  # comandos desligados neste servidor
+        invocation = parse_command_invocation(message.content, prefix)
+        if invocation is not None:
+            command, args = invocation
+            if config is not None and not config.command_enabled(command.value):
+                return None  # desligado neste servidor (geral ou por comando)
+            if command is BotCommand.EMBED:
+                return self._embed_reply(
+                    guild_id=message.guild_id,
+                    can_manage=(
+                        message.author_can_manage_messages
+                        or message.author_can_manage_guild
+                    ),
+                    args=args, prefix=prefix,
+                )
             if command is BotCommand.PING:
                 text = "🏓 Pong!"
                 if latency_ms is not None:
@@ -64,14 +92,91 @@ class SophiaBotService:
                 return Reply(text)
             if command is BotCommand.STATUS:
                 return Reply(status_text(guild_count, latency_ms))
-            return Reply(help_text(prefix))  # HELP
+            return self._help_reply(config, prefix, message.channel_id,
+                                    message.guild_id)
         if message.mentions_bot:
             if config is not None and not config.mention_reply_enabled:
                 return None
+            # Anti-spam (Sr. Cléo): em servidor, só responde a menção no
+            # canal configurado (mention_channel_id); sem canal, silêncio.
+            if config is not None and (
+                config.mention_channel_id is None
+                or message.channel_id != config.mention_channel_id
+            ):
+                return None
             if config is not None and config.mention_message.strip():
                 return Reply(config.mention_message.strip())
-            return Reply(help_text(prefix))
+            return self._help_reply(config, prefix, message.channel_id,
+                                    message.guild_id)
         return None
+
+    def _help_reply(self, config, prefix, channel_id, guild_id) -> Reply | None:
+        """Ajuda completa só no canal de comandos; com cooldown por canal.
+
+        Canal de comandos = ``mention_channel_id`` do servidor. Fora dele
+        (quando configurado), resposta curta apontando o canal. Dentro do
+        cooldown, silêncio — nada de spam de ajuda.
+        """
+        key = (guild_id, channel_id)
+        now = self._clock()
+        last = self._help_last_at.get(key)
+        if last is not None and now - last < self._help_cooldown:
+            return None
+        self._help_last_at[key] = now
+        if (
+            config is not None
+            and config.mention_channel_id is not None
+            and channel_id != config.mention_channel_id
+        ):
+            return Reply(
+                f"Use `{prefix}help` no canal de comandos "
+                f"<#{config.mention_channel_id}>.")
+        return Reply(help_text(prefix))
+
+    def handle_help_command(
+        self, *, guild_id: int | None, channel_id: int | None,
+    ) -> Reply | None:
+        """``/help`` (slash): mesma regra de canal/cooldown do ``!help``."""
+        config = self._guild_config(guild_id)
+        if config is not None and not config.command_enabled(BotCommand.HELP.value):
+            return None
+        prefix = config.prefix if config is not None else self._prefix
+        return self._help_reply(config, prefix, channel_id, guild_id)
+
+    def _embed_reply(self, *, guild_id, can_manage, args, prefix) -> Reply:
+        if guild_id is None:
+            return Reply("O comando de embed só funciona dentro de um servidor.")
+        if not can_manage:
+            return Reply(
+                "Você não tem permissão para publicar embeds: é preciso "
+                "poder gerenciar mensagens ou gerenciar o servidor.")
+        try:
+            spec = parse_embed_args(args)
+        except EmbedCommandError as exc:
+            return Reply(f"⚠️ {exc}")
+        return Reply("", embed=spec.to_embed_dict())
+
+    def handle_embed_command(
+        self, *, guild_id: int | None, can_manage: bool, spec_kwargs: dict,
+    ) -> Reply | None:
+        """``/embed`` (slash): mesma regra do ``!embed``.
+
+        None = comando desligado neste servidor (silêncio, como no prefixo).
+        """
+        config = self._guild_config(guild_id)
+        if config is not None and not config.command_enabled(BotCommand.EMBED.value):
+            return None
+        if guild_id is None:
+            return Reply("O comando de embed só funciona dentro de um servidor.")
+        if not can_manage:
+            return Reply(
+                "Você não tem permissão para publicar embeds: é preciso "
+                "poder gerenciar mensagens ou gerenciar o servidor.")
+        try:
+            spec: EmbedSpec = build_embed_spec(**spec_kwargs)
+        except EmbedCommandError as exc:
+            return Reply(f"⚠️ {exc}")
+        return Reply("", embed=spec.to_embed_dict())
 
     def handle_button(
         self,

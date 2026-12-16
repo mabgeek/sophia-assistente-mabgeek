@@ -7,6 +7,23 @@ Todas as mudanças relevantes deste projeto são registradas aqui, seguindo
 ## [Não lançado]
 
 ### Adicionado
+- Comando de embed do bot: `!embed` (segmentos `Título | Descrição |
+  cor: #RRGGBB | imagem: URL | rodapé: texto | campo: Nome=Valor`) e
+  slash `/embed` publicam embed único no canal, só para quem pode
+  gerenciar mensagens/servidor (erro claro sem permissão; DM recusada).
+  Domínio puro em `bot/embed_command.py`, testes em
+  `tests/test_embed_command.py`.
+- Anti-spam de menção (Sr. Cléo): em servidor, a Sophia só responde a
+  menção no canal `mention_channel_id` da config do servidor (editável
+  via `PUT /api/guilds/<id>/config`); padrão sem canal = silêncio.
+  Ajuda completa só no canal de comandos, cooldown de 30s por canal
+  em `!help`/`/help` (slash novo).
+- Toggle de comandos por servidor: catálogo real (`bot/commands.py`:
+  ping/status/help/embed), `GET|PUT /api/guilds/<id>/commands`
+  (sessão+CSRF+RBAC por `guild_id`), `disabled_commands` persistido na
+  config do servidor e respeitado pelo bot na execução (prefixo e
+  slash). Contrato em `docs/backend-frontend.md`, `docs/api.md` e
+  OpenAPI; auditoria `guild.commands_updated`.
 - Especificação técnica de todas as funcionalidades em
   `docs/especificacao-tecnica.md` (v1, 2026-12-16, para revisão do
   Michel e do Sr. Cléo): jornadas/módulos com objetivo, atores/RBAC,

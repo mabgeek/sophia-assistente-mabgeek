@@ -229,11 +229,28 @@ def test_update_config_requires_csrf_and_persists_for_bot(tmp_path):
     )
     from mabgeek_discord.bot.domain import IncomingMessage
 
+    # Anti-spam: sem canal de menção configurado, menção não responde.
+    assert bot.handle_message(
+        IncomingMessage(content="<@1>", author_is_bot=False, mentions_bot=True,
+                        guild_id=GUILD_OWNER, guild_name="MAB GEEK",
+                        channel_id=999)
+    ) is None
+    ok = app.handle("PUT", f"/api/guilds/{GUILD_OWNER}/config",
+                    {"Cookie": cookie, "X-CSRF-Token": csrf},
+                    json.dumps({"mention_channel_id": "999"}).encode())
+    assert ok.status == 200
     reply = bot.handle_message(
         IncomingMessage(content="<@1>", author_is_bot=False, mentions_bot=True,
-                        guild_id=GUILD_OWNER, guild_name="MAB GEEK")
+                        guild_id=GUILD_OWNER, guild_name="MAB GEEK",
+                        channel_id=999)
     )
     assert reply is not None and reply.text == "Oi! Use ?help"
+    # Em outro canal, silêncio de novo.
+    assert bot.handle_message(
+        IncomingMessage(content="<@1>", author_is_bot=False, mentions_bot=True,
+                        guild_id=GUILD_OWNER, guild_name="MAB GEEK",
+                        channel_id=888)
+    ) is None
     # Validações: campo desconhecido, tipo errado, prefixo inválido.
     for bad in ({"active": False}, {"commands_enabled": "sim"}, {"prefix": "muito-longo"}):
         response = app.handle("PUT", f"/api/guilds/{GUILD_OWNER}/config",

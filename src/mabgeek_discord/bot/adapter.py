@@ -93,8 +93,81 @@ def build_client(
 
     svc = service or build_service(config)
 
+    from discord import app_commands
+
     class SophiaClient(discord.Client):
         """Cliente fino: traduz eventos do Gateway para o service."""
+
+        def __init__(self, **kwargs) -> None:
+            super().__init__(**kwargs)
+            self.tree = app_commands.CommandTree(self)
+            self._register_slash_commands()
+
+        def _register_slash_commands(self) -> None:
+            @self.tree.command(
+                name="embed",
+                description="Publica um embed único (gerenciar mensagens/servidor)",
+            )
+            @app_commands.describe(
+                titulo="Título do embed",
+                descricao="Descrição do embed",
+                cor="Cor da linha lateral (ex.: #5865F2 ou azul)",
+                imagem="URL da imagem do embed",
+                rodape="Texto do rodapé",
+                imagem_rodape="URL da imagem do rodapé",
+            )
+            async def embed_command(
+                interaction: discord.Interaction,
+                titulo: str,
+                descricao: str = "",
+                cor: str = "",
+                imagem: str = "",
+                rodape: str = "",
+                imagem_rodape: str = "",
+            ) -> None:
+                permissions = getattr(interaction.user, "guild_permissions", None)
+                reply = svc.handle_embed_command(
+                    guild_id=interaction.guild.id if interaction.guild else None,
+                    can_manage=bool(permissions and (
+                        permissions.manage_messages or permissions.manage_guild)),
+                    spec_kwargs={
+                        "title": titulo, "description": descricao,
+                        "color": cor or None, "image_url": imagem,
+                        "footer_text": rodape,
+                        "footer_image_url": imagem_rodape,
+                    },
+                )
+                if reply is None:
+                    await interaction.response.send_message(
+                        "O comando de embed está desligado neste servidor.",
+                        ephemeral=True)
+                elif reply.embed is not None:
+                    await interaction.response.send_message(
+                        embed=discord.Embed.from_dict(reply.embed))
+                else:
+                    await interaction.response.send_message(
+                        reply.text, ephemeral=True)
+
+            @self.tree.command(
+                name="help", description="Ajuda da Sophia (canal de comandos)")
+            async def help_command(interaction: discord.Interaction) -> None:
+                reply = svc.handle_help_command(
+                    guild_id=interaction.guild.id if interaction.guild else None,
+                    channel_id=interaction.channel.id if interaction.channel else None,
+                )
+                if reply is None:
+                    await interaction.response.send_message(
+                        "Ajuda em cooldown neste canal; tente de novo em "
+                        "alguns segundos.", ephemeral=True)
+                else:
+                    await interaction.response.send_message(reply.text)
+
+        async def setup_hook(self) -> None:
+            # Publica /embed; falha de sync não derruba o bot (!embed segue).
+            try:
+                await self.tree.sync()
+            except discord.HTTPException:
+                logger.warning("Não consegui sincronizar o slash /embed.")
 
         async def on_ready(self) -> None:
             await self.change_presence(
@@ -171,6 +244,7 @@ def build_client(
                 )
 
         async def on_message(self, message: discord.Message) -> None:
+            permissions = getattr(message.author, "guild_permissions", None)
             reply = svc.handle_message(
                 IncomingMessage(
                     content=message.content or "",
@@ -178,12 +252,28 @@ def build_client(
                     mentions_bot=self.user is not None and self.user in message.mentions,
                     guild_name=message.guild.name if message.guild else None,
                     guild_id=message.guild.id if message.guild else None,
+                    author_can_manage_messages=bool(
+                        permissions and permissions.manage_messages),
+                    author_can_manage_guild=bool(
+                        permissions and permissions.manage_guild),
+                    channel_id=message.channel.id,
                 ),
                 guild_count=len(self.guilds),
                 latency_ms=self.latency * 1000 if self.latency == self.latency else None,
             )
-            if reply is not None:
-                await message.channel.send(reply.text)
+            if reply is None:
+                return
+            try:
+                if reply.embed is not None:
+                    await message.channel.send(
+                        embed=discord.Embed.from_dict(reply.embed))
+                elif reply.text:
+                    await message.channel.send(reply.text)
+            except discord.Forbidden:
+                logger.warning(
+                    "Sem permissão para postar no canal %s (Enviar mensagens "
+                    "/ Inserir links).", message.channel.id,
+                )
 
         async def on_interaction(self, interaction: discord.Interaction) -> None:
             if interaction.type is not discord.InteractionType.component:

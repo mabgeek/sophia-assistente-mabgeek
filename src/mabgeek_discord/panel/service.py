@@ -25,6 +25,7 @@ from ..bot.admin_users import (
     verify_password,
 )
 from ..bot.audit import AuditEvent, AuditEventRepository, InMemoryAuditEventRepository
+from ..bot.commands import COMMANDS_BY_ID, command_catalog_payload
 from ..bot.guilds import GuildConfig, GuildConfigService
 from ..bot.invite import create_invite_link
 from ..bot.reaction_roles import (
@@ -205,6 +206,69 @@ class PanelService:
     ) -> GuildConfig:
         guild = self._authorize(access_token, guild_id)
         return self._guilds.update(guild_id, guild.name, **changes)
+
+    # --- comandos do bot por servidor (toggle da tela de comandos) -----
+    def list_commands(self, access_token: str, guild_id: int) -> dict[str, object]:
+        """Catálogo real + estado ligado/desligado neste ``guild_id``."""
+        guild = self._authorize(access_token, guild_id)
+        config = self._guilds.get_or_create(guild_id, guild.name)
+        return {
+            "guild_id": str(guild_id),
+            **command_catalog_payload(
+                disabled_commands=config.disabled_commands,
+                prefix=config.prefix,
+                commands_enabled=config.commands_enabled,
+            ),
+        }
+
+    def update_command_toggle(
+        self, access_token: str, guild_id: int, payload: object,
+    ) -> dict[str, object]:
+        """Liga/desliga comando(s) neste servidor; devolve o catálogo novo.
+
+        Aceita ``{"command": "embed", "enabled": false}`` (um toggle, como
+        a tela da Rebeca) ou ``{"disabled_commands": ["embed"]}`` (lista
+        completa). Persistido na config do servidor — o bot relê e
+        respeita na execução, sem estado local no front.
+        """
+        guild = self._authorize(access_token, guild_id)
+        if not isinstance(payload, dict) or not payload:
+            raise PanelValidationError(
+                'Envie {"command": "...", "enabled": true|false} ou '
+                '{"disabled_commands": [...]}.')
+        config = self._guilds.get_or_create(guild_id, guild.name)
+        if "disabled_commands" in payload:
+            disabled = payload["disabled_commands"]
+        elif "command" in payload:
+            command = payload.get("command")
+            enabled = payload.get("enabled")
+            if command not in COMMANDS_BY_ID:
+                raise PanelValidationError(f"Comando desconhecido: {command!r}.")
+            if not isinstance(enabled, bool):
+                raise PanelValidationError("enabled deve ser true ou false.")
+            current = set(config.disabled_commands)
+            if enabled:
+                current.discard(command)
+            else:
+                current.add(command)
+            disabled = sorted(current)
+        else:
+            raise PanelValidationError(
+                'Envie {"command": "...", "enabled": true|false} ou '
+                '{"disabled_commands": [...]}.')
+        try:
+            updated = self._guilds.update(
+                guild_id, guild.name, disabled_commands=disabled)
+        except ValueError as exc:
+            raise PanelValidationError(str(exc)) from exc
+        return {
+            "guild_id": str(guild_id),
+            **command_catalog_payload(
+                disabled_commands=updated.disabled_commands,
+                prefix=updated.prefix,
+                commands_enabled=updated.commands_enabled,
+            ),
+        }
 
     def replace_bindings(
         self, access_token: str, guild_id: int, bindings: list[RoleBinding]
@@ -504,6 +568,8 @@ class PanelService:
                 "reaction_role_panels_total": len(
                     self._reactions.list_for_guild(guild_id)),
                 "button_role_bindings_total": len(self._bindings_for(guild_id)),
+                "commands_endpoint": f"/api/guilds/{guild_id}/commands",
+                "disabled_commands": list(config.disabled_commands),
             }
         elif module.id == "comunidade":
             data = {

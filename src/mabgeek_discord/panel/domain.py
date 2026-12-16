@@ -5,6 +5,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Any
 
+from ..bot.commands import validate_disabled_commands
 from ..bot.guilds import (
     MAX_EVENT_DESCRIPTION,
     MAX_EVENT_IMAGE_URL,
@@ -37,7 +38,8 @@ _BOOL_FIELDS = (
 )
 
 # Eventos de entrada/saída: canal de destino de cada embed + aparência.
-_EVENT_CHANNEL_FIELDS = ("welcome_channel_id", "farewell_channel_id")
+_EVENT_CHANNEL_FIELDS = (
+    "welcome_channel_id", "farewell_channel_id", "mention_channel_id")
 _EVENT_TEXT_FIELDS = {
     "welcome_title": MAX_EVENT_TITLE,
     "farewell_title": MAX_EVENT_TITLE,
@@ -80,7 +82,7 @@ def validate_config_update(payload: Any) -> dict[str, object]:
     if not isinstance(payload, dict) or not payload:
         raise PanelValidationError("Envie ao menos um campo para atualizar.")
     allowed = {
-        "prefix", "mention_message", *_BOOL_FIELDS,
+        "prefix", "mention_message", "disabled_commands", *_BOOL_FIELDS,
         *_EVENT_CHANNEL_FIELDS, *_EVENT_TEXT_FIELDS,
         *_EVENT_COLOR_FIELDS, *_EVENT_IMAGE_FIELDS,
     }
@@ -102,6 +104,12 @@ def validate_config_update(payload: Any) -> dict[str, object]:
                 f"mention_message deve ser texto de até {MAX_MENTION_MESSAGE} caracteres."
             )
         changes["mention_message"] = message.strip()
+    if "disabled_commands" in payload:
+        try:
+            changes["disabled_commands"] = list(
+                validate_disabled_commands(payload["disabled_commands"]))
+        except ValueError as exc:
+            raise PanelValidationError(str(exc)) from exc
     for name in _BOOL_FIELDS:
         if name in payload:
             if not isinstance(payload[name], bool):

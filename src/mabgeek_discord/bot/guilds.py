@@ -22,6 +22,8 @@ from dataclasses import asdict, dataclass, replace
 from pathlib import Path
 from typing import Protocol
 
+from .commands import validate_disabled_commands
+
 
 def validate_prefix(prefix: str) -> str:
     """Mesma regra do prefixo global: 1–3 caracteres, sem espaço."""
@@ -86,6 +88,10 @@ class GuildConfig:
     guild_name: str = ""
     prefix: str = "!"
     commands_enabled: bool = True
+    # Toggle por comando neste servidor (tela de comandos do painel):
+    # IDs do catálogo desligados; vazio = todos ligados. O bot respeita
+    # na execução; commands_enabled=False desliga todos de uma vez.
+    disabled_commands: tuple[str, ...] = ()
     mention_reply_enabled: bool = True
     button_roles_enabled: bool = True
     reaction_roles_enabled: bool = True
@@ -93,6 +99,10 @@ class GuildConfig:
     # Mensagem personalizada ao mencionar a Sophia (vazio = ajuda padrão).
     # Editável no painel de administração; presença é global (ambiente).
     mention_message: str = ""
+    # Anti-spam (Sr. Cléo, 2026-12-16): a Sophia só responde a menção no
+    # canal indicado aqui; sem canal configurado, não responde a menção
+    # em servidor nenhum (comandos com prefixo seguem normais).
+    mention_channel_id: int | None = None
     # Eventos de entrada/saída de membros: em qual canal cada embed vai e
     # como ele é (título/descrição com {usuario}/{servidor}, cor, imagem).
     # Sem canal definido, nada é postado mesmo com o toggle ligado.
@@ -113,6 +123,17 @@ class GuildConfig:
         if not isinstance(self.guild_id, int) or self.guild_id <= 0:
             raise ValueError(f"guild_id deve ser inteiro positivo: {self.guild_id!r}")
         validate_prefix(self.prefix)
+        # Normaliza (ordem do catálogo, sem duplicar) e valida os IDs.
+        object.__setattr__(
+            self, "disabled_commands",
+            validate_disabled_commands(list(self.disabled_commands)),
+        )
+        if self.mention_channel_id is not None and (
+            not isinstance(self.mention_channel_id, int)
+            or isinstance(self.mention_channel_id, bool)
+            or self.mention_channel_id <= 0
+        ):
+            raise ValueError("mention_channel_id deve ser inteiro positivo ou null")
         if len(self.mention_message) > 500:
             raise ValueError("mention_message deve ter no máximo 500 caracteres")
         _validate_event_fields(
@@ -132,7 +153,13 @@ class GuildConfig:
         return cls(guild_id=guild_id, guild_name=guild_name, prefix=validate_prefix(prefix))
 
     def to_dict(self) -> dict[str, object]:
-        return asdict(self)
+        data = asdict(self)
+        data["disabled_commands"] = list(self.disabled_commands)
+        return data
+
+    def command_enabled(self, command_id: str) -> bool:
+        """Comando ligado neste servidor? (geral + toggle por comando)."""
+        return self.commands_enabled and command_id not in self.disabled_commands
 
     @classmethod
     def from_dict(cls, data: dict[str, object]) -> GuildConfig:
@@ -141,11 +168,14 @@ class GuildConfig:
             guild_name=str(data.get("guild_name", "")),
             prefix=str(data.get("prefix", "!")),
             commands_enabled=bool(data.get("commands_enabled", True)),
+            disabled_commands=validate_disabled_commands(
+                data.get("disabled_commands") or []),
             mention_reply_enabled=bool(data.get("mention_reply_enabled", True)),
             button_roles_enabled=bool(data.get("button_roles_enabled", True)),
             reaction_roles_enabled=bool(data.get("reaction_roles_enabled", True)),
             welcome_enabled=bool(data.get("welcome_enabled", False)),
             mention_message=str(data.get("mention_message", "")),
+            mention_channel_id=_optional_id(data.get("mention_channel_id")),
             welcome_channel_id=_optional_id(data.get("welcome_channel_id")),
             welcome_title=str(data.get("welcome_title") or DEFAULT_WELCOME_TITLE),
             welcome_description=str(
@@ -311,9 +341,10 @@ class GuildConfigService:
     def update(self, guild_id: int, guild_name: str = "", **changes: object) -> GuildConfig:
         """Atualiza preferências do servidor (painel), validando no domínio."""
         allowed = {
-            "prefix", "commands_enabled", "mention_reply_enabled",
+            "prefix", "commands_enabled", "disabled_commands",
+            "mention_reply_enabled",
             "button_roles_enabled", "reaction_roles_enabled",
-            "welcome_enabled", "mention_message",
+            "welcome_enabled", "mention_message", "mention_channel_id",
             "welcome_channel_id", "welcome_title", "welcome_description",
             "welcome_color", "welcome_image_url",
             "farewell_enabled", "farewell_channel_id", "farewell_title",
