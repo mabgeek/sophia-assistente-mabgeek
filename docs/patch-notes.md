@@ -86,7 +86,7 @@ cliente existente), testes em `tests/test_patch_notes.py`.
 
 ## Não lançado (`develop`)
 
-### 2026-12-16 — Gerenciar sessões e dispositivos (PR em revisão)
+### 2026-12-16 — Gerenciar sessões e dispositivos (PR nº 36)
 
 - Agora dá para ver as sessões ativas da sua conta, encerrar um
   dispositivo específico ou encerrar todas as sessões de uma vez.
