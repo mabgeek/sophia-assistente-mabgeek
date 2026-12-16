@@ -1,20 +1,26 @@
 # Esteira da Sophia — ver docs/pipelines.md (ambientes, gates, GMUD).
+# Pipelines separadas front-end (Rebeca) x back-end (Dohko), decisão do
+# Sr. Cléo em 2026-12-16; produção blue/green segue geral, com o Paulo.
 # Deploy real só com vars.SOPHIA_DEPLOY_ENABLED=true + GitHub Environment
 # configurado (OIDC AWS, sem chave longa). Sem isso, o workflow termina
 # verde com aviso e não altera ambiente nenhum.
-name: Deploy homologação
+name: Deploy front-end homologação (Rebeca)
 
 on:
   push:
     branches: ["release/**"]
     tags: ["v*-rc*"]
+    paths:
+      - "frontend/**"
+      - "deploy/github-actions-deploy-frontend-*.yml"
+      - "deploy/github-actions-ci-frontend.yml"
   workflow_dispatch:
 
 permissions:
   contents: read
 
 concurrency:
-  group: sophia-homologation
+  group: sophia-frontend-homologation
   cancel-in-progress: false
 
 jobs:
@@ -38,19 +44,32 @@ jobs:
           fi
 
   deploy:
-    name: Deploy homologation
+    name: Deploy frontend-homologation
     needs: prepare
     if: needs.prepare.outputs.enabled == 'true'
     runs-on: ubuntu-latest
-    environment: homologation
+    environment: frontend-homologation
     permissions:
       contents: read
       id-token: write
     steps:
-      - name: Checkout (validação dos scripts da versão)
+      - name: Checkout (validação da versão)
         uses: actions/checkout@v4
         with:
           ref: ${{ github.sha }}
+
+      - name: Node.js 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Build e testes do front-end (TypeScript)
+        working-directory: frontend
+        run: |
+          npm ci
+          npm test
 
       - name: Validar scripts de deploy
         run: bash -n deploy/pipelines/deploy-environment.sh deploy/pipelines/smoke-test.sh deploy/pipelines/switch-production.sh
@@ -65,7 +84,7 @@ jobs:
         env:
           AWS_REGION: ${{ vars.AWS_REGION }}
           INSTANCE_ID: ${{ vars.SOPHIA_EC2_INSTANCE_ID }}
-          DEPLOY_ENVIRONMENT: homologation
+          DEPLOY_ENVIRONMENT: frontend-homologation
           GIT_SHA: ${{ github.sha }}
         run: |
           set -euo pipefail
@@ -98,4 +117,3 @@ jobs:
             echo "::error::Deploy via SSM terminou com status ${status}"
             exit 1
           fi
-

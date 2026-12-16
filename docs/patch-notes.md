@@ -86,6 +86,23 @@ cliente existente), testes em `tests/test_patch_notes.py`.
 
 ## Não lançado (`develop`)
 
+### 2026-12-16 — Pipelines separadas de front-end e back-end (PR nº 41, Interno)
+
+- As esteiras de desenvolvimento, teste (tst) e homologação agora são
+  **separadas por componente**: front-end com a Rebeca e back-end com
+  o Dohko, cada uma com CI próprio, gatilho só pelos arquivos do
+  componente e ambiente próprio. Mudança só de tela não implanta o
+  back, e vice-versa.
+- O ambiente de teste (tst) fica **preparado** com disparo manual;
+  sem QAs ainda, a promoção segue **dev -> hml direto**, como decidiu
+  o Sr. Cléo. Produção continua **blue/green** geral, com o Paulo, e
+  só ativa com **GMUD aprovado**.
+- Impacto: entregas de front e back deixam de travar uma à outra.
+  Deploy real continua desligado pelo gate até a AWS/bootstrap
+  subirem; domínio será solucionado nesta semana.
+- Detalhe técnico: [PR nº 41](https://github.com/mabgeek/sophia-assistente-mabgeek/pull/41),
+  `docs/pipelines.md` e página `docs/wiki/Pipelines-e-ambientes.md`.
+
 ### 2026-12-16 — Comando de embed e liga/desliga de comandos por servidor
 
 - Quem gerencia mensagens ou o servidor agora publica **embed único**

@@ -1,19 +1,32 @@
 # Esteira da Sophia — ver docs/pipelines.md (ambientes, gates, GMUD).
+# Pipelines separadas front-end (Rebeca) x back-end (Dohko), decisão do
+# Sr. Cléo em 2026-12-16; produção blue/green segue geral, com o Paulo.
 # Deploy real só com vars.SOPHIA_DEPLOY_ENABLED=true + GitHub Environment
 # configurado (OIDC AWS, sem chave longa). Sem isso, o workflow termina
 # verde com aviso e não altera ambiente nenhum.
-name: Deploy desenvolvimento
+name: Deploy back-end homologação (Dohko)
 
 on:
   push:
-    branches: [develop]
+    branches: ["release/**"]
+    tags: ["v*-rc*"]
+    paths:
+      - "src/**"
+      - "tests/**"
+      - "pyproject.toml"
+      - "Dockerfile"
+      - "docker-compose.yml"
+      - "docker-compose.monitoring.yml"
+      - "embed-generator/bot/**"
+      - "deploy/github-actions-deploy-backend-*.yml"
+      - "deploy/github-actions-ci-backend.yml"
   workflow_dispatch:
 
 permissions:
   contents: read
 
 concurrency:
-  group: sophia-development
+  group: sophia-backend-homologation
   cancel-in-progress: false
 
 jobs:
@@ -37,19 +50,31 @@ jobs:
           fi
 
   deploy:
-    name: Deploy development
+    name: Deploy backend-homologation
     needs: prepare
     if: needs.prepare.outputs.enabled == 'true'
     runs-on: ubuntu-latest
-    environment: development
+    environment: backend-homologation
     permissions:
       contents: read
       id-token: write
     steps:
-      - name: Checkout (validação dos scripts da versão)
+      - name: Checkout (validação da versão)
         uses: actions/checkout@v4
         with:
           ref: ${{ github.sha }}
+
+      - name: Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: Testes do back-end (Python)
+        run: |
+          python -m pip install --upgrade pip
+          pip install ".[bot,dev]"
+          PYTHONPATH=src python -m pytest tests -q
 
       - name: Validar scripts de deploy
         run: bash -n deploy/pipelines/deploy-environment.sh deploy/pipelines/smoke-test.sh deploy/pipelines/switch-production.sh
@@ -64,7 +89,7 @@ jobs:
         env:
           AWS_REGION: ${{ vars.AWS_REGION }}
           INSTANCE_ID: ${{ vars.SOPHIA_EC2_INSTANCE_ID }}
-          DEPLOY_ENVIRONMENT: development
+          DEPLOY_ENVIRONMENT: backend-homologation
           GIT_SHA: ${{ github.sha }}
         run: |
           set -euo pipefail
@@ -97,4 +122,3 @@ jobs:
             echo "::error::Deploy via SSM terminou com status ${status}"
             exit 1
           fi
-

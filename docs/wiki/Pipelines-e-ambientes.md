@@ -1,14 +1,21 @@
-# Pipelines e ambientes (dev, teste, homologação, produção blue/green)
+# Pipelines e ambientes (front/back separados em dev/tst/hml, produção blue/green)
 
 Guia completo: [Pipelines e ambientes](https://github.com/mabgeek/sophia-assistente-mabgeek/blob/develop/docs/pipelines.md).
 
 ## As esteiras
 
+Decisão do Sr. Cléo (2026-12-16): **front-end (Rebeca)** e
+**back-end (Dohko)** têm pipelines separadas em dev/tst/hml;
+**produção blue/green** segue geral, com o Paulo. Sem QAs ainda, a
+promoção é **dev -> hml direto** e o tst fica preparado (manual).
+
 | Esteira | Gatilho | O que faz |
 |---|---|---|
-| **Teste** | PR e push `develop`/`main` | CI completo (testes Python/TS, embeds, varredura de segredos, build Docker, Sonar opcional), sem deploy |
-| **Desenvolvimento** | Merge na `develop` | Deploy automático no ambiente `development` |
-| **Homologação** | Branch `release/**`, tag `v*-rc*` ou manual | Deploy em `homologation` para validação do Sr. Cléo/Michel antes de produção |
+| **CI front-end** | PR/push com `frontend/**` | Typecheck + build + testes TypeScript, sem deploy |
+| **CI back-end** | PR/push com `src/**` etc. | Pytest + embeds Python + build Docker/Compose, sem deploy |
+| **CI geral** | PR e push `develop`/`main` | CI completo atual (check obrigatório até o admin copiar os separados), sem deploy |
+| **Front dev/tst/hml** | `develop`/`release/**`/rc com `frontend/**`; tst manual | Deploy em `frontend-development`/`frontend-test`/`frontend-homologation` |
+| **Back dev/tst/hml** | `develop`/`release/**`/rc com código Python; tst manual | Deploy em `backend-development`/`backend-test`/`backend-homologation` |
 | **Produção blue/green** | Merge na `main`, tag `vX.Y.Z` ou manual | Deploy na cor **inativa** (blue ou green), healthcheck + smoke sem tráfego, aprovação no Environment `production` e só então troca de tráfego no Caddy |
 | **Rollback** | Manual, com cor e motivo | Volta tráfego e bot para a cor anterior, que continua no ar |
 
@@ -37,8 +44,8 @@ Guia completo: [Pipelines e ambientes](https://github.com/mabgeek/sophia-assiste
 
 ## Portas locais (atrás do Caddy)
 
-- Desenvolvimento: `127.0.0.1:8101`
-- Homologação: `127.0.0.1:8102`
+- Back-end dev/hml/tst: `127.0.0.1:8101` / `8102` / `8103`
+- Front-end dev/hml/tst: `127.0.0.1:8111` / `8112` / `8113`
 - Produção blue: `127.0.0.1:8201`
 - Produção green: `127.0.0.1:8202`
 

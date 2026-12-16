@@ -7,6 +7,21 @@ Todas as mudanças relevantes deste projeto são registradas aqui, seguindo
 ## [Não lançado]
 
 ### Adicionado
+- Pipelines separadas front-end (Rebeca) x back-end (Dohko) para
+  dev/tst/hml (decisão do Sr. Cléo, 2026-12-16): CI próprios
+  (`ci-frontend.yml`, `ci-backend.yml`) e deploys próprios por
+  componente/ambiente (`deploy-frontend-{development,test,homologation}.yml`,
+  `deploy-backend-{development,test,homologation}.yml`, em
+  `deploy/github-actions-*.yml`), com gatilhos por caminho
+  (`frontend/**` x `src/**` etc.), GitHub Environments próprios e
+  trava de concorrência por ambiente. tst preparado com disparo só
+  manual (sem QAs, promoção dev -> hml direta); produção blue/green
+  segue geral com o Paulo, gate `SOPHIA_DEPLOY_ENABLED` desligado e
+  GMUD aprovado como pré-requisito. Esteiras gerais de dev/hml do
+  PR nº 37 substituídas; `deploy-environment.sh` aceita os ambientes
+  separados (front estático sem bot/banco, portas 8101-8103/8111-8113).
+  Documentação em `docs/pipelines.md` + wiki; testes em
+  `tests/test_pipelines.py`.
 - Comando de embed do bot: `!embed` (segmentos `Título | Descrição |
   cor: #RRGGBB | imagem: URL | rodapé: texto | campo: Nome=Valor`) e
   slash `/embed` publicam embed único no canal, só para quem pode

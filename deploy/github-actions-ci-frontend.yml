@@ -1,0 +1,49 @@
+# Esteira da Sophia — ver docs/pipelines.md (ambientes, gates, GMUD).
+# Pipelines separadas front-end (Rebeca) x back-end (Dohko), decisão do
+# Sr. Cléo em 2026-12-16; produção blue/green segue geral, com o Paulo.
+# Deploy real só com vars.SOPHIA_DEPLOY_ENABLED=true + GitHub Environment
+# configurado (OIDC AWS, sem chave longa). Sem isso, o workflow termina
+# verde com aviso e não altera ambiente nenhum.
+# CI próprio do front-end: só roda quando frontend/** muda.
+name: CI front-end (Rebeca)
+
+on:
+  pull_request:
+    paths:
+      - "frontend/**"
+      - "deploy/github-actions-ci-frontend.yml"
+  push:
+    branches: [develop, main]
+    paths:
+      - "frontend/**"
+      - "deploy/github-actions-ci-frontend.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-frontend-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test-frontend:
+    name: Testes do front-end (TypeScript)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Node.js 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Typecheck, build e testes do front-end
+        working-directory: frontend
+        run: |
+          npm ci
+          npm run typecheck
+          npm test
