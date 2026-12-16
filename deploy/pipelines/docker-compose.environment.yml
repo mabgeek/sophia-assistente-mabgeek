@@ -1,0 +1,31 @@
+# Override de Compose por ambiente (esteiras dev/teste/homologação/produção).
+#
+# Uso (feito por deploy/pipelines/deploy-environment.sh):
+#   docker compose -p sophia-<ambiente> \
+#     -f docker-compose.yml \
+#     -f deploy/pipelines/docker-compose.environment.yml up -d panel
+#
+# O que muda em relação ao docker-compose.yml da raiz:
+# - Painel escuta só em 127.0.0.1, na porta do ambiente
+#   (SOPHIA_PANEL_HOST_PORT): quem expõe para a internet é o Caddy.
+#   Portas padrão: development 8101, homologation 8102,
+#   production-blue 8201, production-green 8202.
+# - Volumes dos bancos têm nome explícito por ambiente
+#   (SOPHIA_MONGODB_VOLUME / SOPHIA_POSTGRES_VOLUME).
+#   Em produção, blue e green apontam para os MESMOS volumes
+#   (banco compartilhado): a cor nova sobe contra os dados reais,
+#   sem duplicar banco. Desenvolvimento e homologação têm volumes
+#   próprios e nunca tocam nos dados de produção.
+#
+# Requer Docker Compose >= 2.24 (tag !override para substituir a
+# lista de portas em vez de somar com a do arquivo base).
+services:
+  panel:
+    ports: !override
+      - "127.0.0.1:${SOPHIA_PANEL_HOST_PORT:-8000}:8000"
+
+volumes:
+  sophia-mongodb-data:
+    name: ${SOPHIA_MONGODB_VOLUME:-sophia-mongodb-data}
+  sophia-postgres-data:
+    name: ${SOPHIA_POSTGRES_VOLUME:-sophia-postgres-data}
