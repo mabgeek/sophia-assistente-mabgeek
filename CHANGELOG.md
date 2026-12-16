@@ -16,6 +16,14 @@ Todas as mudanças relevantes deste projeto são registradas aqui, seguindo
   PT-BR/EN/ES, tema claro/escuro e acessibilidade. Modo demonstração
   sinalizado sem back-end; sem sessão/estado em `localStorage`. UX de todas
   as jornadas em `docs/ux-jornadas-sophia.md`.
+- Gerenciamento de sessões do usuário: `GET /api/frontend/sessions`
+  (dispositivos/sessões ativas), `DELETE /api/frontend/sessions/<id>`
+  (revoga uma) e `POST /api/frontend/sessions/revoke-all` (encerra todas,
+  `keep_current` opcional), com CSRF, só sessões próprias, expiração
+  rolante de 7 dias, auditoria e contrato completo no bootstrap
+  (bootstrap/estado/sessões, sem estado paralelo no cliente). Time com
+  `users.manage`: `/api/admin/sessions` para revogar sessões de um usuário.
+  Metadados de dispositivo (rótulo/user-agent) e IP só em hash.
 - Servidores favoritos no estado do usuário: `favorite_guild_ids` em
   `GET|PUT /api/frontend/state`, persistido por usuário no servidor
   (`panel_states`, até 100, deduplicado, só servidores administrados;
