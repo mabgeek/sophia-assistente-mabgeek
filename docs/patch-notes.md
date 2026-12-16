@@ -86,9 +86,6 @@ cliente existente), testes em `tests/test_patch_notes.py`.
 
 ## Não lançado (`develop`)
 
-### 2026-12-16 — Front-end 0.8.1: tela do cliente sem dados internos
-
-- Correção PATCH 0.8.1: removidos dados internos da tela do cliente; rodapé público só com `Sophia v0.8.1 · build sophia-assistente-alpha-build-0.8.1`. Breadcrumb, patch notes e pipeline seguem apenas nos documentos internos. Publicar primeiro em DEV com URL para conferência.
 ### 2026-12-16 — Patch notes DEV da baseline até o PR nº 49 (Interno)
 
 - Documento `docs/patch-notes-dev.md` registrado no Git a pedido do Sr. Cléo: baseline `develop` até o PR nº 49 (commit `5b2fab1`) com front/UX, back-end/bot e infra/ambientes, limitações e critérios de aceite.
@@ -102,6 +99,10 @@ cliente existente), testes em `tests/test_patch_notes.py`.
   a identidade; as telas vêm da `develop` completa. tst/hml só estão
   prontos com baseline completa, smoke verde e validação visual da
   Rebeca contra a referência.
+
+### 2026-12-16 — Front-end 0.8.1: tela do cliente sem dados internos
+
+- Correção PATCH 0.8.1: removidos dados internos da tela do cliente; rodapé público só com `Sophia v0.8.1 · build sophia-assistente-alpha-build-0.8.1`. Breadcrumb, patch notes e pipeline seguem apenas nos documentos internos. Publicar primeiro em DEV com URL para conferência.
 
 ### 2026-12-16 — Tabela oficial de preços registrada (Interno)
 
