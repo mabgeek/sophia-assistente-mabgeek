@@ -540,3 +540,31 @@ Uma tela/jornada só está pronta quando:
   em memória sinalizado, real honesto (só campos do contrato persistem;
   restante aguardando endpoint), i18n PT-BR/EN/ES, acessibilidade
   (diálogo modal, foco, Esc, rótulos) e responsivo.
+
+## Comando `/embed` / `!embed` — especificação do front e requisito de back-end (2026-12-16)
+
+Verificação no servidor da MAB GEEK: o bot **Sophia — Assistente Mab
+Geek** atual só responde `!ping`, `!status`, `!help`, botões de cargos e
+menção. `!embed` não responde e o slash `/embed` só aparece de outros
+bots — **hoje o bot não tem comando de embed**, por isso a embed de
+boas-vindas pedida para o canal de testes não pôde ser postada por ele.
+
+O front (PR nº 31) documenta/implementa a especificação:
+
+- Catálogo Comandos da Sophia: card `/embed` (Conteúdo), sinônimos pelo
+  prefixo do servidor (`!embed` com prefixo `!`), toggle por `guild_id`.
+- Tela Comandos da Sophia: cartão do comando com permissão de quem
+  invoca (**Gerenciar mensagens**), parâmetros e **prévia** da embed de
+  boas-vindas (título, descrição, campo “Primeiros passos”, imagem,
+  rodapé e cor roxa Sophia), reaproveitando o Editor de Mensagem.
+- Parâmetros: `canal`, `conteudo`, `titulo`, `descricao`,
+  `campo_nome`/`campo_valor`/`campo_inline` (até 25 campos), `imagem`,
+  `thumbnail`, `rodape` e `cor` (`#RRGGBB`); placeholders
+  `{@user}`/`{user.*}`/`{guild.*}` e validação/limites do editor.
+- Payload: o JSON do Editor de Mensagem (`content` + `embeds[]`).
+
+**Requisito de back-end (Dohko/Michel):** implementar no bot o slash
+`/embed` e o sinônimo por prefixo (`!embed`), com RBAC (Gerenciar
+mensagens), postagem no canal alvo e os parâmetros acima. Sem isso, a
+embed só existe como prévia no painel — nenhum endpoint/comando é
+inventado no front. Alternativa até lá: autorizar outro bot de embed.

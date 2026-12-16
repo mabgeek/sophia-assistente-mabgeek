@@ -7,6 +7,32 @@ Todas as mudanças relevantes deste projeto são registradas aqui, seguindo
 ## [Não lançado]
 
 ### Adicionado
+- Especificação técnica de todas as funcionalidades em
+  `docs/especificacao-tecnica.md` (v1, 2026-12-16, para revisão do
+  Michel e do Sr. Cléo): jornadas/módulos com objetivo, atores/RBAC,
+  fluxos, regras, entradas/saídas, dados por `guild_id`, erros,
+  segurança, critérios de aceite e status honesto (mergeado, PR aberto
+  nº 31, preparado local sem push, planejado, fora de escopo), matriz
+  de rastreabilidade, decisões, perguntas abertas com dono e glossário.
+  Página-resumo na wiki (`docs/wiki/Especificacao-tecnica.md`) ligada
+  na Home/sidebar e no índice `docs/README.md`. Somente documentação.
+- Pipelines/esteiras por ambiente (desenvolvimento, teste,
+  homologação e produção **blue/green**): workflows
+  `deploy-development.yml`, `deploy-homologation.yml`,
+  `deploy-production.yml` e `rollback-production.yml` versionados em
+  `deploy/github-actions-*.yml` (admin copia para
+  `.github/workflows/` na ativação; integração sem permissão de
+  workflows), scripts em `deploy/pipelines/`
+  (deploy por ambiente, troca de cor no Caddy com restauração em
+  falha, smoke test, override de Compose com portas/volumes por
+  ambiente) e testes em `tests/test_pipelines.py`. Deploy real
+  nasce **desligado** pelo gate `SOPHIA_DEPLOY_ENABLED`, via OIDC +
+  SSM sem chave longa/SSH, aprovação no Environment `production`
+  para a troca de tráfego e trava de concorrência. Documentação em
+  `docs/pipelines.md` + wiki `Pipelines-e-ambientes`; ativação
+  depende de AWS/IAM/OIDC/domínio e de **GMUD aprovado**
+  (`docs/gmud/gmud-esteiras-sophia.md`, entregue pelo Paulo e
+  aguardando aprovação de Sr. Cléo, Nones e TL).
 - Gerenciamento de sessões do usuário: `GET /api/frontend/sessions`
   (dispositivos/sessões ativas), `DELETE /api/frontend/sessions/<id>`
   (revoga uma) e `POST /api/frontend/sessions/revoke-all` (encerra todas,
@@ -40,16 +66,14 @@ Todas as mudanças relevantes deste projeto são registradas aqui, seguindo
   dado não salvo é perdido ao perder a sessão, sem rascunho local
   recuperável. Especificação no DAS §5.2; contrato em
   `docs/backend-frontend.md`/`docs/api.md`/`docs/openapi.yaml`.
-- Back-end para o front-end da Rebeca (PR nº 31), integrado ao painel
-  existente: `GET /api/frontend/bootstrap` (usuário, CSRF, guilds
-  administráveis e catálogo de módulos) e
-  `GET /api/guilds/<id>/modules/<modulo>` com dados reais por `guild_id`
-  (visão geral, comunidade, segurança, engajamento, registros e conta);
-  módulo sem back-end devolve `data: null` com motivo, sem dado fictício
-  como real, e plano devolve assinatura `null` + catálogo aprovado.
-  SSO recusa escopo `bot` no login (só `identify`/`guilds`). Contrato em
-  `docs/backend-frontend.md`.
-
+- Comando `/embed`/`!embed` especificado no front (PR nº 31): card no
+  catálogo (Conteúdo, sinônimo pelo prefixo), cartão na tela Comandos da
+  Sophia com parâmetros (canal, título, descrição, campos, imagem,
+  thumbnail, rodapé, cor), permissão Gerenciar mensagens e prévia da
+  embed de boas-vindas. **Requisito de back-end:** o bot Sophia atual
+  não tem comando de embed (só `!ping`/`!status`/`!help`, cargos e
+  menção), então postar de verdade aguarda Dohko/Michel implementarem
+  `/embed` e `!embed` no bot. i18n PT-BR/EN/ES e testes (33/33).
 - Mensagens de Entrada/Saída + Editor de Mensagem no painel (PR nº 31):
   entrada (canal, deletar após segundos, 0 = nunca), saída e DM com
   prévias editáveis; editor com templates (confirmação), importar
@@ -92,6 +116,15 @@ Todas as mudanças relevantes deste projeto são registradas aqui, seguindo
   PT-BR/EN/ES, tema claro/escuro e acessibilidade. Modo demonstração
   sinalizado sem back-end; sem sessão/estado em `localStorage`. UX de todas
   as jornadas em `docs/ux-jornadas-sophia.md`.
+- Back-end para o front-end da Rebeca (PR nº 31), integrado ao painel
+  existente: `GET /api/frontend/bootstrap` (usuário, CSRF, guilds
+  administráveis e catálogo de módulos) e
+  `GET /api/guilds/<id>/modules/<modulo>` com dados reais por `guild_id`
+  (visão geral, comunidade, segurança, engajamento, registros e conta);
+  módulo sem back-end devolve `data: null` com motivo, sem dado fictício
+  como real, e plano devolve assinatura `null` + catálogo aprovado.
+  SSO recusa escopo `bot` no login (só `identify`/`guilds`). Contrato em
+  `docs/backend-frontend.md`.
 
 ### Alterado
 - Decisão sobre CQRS registrada no DAS (`docs/architecture.md`, ADR-11):

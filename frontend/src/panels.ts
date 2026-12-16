@@ -788,6 +788,9 @@ export const COMMAND_CATALOG: CatalogCommand[] = [
   slash("/boas-vindas", "Configura a mensagem de boas-vindas", "Comunidade", ["boas-vindas"]),
   slash("/ticket", "Abre um ticket de suporte", "Suporte", ["ticket"]),
   slash("/anuncio", "Publica um anúncio formatado", "Conteúdo", ["anuncio"]),
+  slash("/embed",
+    "Cria e publica uma embed personalizada (título, descrição, campos, imagem, rodapé e cor) no canal.",
+    "Conteúdo", ["embed", "criar-embed"]),
   slash("/nivel", "Mostra o nível e o XP do membro", "Experiência", ["nivel", "rank"]),
   slash("/ranking", "Ranking de XP do servidor", "Experiência", ["ranking"]),
   slash("/ajuda", "Lista todos os comandos da Sophia", "Geral", ["ajuda", "help"], true),
@@ -851,6 +854,161 @@ export function commandToggleAccess(access: {
     enabled: false,
     reason: "Ativar/desativar comandos aguarda endpoint; catálogo somente leitura.",
   };
+}
+
+/* ---------------- Teste de comando e cargos por reação ----------------
+ * Reclamação de 2026-12-16: pelo Painel de controle não dava para usar
+ * os comandos (toggle real sempre desabilitado, sem teste) nem montar
+ * cargos por reação (demo só ligava/desligava cargos prontos; real só
+ * criava painel de um par). A lógica pura abaixo sustenta o simulador
+ * de comando e o CRUD/prévia/simulação de painéis, sem inventar rota:
+ * persistir toggle por comando e excluir painel real aguardam endpoint.
+ */
+
+/** Comandos que o bot atual já responde (verificado em 2026-12-16). */
+export const BOT_LIVE_COMMANDS = ["ping", "status", "help"] as const;
+
+export type CommandTestStatus =
+  | "vazio" | "desconhecido" | "desativado" | "global-desativado"
+  | "disponivel" | "aguardando-bot";
+
+export interface CommandTestResult {
+  status: CommandTestStatus;
+  command: CatalogCommand | null;
+  /** Resposta simulada exibida no painel (nunca posta no Discord). */
+  reply: string;
+}
+
+/**
+ * Simula digitar um comando (`/sophia ping`, `s!ping`, `!help`…):
+ * resolve pelo catálogo/sinônimos, respeita toggle do servidor e o
+ * liga/desliga global, e diz honestamente se o bot já executa ou se
+ * ainda aguarda implementação — sem fingir execução real.
+ */
+export function simulateCommandTest(
+  input: string,
+  opts: { prefix: string; disabledNames: ReadonlySet<string>; commandsEnabled?: boolean },
+): CommandTestResult {
+  const raw = input.trim();
+  if (!raw) {
+    return { status: "vazio", command: null,
+      reply: "Digite um comando para testar, ex.: /sophia ping ou s!ping." };
+  }
+  const prefix = opts.prefix.trim() || "s!";
+  let typed = raw;
+  if (typed.startsWith("/")) typed = typed.slice(1);
+  else if (typed.startsWith(prefix)) typed = typed.slice(prefix.length);
+  else if (typed.startsWith("!")) typed = typed.slice(1);
+  const key = normalizeSearch(typed.trim());
+  const command = COMMAND_CATALOG.find((c) =>
+    normalizeSearch(c.name.replace(/^\//, "")) === key
+    || c.synonyms.some((s) => normalizeSearch(s) === key)) ?? null;
+  if (!command && key === "status") {
+    if (opts.commandsEnabled === false) {
+      return { status: "global-desativado", command: null,
+        reply: "Comandos desativados neste servidor: a Sophia não responderia." };
+    }
+    return { status: "disponivel", command: null,
+      reply: "Sophia online ✅ (simulação do !status que o bot já responde)." };
+  }
+  if (!command) {
+    return { status: "desconhecido", command: null,
+      reply: `Comando não reconhecido: ${raw}. Confira o catálogo e os sinônimos.` };
+  }
+  if (opts.commandsEnabled === false) {
+    return { status: "global-desativado", command,
+      reply: "Comandos desativados neste servidor: a Sophia não responderia." };
+  }
+  if (opts.disabledNames.has(command.name)) {
+    return { status: "desativado", command,
+      reply: `${command.name} está desativado neste servidor: a Sophia não responderia.` };
+  }
+  const live = command.synonyms.some((s) =>
+    (BOT_LIVE_COMMANDS as readonly string[]).includes(normalizeSearch(s)));
+  if (live) {
+    return { status: "disponivel", command,
+      reply: command.name.includes("ping")
+        ? "Pong! 🏓 Sophia respondendo (simulação)."
+        : "Ajuda da Sophia: !ping, !status, !help, cargos e menção (simulação)." };
+  }
+  return { status: "aguardando-bot", command,
+    reply: `${command.name} está catalogado, mas o bot ainda não executa este comando — aguardando implementação no back-end. Nada foi postado no Discord.` };
+}
+
+export interface ReactionRoleDraftPair {
+  emoji: string;
+  roleId: string;
+  label: string;
+}
+
+export interface ReactionRoleDraft {
+  title: string;
+  description: string;
+  channelId: string;
+  mode: string;
+  pairs: ReactionRoleDraftPair[];
+}
+
+/** Valida o rascunho do painel antes de salvar/publicar. */
+export function validateReactionRoleDraft(draft: ReactionRoleDraft): string[] {
+  const errors: string[] = [];
+  if (!draft.title.trim()) errors.push("Informe o título do painel.");
+  if (!draft.channelId.trim()) errors.push("Escolha o canal de publicação.");
+  if (draft.pairs.length === 0) errors.push("Adicione pelo menos um par emoji → cargo.");
+  if (draft.pairs.length > 20) errors.push("No máximo 20 pares por painel (limite de reações do Discord).");
+  const emojis = new Set<string>();
+  const roles = new Set<string>();
+  draft.pairs.forEach((pair, i) => {
+    if (!pair.emoji.trim()) errors.push(`Par ${i + 1}: informe o emoji.`);
+    if (!pair.roleId.trim()) errors.push(`Par ${i + 1}: escolha o cargo.`);
+    const emoji = pair.emoji.trim();
+    if (emoji && emojis.has(emoji)) errors.push(`Emoji repetido no painel: ${emoji}.`);
+    emojis.add(emoji);
+    if (pair.roleId && roles.has(pair.roleId)) {
+      errors.push("Cargo repetido no painel: cada cargo aparece uma vez.");
+    }
+    roles.add(pair.roleId);
+  });
+  return [...new Set(errors)];
+}
+
+export interface ReactionRoleSimulation {
+  roleIds: string[];
+  added: string[];
+  removed: string[];
+}
+
+/**
+ * Simula clicar/reagir num par do painel. No modo `unique` (escolha
+ * exclusiva), pegar um cargo remove os outros do painel; clicar no
+ * cargo atual remove. Nos demais modos, alterna só aquele cargo —
+ * a semântica fina de binding/verify/drop/reversed é do back-end e
+ * fica registrada como requisito, sem inventar comportamento.
+ */
+export function simulateReactionRole(
+  currentRoleIds: readonly string[],
+  pair: ReactionRoleDraftPair,
+  mode: string,
+  pairs: readonly ReactionRoleDraftPair[],
+): ReactionRoleSimulation {
+  const current = new Set(currentRoleIds);
+  const added: string[] = [];
+  const removed: string[] = [];
+  if (current.has(pair.roleId)) {
+    current.delete(pair.roleId);
+    removed.push(pair.roleId);
+  } else {
+    if (mode === "unique") {
+      for (const other of pairs) {
+        if (other.roleId !== pair.roleId && current.delete(other.roleId)) {
+          removed.push(other.roleId);
+        }
+      }
+    }
+    current.add(pair.roleId);
+    added.push(pair.roleId);
+  }
+  return { roleIds: [...current], added, removed };
 }
 
 /** Limites por plano (tabela Premium); null = ilimitado. */
@@ -1363,3 +1521,76 @@ export function joinLeaveAccess(access: {
 
 export const JOIN_LEAVE_PENDING_REASON =
   "Aguardando endpoint: ainda não persiste no back-end.";
+
+/* ---------------- Comando /embed (requisito de back-end) ----------------
+ * Verificado em 2026-12-16 no servidor da MAB GEEK: o bot Sophia atual
+ * só responde !ping, !status, !help, botões de cargos e menção — não há
+ * comando de embed (!embed sem resposta; slash /embed só de outros bots).
+ * O front especifica o comando e mostra a prévia; postar de verdade
+ * exige o back-end implementar /embed e <prefixo>embed no bot.
+ */
+
+export interface EmbedCommandParameter {
+  name: string; description: string; required: boolean;
+}
+
+export const EMBED_COMMAND = {
+  slash: "/embed",
+  /** Sinônimo por prefixo: com o prefixo "!" do servidor, vira !embed. */
+  prefixSynonym: "embed",
+  category: "Conteúdo",
+  /** Permissão mínima de quem invoca (equipe), checada no back-end. */
+  permission: "Gerenciar mensagens",
+  backendStatus: "pendente",
+  backendRequirement:
+    "Back-end: implementar /embed e o sinônimo por prefixo (!embed) no bot Sophia — hoje o bot não tem comando de embed, então a embed de boas-vindas não pôde ser postada por ele.",
+  parameters: [
+    { name: "canal", description: "Canal onde a embed será postada (padrão: canal atual).", required: false },
+    { name: "titulo", description: "Título da embed.", required: false },
+    { name: "descricao", description: "Texto principal da embed (aceita placeholders).", required: false },
+    { name: "campo_nome", description: "Nome do campo (ex.: Primeiros passos); repetível até 25.", required: false },
+    { name: "campo_valor", description: "Valor do campo correspondente.", required: false },
+    { name: "campo_inline", description: "Campo lado a lado com os vizinhos.", required: false },
+    { name: "imagem", description: "URL http(s) da imagem grande da embed.", required: false },
+    { name: "thumbnail", description: "URL http(s) da miniatura (ex.: {user.avatar}).", required: false },
+    { name: "rodape", description: "Texto do rodapé da embed.", required: false },
+    { name: "cor", description: "Cor da barra lateral em #RRGGBB (padrão: roxo Sophia).", required: false },
+    { name: "conteudo", description: "Texto fora da embed (ex.: menção de boas-vindas).", required: false },
+  ] as EmbedCommandParameter[],
+} as const;
+
+/** Exemplo de boas-vindas pedido para o canal de testes (prévia do front). */
+export function welcomeEmbedExample(): JoinLeaveMessage {
+  return emptyJoinLeaveMessage({
+    content: "Bem-vindo(a) ao {guild.name}, {@user}! 🎉",
+    embeds: [emptyEmbed({
+      color: "#8b32ff",
+      title: "🦉 Bem-vindo(a) à MAB GEEK!",
+      description:
+        "Que bom ter você aqui, {user.name}! A Sophia organiza a casa: cargos, avisos e a rotina do servidor sem trabalho manual.",
+      fields: [{
+        name: "Primeiros passos",
+        value: "1. Leia as regras\n2. Pegue seus cargos\n3. Apresente-se para a comunidade",
+        inline: false,
+      }],
+      imageUrl: "{guild.icon}",
+      footerText: "Sophia · Assistente Mab Geek",
+    })],
+  });
+}
+
+/** Erros do comando /embed (reusa a validação do Editor de Mensagem). */
+export function validateEmbedCommand(message: JoinLeaveMessage): string[] {
+  const errors = validateJoinLeaveMessage(message);
+  if (message.embeds.length === 0) {
+    errors.push("O comando /embed precisa de pelo menos uma embed.");
+  }
+  return [...new Set(errors)];
+}
+
+/** Payload que o back-end deve aceitar/postar (JSON do Editor de Mensagem). */
+export function embedCommandPayload(message: JoinLeaveMessage): string {
+  const errors = validateEmbedCommand(message);
+  if (errors.length) throw new Error(errors[0]);
+  return messageToJson(message);
+}

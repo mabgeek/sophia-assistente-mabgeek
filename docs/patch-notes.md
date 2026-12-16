@@ -86,6 +86,39 @@ cliente existente), testes em `tests/test_patch_notes.py`.
 
 ## Não lançado (`develop`)
 
+### 2026-12-16 — Especificação técnica de todas as funcionalidades (PR nº 38, Interno)
+
+- A Sophia ganhou a **especificação técnica completa**
+  (`docs/especificacao-tecnica.md`, v1): todas as funcionalidades por
+  jornada/módulo, com regras, permissões, dados, critérios de aceite e
+  **status honesto** de cada uma — mergeado, em PR aberto, preparado
+  localmente ou planejado — além de matriz de rastreabilidade e
+  perguntas abertas com dono.
+- Impacto: equipe, Michel e Sr. Cléo revisam o produto inteiro num
+  documento só, sem confundir o que já existe com o que é plano. A v1
+  aguarda a revisão deles.
+- Detalhe técnico: [PR nº 38](https://github.com/mabgeek/sophia-assistente-mabgeek/pull/38); página-resumo na wiki
+  (`docs/wiki/Especificacao-tecnica.md`) ligada na Home e no índice de
+  documentação.
+
+### 2026-12-16 — Esteiras de desenvolvimento, teste, homologação e produção blue/green (PR nº 37, Interno)
+
+- A Sophia ganhou as **pipelines por ambiente**: teste em todo PR,
+  desenvolvimento a cada merge na `develop`, homologação em
+  `release/*`/tag rc para validação antes de produção e produção
+  **blue/green** — a versão nova sobe na cor inativa, passa por
+  healthcheck/smoke sem tráfego e só recebe o tráfego após
+  aprovação; a cor anterior continua no ar para rollback rápido.
+- Impacto: quando a AWS subir, publicar deixa de ser manual e
+  arriscado; se algo der errado, volta para a cor anterior em
+  minutos. Por enquanto o deploy real nasce **desligado** (gate) e
+  a Sophia continua na VM local.
+- Pré-requisito registrado: **GMUD aprovado** antes de ativar
+  produção (artefato do Paulo em `docs/gmud/gmud-esteiras-sophia.md`,
+  aguardando aprovação de Sr. Cléo, Nones e TL).
+- Detalhe técnico: [PR nº 37](https://github.com/mabgeek/sophia-assistente-mabgeek/pull/37),
+  `docs/pipelines.md` e página `docs/wiki/Pipelines-e-ambientes.md`.
+
 ### 2026-12-16 — Gerenciar sessões e dispositivos (PR nº 36)
 
 - Agora dá para ver as sessões ativas da sua conta, encerrar um
@@ -149,6 +182,85 @@ cliente existente), testes em `tests/test_patch_notes.py`.
 - Detalhe técnico: [PR nº 32](https://github.com/mabgeek/sophia-assistente-mabgeek/pull/32),
   contrato em `docs/backend-frontend.md`.
 
+
+### 2026-12-16 — Comando /embed especificado; bot ainda sem embed (PR nº 31)
+
+- O painel ganhou a especificação do comando `/embed` (e `!embed` pelo
+  prefixo): título, descrição, campos, imagem, rodapé e cor, com prévia
+  da embed de boas-vindas na tela Comandos da Sophia.
+- Impacto honesto: o bot Sophia atual não tem comando de embed, então a
+  embed de boas-vindas ainda não pôde ser postada por ele no canal de
+  testes; falta o back-end implementar `/embed`/`!embed` (Dohko/Michel)
+  ou autorizar outro bot de embed até lá.
+- Detalhe técnico: PR nº 31 · `docs/frontend-telas-sophia.md`.
+
+### 2026-12-16 — Mensagens de Entrada/Saída e Editor de Mensagem (PR nº 31)
+
+- A tela de boas-vindas virou Mensagens de Entrada/Saída completa:
+  canal, deletar após alguns segundos, mensagem de saída, DM para
+  novatos e um Editor de Mensagem com templates, importar JSON, modo
+  básico/Components V2, visual/JSON, testar, placeholders, embeds com
+  fields e botões.
+- Impacto: dá para montar e validar as mensagens no ambiente de teste;
+  no servidor real já salvam canal, ligar/desligar, título, texto, cor
+  e imagem — deletar após, DM, fields e botões aguardam o back-end.
+- Detalhe técnico: PR nº 31 · `docs/frontend-telas-sophia.md`.
+
+### 2026-12-16 — Comandos de Diversão no catálogo (PR nº 31)
+
+- Nova categoria Diversão com evento (entrar/stats/inventário/rank/
+  sair/boost), dança das cadeiras, ship, rolar, girar moeda, oráculo,
+  cancelar, jogos vorazes, invocar, jankenpon, avaliar waifu/husbando
+  e textos divertidos, com sinônimos e ativar/desativar por servidor.
+- Impacto: dá para validar a categoria completa no ambiente de teste;
+  salvar de verdade depende do endpoint do back-end.
+- Detalhe técnico: PR nº 31 · `docs/frontend-telas-sophia.md`.
+
+### 2026-12-16 — Comandos de Moderação no catálogo (PR nº 31)
+
+- A categoria Moderação do catálogo ganhou `/baninfo`, `/painel`,
+  `/limpar`, `/modlog`, `/ban`, `/kick`, `/warn`, `/mute`, `/unban`,
+  `/unmute`, `/unwarn`, `/warnlist` e `/lock`, com descrição, sinônimos
+  pelo prefixo do servidor e ativar/desativar por servidor.
+- Impacto: a equipe moderadora valida todos os comandos de moderação no
+  ambiente de teste; salvar de verdade depende do endpoint do back-end
+  (no painel real, somente leitura com o motivo).
+- Detalhe técnico: PR nº 31 · `docs/frontend-telas-sophia.md`.
+
+### 2026-12-16 — Catálogo detalhado de Comandos da Sophia (PR nº 31)
+
+- A tela Comandos da Sophia ganhou atalhos de categoria, busca e cards
+  com descrição, sinônimos pelo prefixo do servidor, selo Sophia de
+  Bolso e ativar/desativar por servidor — incluindo `/sophia …`,
+  `/webhook …`, `/user …`, `/expressions …`, `/servidor …` e menus de
+  contexto.
+- Impacto: dá para validar o catálogo completo no ambiente de teste;
+  salvar ativar/desativar de verdade depende do endpoint do back-end
+  (no painel real, somente leitura com o motivo).
+- Detalhe técnico: PR nº 31 · `docs/frontend-telas-sophia.md`.
+
+### 2026-12-16 — Mapa das 35 funcionalidades e 5 telas novas (PR nº 31)
+
+- Sugestões, Enquetes, Lembretes e Aniversários, Verificação/Antirraid e
+  Ranking de XP ganharam telas funcionais no painel (demonstração
+  sinalizada), e o mapa das 35 funcionalidades ficou documentado.
+- Impacto: dá para validar as jornadas novas no ambiente de teste; dados
+  reais dependem dos endpoints do back-end.
+- Detalhe técnico: PR nº 31 · `docs/mapa-35-funcionalidades.md`.
+
+
+### 2026-12-16 — Painel da Sophia: página principal, login com Discord e painel completo (PR nº 31)
+
+- A Sophia ganhou a cara nova: página principal ilustrada, entrada com a
+  conta do Discord (só autenticação, sem convidar o bot), escolha do
+  servidor e painel com menu lateral para configurar cada funcionalidade.
+- Impacto: quem administra uma comunidade consegue navegar por todas as
+  áreas (comunidade, moderação, suporte, conteúdo, voz, registros e
+  Premium) num lugar só, com permissões conforme o perfil no servidor.
+- Premium para Servidores: Básico R$ 34,99/mês e Completo R$ 59,99/mês
+  (anual com desconto); compra ainda em demonstração, sem cobrança.
+- Detalhe técnico: [PR nº 31](https://github.com/mabgeek/sophia-assistente-mabgeek/pull/31),
+  UX em `docs/ux-jornadas-sophia.md`.
 ### 2026-12-15 — Administração do time completa no painel (PR nº 30)
 
 - Telas de **Usuários, Perfis, Permissões e Funcionalidades** com criar,
@@ -248,74 +360,6 @@ cliente existente), testes em `tests/test_patch_notes.py`.
 > Rebeca) está em rascunho/revisão e só entra aqui quando mergear.
 
 ---
-
-### 2026-12-16 — Mensagens de Entrada/Saída e Editor de Mensagem (PR nº 31)
-
-- A tela de boas-vindas virou Mensagens de Entrada/Saída completa:
-  canal, deletar após alguns segundos, mensagem de saída, DM para
-  novatos e um Editor de Mensagem com templates, importar JSON, modo
-  básico/Components V2, visual/JSON, testar, placeholders, embeds com
-  fields e botões.
-- Impacto: dá para montar e validar as mensagens no ambiente de teste;
-  no servidor real já salvam canal, ligar/desligar, título, texto, cor
-  e imagem — deletar após, DM, fields e botões aguardam o back-end.
-- Detalhe técnico: PR nº 31 · `docs/frontend-telas-sophia.md`.
-
-### 2026-12-16 — Comandos de Diversão no catálogo (PR nº 31)
-
-- Nova categoria Diversão com evento (entrar/stats/inventário/rank/
-  sair/boost), dança das cadeiras, ship, rolar, girar moeda, oráculo,
-  cancelar, jogos vorazes, invocar, jankenpon, avaliar waifu/husbando
-  e textos divertidos, com sinônimos e ativar/desativar por servidor.
-- Impacto: dá para validar a categoria completa no ambiente de teste;
-  salvar de verdade depende do endpoint do back-end.
-- Detalhe técnico: PR nº 31 · `docs/frontend-telas-sophia.md`.
-
-### 2026-12-16 — Comandos de Moderação no catálogo (PR nº 31)
-
-- A categoria Moderação do catálogo ganhou `/baninfo`, `/painel`,
-  `/limpar`, `/modlog`, `/ban`, `/kick`, `/warn`, `/mute`, `/unban`,
-  `/unmute`, `/unwarn`, `/warnlist` e `/lock`, com descrição, sinônimos
-  pelo prefixo do servidor e ativar/desativar por servidor.
-- Impacto: a equipe moderadora valida todos os comandos de moderação no
-  ambiente de teste; salvar de verdade depende do endpoint do back-end
-  (no painel real, somente leitura com o motivo).
-- Detalhe técnico: PR nº 31 · `docs/frontend-telas-sophia.md`.
-
-### 2026-12-16 — Catálogo detalhado de Comandos da Sophia (PR nº 31)
-
-- A tela Comandos da Sophia ganhou atalhos de categoria, busca e cards
-  com descrição, sinônimos pelo prefixo do servidor, selo Sophia de
-  Bolso e ativar/desativar por servidor — incluindo `/sophia …`,
-  `/webhook …`, `/user …`, `/expressions …`, `/servidor …` e menus de
-  contexto.
-- Impacto: dá para validar o catálogo completo no ambiente de teste;
-  salvar ativar/desativar de verdade depende do endpoint do back-end
-  (no painel real, somente leitura com o motivo).
-- Detalhe técnico: PR nº 31 · `docs/frontend-telas-sophia.md`.
-
-### 2026-12-16 — Mapa das 35 funcionalidades e 5 telas novas (PR nº 31)
-
-- Sugestões, Enquetes, Lembretes e Aniversários, Verificação/Antirraid e
-  Ranking de XP ganharam telas funcionais no painel (demonstração
-  sinalizada), e o mapa das 35 funcionalidades ficou documentado.
-- Impacto: dá para validar as jornadas novas no ambiente de teste; dados
-  reais dependem dos endpoints do back-end.
-- Detalhe técnico: PR nº 31 · `docs/mapa-35-funcionalidades.md`.
-
-
-### 2026-12-16 — Painel da Sophia: página principal, login com Discord e painel completo (PR nº 31)
-
-- A Sophia ganhou a cara nova: página principal ilustrada, entrada com a
-  conta do Discord (só autenticação, sem convidar o bot), escolha do
-  servidor e painel com menu lateral para configurar cada funcionalidade.
-- Impacto: quem administra uma comunidade consegue navegar por todas as
-  áreas (comunidade, moderação, suporte, conteúdo, voz, registros e
-  Premium) num lugar só, com permissões conforme o perfil no servidor.
-- Premium para Servidores: Básico R$ 34,99/mês e Completo R$ 59,99/mês
-  (anual com desconto); compra ainda em demonstração, sem cobrança.
-- Detalhe técnico: [PR nº 31](https://github.com/mabgeek/sophia-assistente-mabgeek/pull/31),
-  UX em `docs/ux-jornadas-sophia.md`.
 
 ## v0.8.0 — 2026-12-14
 

@@ -378,3 +378,85 @@ test("entrada/saída: RBAC por guild_id, demo em memória e real honesto", () =>
     "Somente leitura");
   assert.equal(joinLeaveAccess({ demo: false, canManage: true, readOnly: false }).enabled, true);
 });
+
+import {
+  EMBED_COMMAND, embedCommandPayload, validateEmbedCommand, welcomeEmbedExample,
+} from "../dist/app/panels.js";
+
+test("comando /embed: catálogo, parâmetros, prévia e requisito de back-end", () => {
+  const embed = COMMAND_CATALOG.find((c) => c.name === "/embed");
+  assert.ok(embed);
+  assert.equal(embed.category, "Conteúdo");
+  assert.deepEqual(commandSynonymsWithPrefix(embed, "!"), ["!embed", "!criar-embed"]);
+  assert.ok(filterCommands("embed", "Conteúdo").some((c) => c.name === "/embed"));
+  assert.equal(EMBED_COMMAND.slash, "/embed");
+  assert.equal(EMBED_COMMAND.backendStatus, "pendente");
+  assert.match(EMBED_COMMAND.backendRequirement, /não tem comando de embed/);
+  for (const name of ["canal", "titulo", "descricao", "campo_nome", "campo_valor",
+    "imagem", "rodape", "cor"]) {
+    assert.ok(EMBED_COMMAND.parameters.some((p) => p.name === name), name);
+  }
+  const welcome = welcomeEmbedExample();
+  assert.deepEqual(validateEmbedCommand(welcome), []);
+  assert.equal(welcome.embeds[0].fields[0].name, "Primeiros passos");
+  assert.equal(welcome.embeds[0].color, "#8b32ff");
+  assert.ok(welcome.embeds[0].footerText.includes("Sophia"));
+  const payload = JSON.parse(embedCommandPayload(welcome));
+  assert.equal(payload.embeds[0].title, welcome.embeds[0].title);
+  assert.ok(validateEmbedCommand(emptyJoinLeaveMessage({ content: "oi" })).length >= 1);
+  assert.throws(
+    () => embedCommandPayload(emptyJoinLeaveMessage({
+      embeds: [emptyEmbed({ color: "roxo" })],
+    })), /hexadecimal/);
+});
+
+import {
+  simulateCommandTest, simulateReactionRole, validateReactionRoleDraft,
+} from "../dist/app/panels.js";
+
+test("teste de comando: prefixo, toggle, global e bot ainda sem comando", () => {
+  const opts = { prefix: "s!", disabledNames: new Set(), commandsEnabled: true };
+  assert.equal(simulateCommandTest("/sophia ping", opts).status, "disponivel");
+  assert.equal(simulateCommandTest("s!ping", opts).command.name, "/sophia ping");
+  assert.equal(simulateCommandTest("!help", opts).status, "disponivel");
+  assert.equal(simulateCommandTest("!status", opts).status, "disponivel");
+  assert.equal(simulateCommandTest("/embed", opts).status, "aguardando-bot");
+  assert.equal(simulateCommandTest("/ban", opts).status, "aguardando-bot");
+  assert.equal(simulateCommandTest("/nao-existe", opts).status, "desconhecido");
+  assert.equal(simulateCommandTest("  ", opts).status, "vazio");
+  const off = simulateCommandTest("/sophia ping",
+    { ...opts, disabledNames: new Set(["/sophia ping"]) });
+  assert.equal(off.status, "desativado");
+  assert.match(off.reply, /desativado neste servidor/);
+  const globalOff = simulateCommandTest("s!ping", { ...opts, commandsEnabled: false });
+  assert.equal(globalOff.status, "global-desativado");
+});
+
+test("cargos por reação: validação de pares e simulação unique", () => {
+  const pairs = [
+    { emoji: "🎮", roleId: "jogador", label: "Jogador" },
+    { emoji: "🎨", roleId: "criativo", label: "Criativo" },
+  ];
+  const draft = { title: "Cargos", description: "", channelId: "123",
+    mode: "unique", pairs };
+  assert.deepEqual(validateReactionRoleDraft(draft), []);
+  assert.ok(validateReactionRoleDraft({ ...draft, title: "", channelId: "" }).length >= 2);
+  assert.ok(validateReactionRoleDraft({ ...draft, pairs: [] })
+    .some((e) => e.includes("pelo menos um par")));
+  assert.ok(validateReactionRoleDraft({ ...draft,
+    pairs: [pairs[0], { emoji: "🎮", roleId: "outro", label: "Outro" }] })
+    .some((e) => e.includes("Emoji repetido")));
+  assert.ok(validateReactionRoleDraft({ ...draft,
+    pairs: [pairs[0], { emoji: "⭐", roleId: "jogador", label: "Dup" }] })
+    .some((e) => e.includes("Cargo repetido")));
+  const first = simulateReactionRole([], pairs[0], "unique", pairs);
+  assert.deepEqual(first.roleIds, ["jogador"]);
+  const swapped = simulateReactionRole(first.roleIds, pairs[1], "unique", pairs);
+  assert.deepEqual(swapped.roleIds, ["criativo"]);
+  assert.deepEqual(swapped.added, ["criativo"]);
+  assert.deepEqual(swapped.removed, ["jogador"]);
+  const removed = simulateReactionRole(swapped.roleIds, pairs[1], "unique", pairs);
+  assert.deepEqual(removed.roleIds, []);
+  const normal = simulateReactionRole(["jogador"], pairs[1], "normal", pairs);
+  assert.deepEqual(normal.roleIds.sort(), ["criativo", "jogador"]);
+});

@@ -40,16 +40,19 @@ import {
   normalizeFavoriteGuildIds, onboardingCanFinish, shipScore,
   COMMAND_CATEGORIES, MODERATION_PANELS, PAYMENT_METHODS, PERMISSION_MATRIX,
   commandSynonymsWithPrefix, commandToggleAccess, commandToggleKey,
-  groupCommandsByCategory, type CatalogCommand,
+  groupCommandsByCategory, simulateCommandTest, simulateReactionRole,
+  validateReactionRoleDraft, type CatalogCommand, type CommandTestResult,
+  type ReactionRoleDraft, type ReactionRoleDraftPair,
   PLAN_LIMITS, PREMIUM_COMPARISON, PREMIUM_PLANS, auditCsv, auditModuleOf,
   filterAudit, filterCommands, formatBrl, withinPlanLimit, type AuditRow,
   guildInitials, planAnnualTotal, planMonthlyPrice, pollPercent, sortFavoritesFirst,
   validReminder, voteSuggestion,
   toggleFavoriteGuildId, userIdentity, type BillingCycle, type UserIdentity,
-  EMBED_COLORS, JOIN_LEAVE_PENDING_REASON, MESSAGE_PLACEHOLDERS, MESSAGE_TEMPLATES,
+  EMBED_COLORS, EMBED_COMMAND, JOIN_LEAVE_PENDING_REASON, MESSAGE_PLACEHOLDERS, MESSAGE_TEMPLATES,
   cloneJoinLeaveMessage, defaultJoinLeaveConfig, emptyEmbed, formatMessageJson,
   joinLeaveAccess, messageFromJson, messageTemplateById, messageToJson,
   renderPlaceholders, validDeleteAfterSeconds, validateJoinLeaveMessage,
+  welcomeEmbedExample,
   type JoinLeaveConfig, type JoinLeaveKind, type JoinLeaveMessage,
   type MessageEditorView, type MessageLayout, type PlaceholderContext,
   visibleModuleIds, visibleServerNav, visibleSubfunctions, type OnboardingStep,
@@ -125,6 +128,10 @@ function toast(message: string): void {
 type Mode = "loading" | "public" | "demo" | "auth";
 
 interface DemoRole { name: string; emoji: string; color: string; on: boolean }
+interface DemoReactionPanel {
+  id: string; title: string; description: string; channel: string;
+  mode: ReactionRoleMode; pairs: ReactionRoleDraftPair[]; published: boolean;
+}
 interface DemoState {
   loggedIn: boolean;
   roles: DemoRole[];
@@ -151,6 +158,12 @@ interface DemoState {
   disabledCommands: Set<string>;
   commandQuery: string;
   commandCategory: string;
+  commandTestInput: string;
+  commandTestResult: CommandTestResult | null;
+  reactionPanels: DemoReactionPanel[];
+  reactionSimulated: Record<string, string[]>;
+  reactionEditingId: string | null;
+  reactionDraft: ReactionRoleDraft | null;
   auditQuery: string;
   auditModule: string;
   reasons: string[];
@@ -211,6 +224,21 @@ const state = {
     disabledCommands: new Set(),
     commandQuery: "",
     commandCategory: "Todas",
+    commandTestInput: "",
+    commandTestResult: null,
+    reactionPanels: [{
+      id: "demo-painel-cargos", title: "✨ Escolha seu cargo!",
+      description: "Reaja para receber um cargo. Você pode escolher apenas 1 cargo por vez.",
+      channel: "#pegar-cargos", mode: "unique", published: false,
+      pairs: [
+        { emoji: "🎮", roleId: "Jogador", label: "Jogador" },
+        { emoji: "🎨", roleId: "Criativo", label: "Criativo" },
+        { emoji: "💻", roleId: "Dev", label: "Dev" },
+      ],
+    }],
+    reactionSimulated: {},
+    reactionEditingId: null,
+    reactionDraft: null,
     auditQuery: "",
     auditModule: "todos",
     reasons: ["Spam", "Link suspeito", "Linguagem ofensiva", "Flood"],
@@ -843,15 +871,19 @@ function extraDemoView(id: string): string {
       const groups = groupCommandsByCategory(found);
       const demo = state.mode === "demo";
       const guild = state.guilds.find((g) => g.id === state.selectedGuildId);
+      const canManage = demo || (guild ? guildAccess(guild).canManage : false);
+      const prefix = demo ? d.prefix : (guild?.config?.prefix || d.prefix);
+      const commandsEnabled = demo
+        ? (d.toggles["commands-global"] ?? true)
+        : (guild?.config?.commands_enabled ?? true);
+      const globalAccess = demo || (canManage && !state.readOnly && Boolean(guild?.config));
       const toggleAccess = commandToggleAccess({
-        demo,
-        canManage: demo || (guild ? guildAccess(guild).canManage : false),
-        readOnly: state.readOnly,
+        demo, canManage, readOnly: state.readOnly,
       });
       const commandCard = (c: CatalogCommand): string => {
         const key = commandToggleKey(state.selectedGuildId, c.name);
         const enabled = !d.disabledCommands.has(key);
-        const synonyms = commandSynonymsWithPrefix(c, d.prefix);
+        const synonyms = commandSynonymsWithPrefix(c, prefix);
         const kindLabel = c.kind === "slash" ? null
           : c.kind === "context-user" ? "Menu de contexto do usuário"
           : "Menu de contexto da mensagem";
@@ -871,7 +903,10 @@ function extraDemoView(id: string): string {
           <p class="command-badges">
             ${kindLabel ? `<span class="badge-soon">${esc(t(kindLabel))}</span>` : ""}
             ${c.pocket ? `<span class="badge-pocket">📱 ${t("Disponível na Sophia de Bolso")}</span>` : ""}
-            <span class="badge-soon">${esc(t(enabled ? "Ativado neste servidor" : "Desativado neste servidor"))}</span>
+            <span class="badge-soon">${esc(t(demo
+              ? (enabled ? "Ativado neste servidor" : "Desativado neste servidor")
+              : "Estado por comando aguardando endpoint"))}</span>
+            <button type="button" class="btn btn-ghost" data-cmd-test="${esc(c.name)}">${t("Testar comando")}</button>
           </p>
         </article>`;
       };
@@ -895,6 +930,35 @@ function extraDemoView(id: string): string {
           </div>
           <p role="status">${found.length} ${t("comando(s) encontrado(s)")}</p>
           ${toggleAccess.enabled ? "" : `<p><small>🔒 ${esc(t(toggleAccess.reason ?? "Somente leitura"))}</small></p>`}
+          <div class="row row-soft"><span>${t("Comandos neste servidor")}<small>${demo
+            ? t("Demonstração: muda só em memória.")
+            : t("Liga/desliga geral salvo na configuração do servidor (commands_enabled).")}</small></span>
+            <label class="switch"><input type="checkbox" id="commandsGlobal"
+              aria-label="${esc(t("Comandos neste servidor"))}"
+              ${commandsEnabled ? "checked" : ""} ${globalAccess ? "" : "disabled"}><span></span></label></div>
+          ${globalAccess ? "" : `<p><small>🔒 ${esc(t(!canManage
+            ? "Sem permissão de gestão neste servidor"
+            : state.readOnly ? "Somente leitura"
+            : "Configuração do servidor ainda não carregada."))}</small></p>`}
+          <h3>${t("Testar um comando")}</h3>
+          <p><small>${t("Simulação no painel: nada é postado no Discord. O teste respeita o prefixo, o liga/desliga geral e os toggles deste servidor.")}</small></p>
+          <div class="filter-row">
+            <label for="cmdTestInput">${t("Comando")}
+              <input type="text" id="cmdTestInput" value="${esc(d.commandTestInput)}"
+                placeholder="/sophia ping ou ${esc(prefix)}ping" autocomplete="off"></label>
+            <button type="button" class="btn btn-pink" id="cmdTestRun">${t("Testar")}</button>
+          </div>
+          <div id="cmdTestResult" role="status" aria-live="polite">${d.commandTestResult
+            ? `<article class="card"><p><strong>${esc(t("Resposta simulada"))}:</strong> ${esc(t(d.commandTestResult.reply))}</p></article>`
+            : ""}</div>
+        </article>
+        <article class="card">
+          <h3>🖼️ <code>${EMBED_COMMAND.slash}</code> · <code>${esc(prefix)}${EMBED_COMMAND.prefixSynonym}</code></h3>
+          <p>${t("Cria e publica uma embed personalizada (título, descrição, campos, imagem, rodapé e cor) no canal.")}</p>
+          <p><small>🔒 ${esc(t(EMBED_COMMAND.backendRequirement))}</small></p>
+          <p><small>${t("Permissão de quem invoca")}: ${esc(t(EMBED_COMMAND.permission))} · ${t("Parâmetros")}: ${EMBED_COMMAND.parameters.map((param) => `<code>${esc(param.name)}</code>`).join(", ")}</small></p>
+          <h4>${t("Prévia — embed de boas-vindas")}</h4>
+          ${messagePreviewHtml(welcomeEmbedExample(), placeholderContext())}
         </article>
         ${groups.map((group) => `<section class="command-group" aria-labelledby="cmd-cat-${esc(group.category)}">
           <h3 id="cmd-cat-${esc(group.category)}">${esc(t(group.category))}</h3>
@@ -1203,6 +1267,57 @@ function bindExtra(id: string): void {
       openExtra(id, EXTRA_LABELS[id] ?? id);
     });
   });
+  const runCommandTest = (value: string): void => {
+    const guild = state.guilds.find((g) => g.id === state.selectedGuildId);
+    const demo = state.mode === "demo";
+    const disabledNames = new Set([...state.demo.disabledCommands]
+      .filter((key) => key.startsWith(`${state.selectedGuildId ?? "sem-servidor"}:`))
+      .map((key) => key.slice(key.indexOf(":") + 1)));
+    state.demo.commandTestInput = value;
+    state.demo.commandTestResult = simulateCommandTest(value, {
+      prefix: demo ? state.demo.prefix : (guild?.config?.prefix || state.demo.prefix),
+      disabledNames: demo ? disabledNames : new Set(),
+      commandsEnabled: demo
+        ? (state.demo.toggles["commands-global"] ?? true)
+        : (guild?.config?.commands_enabled ?? true),
+    });
+    openExtra(id, EXTRA_LABELS[id] ?? id);
+    document.querySelector<HTMLInputElement>("#cmdTestInput")?.focus();
+  };
+  document.querySelector("#cmdTestRun")?.addEventListener("click", () => {
+    runCommandTest($<HTMLInputElement>("#cmdTestInput").value);
+  });
+  document.querySelector("#cmdTestInput")?.addEventListener("keydown", (e) => {
+    if ((e as KeyboardEvent).key === "Enter") {
+      runCommandTest((e.target as HTMLInputElement).value);
+    }
+  });
+  document.querySelectorAll<HTMLButtonElement>("[data-cmd-test]").forEach((btn) => {
+    btn.addEventListener("click", () => runCommandTest(btn.dataset.cmdTest ?? ""));
+  });
+  document.querySelector<HTMLInputElement>("#commandsGlobal")?.addEventListener("change", async (e) => {
+    const input = e.target as HTMLInputElement;
+    if (state.mode === "demo") {
+      state.demo.toggles["commands-global"] = input.checked;
+      toast(input.checked ? t("Comandos ativados (demonstração) ✅")
+        : t("Comandos desativados (demonstração)"));
+      openExtra(id, EXTRA_LABELS[id] ?? id);
+      return;
+    }
+    const guild = state.guilds.find((g) => g.id === state.selectedGuildId);
+    if (!guild || !state.selectedGuildId) { input.checked = !input.checked; return; }
+    try {
+      const { config } = await api.updateConfig(state.selectedGuildId,
+        { commands_enabled: input.checked });
+      guild.config = config;
+      toast(input.checked ? t("Comandos ativados neste servidor ✅")
+        : t("Comandos desativados neste servidor"));
+      openExtra(id, EXTRA_LABELS[id] ?? id);
+    } catch (error) {
+      input.checked = !input.checked;
+      handleApiError(error, "Não foi possível salvar o liga/desliga de comandos.");
+    }
+  });
   document.querySelectorAll<HTMLInputElement>("[data-cmd-toggle]").forEach((input) => {
     input.addEventListener("change", () => {
       const name = input.dataset.cmdToggle ?? "";
@@ -1210,6 +1325,9 @@ function bindExtra(id: string): void {
       if (input.checked) state.demo.disabledCommands.delete(key);
       else state.demo.disabledCommands.add(key);
       toast(`${name} ${input.checked ? t("ativado") : t("desativado")} (${t("demonstração")})`);
+      openExtra(id, EXTRA_LABELS[id] ?? id);
+      document.querySelector<HTMLInputElement>(
+        `[data-cmd-toggle="${CSS.escape(name)}"]`)?.focus();
     });
   });
   document.querySelector("#prefixInput")?.addEventListener("input", (e) => {
@@ -1863,6 +1981,95 @@ function permissionMatrixView(): string {
     <p><small>${t("Leitura da matriz; a escrita segue o RBAC do servidor por guild_id (401/403 = somente leitura).")}</small></p></article>`;
 }
 
+/* ----- Cargos por reação: prévia, simulação e formulário de pares ----- */
+
+function reactionPreviewHtml(
+  title: string, description: string, mode: string,
+  pairs: ReactionRoleDraftPair[], selected: string[], panelKey: string,
+): string {
+  return `<div class="embed"><span class="tag">Sophia · BOT</span>
+    <h3>${esc(title || t("Escolha seu cargo!"))}</h3>
+    <p>${esc(description || (mode === "unique"
+      ? t("Reaja para receber um cargo. Você pode escolher apenas 1 cargo por vez.")
+      : t("Reaja para receber ou remover um cargo.")))}</p>
+    <div class="role-btns">${pairs.filter((p) => p.emoji && p.roleId).map((p) =>
+      `<button type="button" data-reaction-sim="${esc(panelKey)}"
+        data-reaction-role="${esc(p.roleId)}" data-reaction-emoji="${esc(p.emoji)}"
+        data-reaction-mode="${esc(mode)}"
+        aria-pressed="${selected.includes(p.roleId)}"
+        style="background:${selected.includes(p.roleId) ? "#16a34a" : "#8b32ff"}">
+        ${esc(p.emoji)} ${esc(p.label || p.roleId)}${selected.includes(p.roleId) ? " ✅" : ""}
+      </button>`).join("") || `<p>${t("Adicione pares emoji → cargo para ver a prévia.")}</p>`}</div>
+    <p role="status" data-reaction-sim-result="${esc(panelKey)}">${selected.length
+      ? `${t("Simulação: você está com")} ${selected.map((r) =>
+        esc(pairs.find((p) => p.roleId === r)?.label || r)).join(", ")}.`
+      : t("Simulação: clique numa reação para testar como membro.")}</p></div>`;
+}
+
+function reactionPairRowHtml(
+  pair: ReactionRoleDraftPair, index: number, roleOptions: string,
+): string {
+  return `<div class="row row-soft" data-reaction-pair="${index}">
+    <label>${t("Emoji")} <input type="text" data-pair-emoji value="${esc(pair.emoji)}"
+      placeholder="🎮" aria-label="${esc(t("Emoji"))} ${index + 1}"></label>
+    <label>${t("Cargo")} <select class="inline" data-pair-role
+      aria-label="${esc(t("Cargo"))} ${index + 1}">${roleOptions}</select></label>
+    <label>${t("Rótulo")} <input type="text" data-pair-label value="${esc(pair.label)}"
+      placeholder="${esc(t("Nome exibido"))}" aria-label="${esc(t("Rótulo"))} ${index + 1}"></label>
+    <button type="button" class="btn btn-ghost" data-pair-remove="${index}"
+      aria-label="${esc(t("Remover par"))} ${index + 1}">🗑️</button>
+  </div>`;
+}
+
+function readReactionDraft(form: ParentNode): ReactionRoleDraft {
+  const value = (selector: string): string =>
+    form.querySelector<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>(selector)?.value ?? "";
+  const pairs = [...form.querySelectorAll<HTMLElement>("[data-reaction-pair]")].map((row) => ({
+    emoji: row.querySelector<HTMLInputElement>("[data-pair-emoji]")?.value.trim() ?? "",
+    roleId: row.querySelector<HTMLSelectElement>("[data-pair-role]")?.value ?? "",
+    label: row.querySelector<HTMLInputElement>("[data-pair-label]")?.value.trim() ?? "",
+  }));
+  return {
+    title: value("#reactionTitle").trim(),
+    description: value("#reactionDescription").trim(),
+    channelId: value("#reactionChannel"),
+    mode: value("#reactionMode") || "unique",
+    pairs,
+  };
+}
+
+function bindReactionSimulation(
+  pairsByPanel: Map<string, ReactionRoleDraftPair[]>,
+  rerender: () => void,
+): void {
+  document.querySelectorAll<HTMLButtonElement>("[data-reaction-sim]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const panelKey = btn.dataset.reactionSim ?? "";
+      const pairs = pairsByPanel.get(panelKey) ?? [];
+      const pair = pairs.find((p) => p.roleId === btn.dataset.reactionRole);
+      if (!pair) return;
+      const result = simulateReactionRole(
+        state.demo.reactionSimulated[panelKey] ?? [], pair,
+        btn.dataset.reactionMode ?? "unique", pairs);
+      state.demo.reactionSimulated[panelKey] = result.roleIds;
+      const label = (roleId: string): string =>
+        pairs.find((p) => p.roleId === roleId)?.label || roleId;
+      toast(result.added.length
+        ? `${t("Cargo recebido (simulação)")}: ${result.added.map(label).join(", ")} ✅`
+        : `${t("Cargo removido (simulação)")}: ${result.removed.map(label).join(", ")}`);
+      rerender();
+    });
+  });
+}
+
+let reactionEditingId: string | null = null;
+let reactionDraft: ReactionRoleDraft = {
+  title: "", description: "", channelId: "", mode: "unique",
+  pairs: [{ emoji: "🎮", roleId: "", label: "" }],
+};
+let reactionChannels: Array<{ id: string; name: string }> = [];
+let reactionRoles: Array<{ id: string; name: string }> = [];
+
 function realView<M extends ModuleId>(
   moduleId: M,
   envelope: ModuleEnvelope<ModuleDataById[M]>,
@@ -1888,32 +2095,67 @@ function realView<M extends ModuleId>(
     }
     case "comunidade": {
       const d = data as ComunidadeData;
+      const guild = state.guilds.find((g) => g.id === state.selectedGuildId);
+      const canManage = guild ? guildAccess(guild).canManage : false;
+      const writeEnabled = canManage && !state.readOnly;
+      const roleOptions = (selected: string): string =>
+        `<option value="">${t("Escolha o cargo")}</option>` + reactionRoles
+          .map((r) => `<option value="${esc(r.id)}" ${r.id === selected ? "selected" : ""}>${esc(r.name)}</option>`).join("");
       const panels = d.reaction_role_panels.length
-        ? d.reaction_role_panels.map((panel) => `
-          <div class="row row-soft">
-            <span>${esc(panel.title)}<small>modo ${esc(panel.mode)} · ${panel.pairs.length} par(es) · ${panel.message_id ? "publicado" : "não publicado"}</small></span>
-            <button class="btn btn-pink" data-publish-panel="${esc(panel.id)}" ${state.readOnly ? "disabled" : ""}>Publicar</button>
-          </div>
-          <p>${panel.pairs.map((p) => `${esc(p.emoji)} ${esc(p.label)}`).join(" · ")}</p>`).join("")
-        : "<p>Nenhum painel de cargos por reação ainda. Crie o primeiro ao lado.</p>";
-      return `<h2>Comunidade · Cargos por reação</h2>
-        <p class="subtitle">Painéis reais deste servidor. No modo <em>unique</em>, escolher um cargo remove os outros do painel.</p>
+        ? d.reaction_role_panels.map((panel) => {
+            const pairs = panel.pairs.map((pair) => ({
+              emoji: pair.emoji, roleId: pair.role_id, label: pair.label,
+            }));
+            return `<article class="card"><h3>${esc(panel.title)}</h3>
+              <p><small>${t("Modo")} ${esc(panel.mode)} · ${panel.pairs.length} ${t("par(es)")} · ${panel.message_id ? t("publicado") : t("não publicado")}</small></p>
+              ${reactionPreviewHtml(panel.title, panel.description, panel.mode, pairs,
+                state.demo.reactionSimulated[panel.id] ?? [], panel.id)}
+              <p>
+                <button class="btn btn-ghost" data-edit-panel="${esc(panel.id)}" ${writeEnabled ? "" : "disabled"}>${t("Editar")}</button>
+                <button class="btn btn-pink" data-publish-panel="${esc(panel.id)}" ${writeEnabled ? "" : "disabled"}>${t("Publicar")}</button>
+                <button class="btn btn-ghost" disabled title="${esc(t("Excluir painel aguarda endpoint no back-end."))}">${t("Excluir")}</button>
+              </p>
+              <p><small>🔒 ${t("Excluir painel aguarda endpoint no back-end.")}</small></p>
+            </article>`;
+          }).join("")
+        : `<article class="card"><p>${t("Nenhum painel de cargos por reação ainda. Crie o primeiro no formulário.")}</p></article>`;
+      return `<h2>${t("Comunidade · Cargos por reação")}</h2>
+        <p class="subtitle">${t("Painéis reais deste servidor. No modo unique, escolher um cargo remove os outros do painel.")}</p>
+        ${writeEnabled ? "" : `<p><small>🔒 ${esc(t(canManage ? "Somente leitura" : "Sem permissão de gestão neste servidor"))}</small></p>`}
         <div class="panel-grid">
-          <article class="card"><h3>Painéis (${d.reaction_role_panels.length})</h3>${panels}
+          <div>${panels}
+            <article class="card">
             ${switchRow("reaction_roles_enabled", "Cargos por reação", "Liga/desliga os painéis neste servidor.", d.reaction_roles_enabled)}
             ${switchRow("button_roles_enabled", "Botões de cargo", "Liga/desliga os botões de cargo.", d.button_roles_enabled)}
-          </article>
-          <article class="card"><h3>Novo painel</h3>
-            <label>${t("Título")}</label><input type="text" id="panelTitle" placeholder="Ex.: Escolha seu cargo!">
-            <label>Canal de publicação</label><select class="inline" id="panelChannel"></select>
-            <label>Emoji</label><input type="text" id="panelEmoji" placeholder="🎮">
-            <label>Cargo</label><select class="inline" id="panelRole"></select>
-            <label>Modo</label><select class="inline" id="panelMode">
-              <option value="unique" selected>unique — escolha exclusiva</option>
-              <option value="normal">normal</option><option value="binding">binding</option>
-              <option value="verify">verify</option><option value="drop">drop</option>
-              <option value="reversed">reversed</option></select>
-            <button class="btn btn-pink" id="createPanel" ${state.readOnly ? "disabled" : ""}>Criar painel</button>
+            </article>
+          </div>
+          <article class="card" id="reactionForm"><h3>${reactionEditingId ? t("Editar painel") : t("Novo painel")}</h3>
+            <label for="reactionTitle">${t("Título")}</label>
+            <input type="text" id="reactionTitle" value="${esc(reactionDraft.title)}" placeholder="Ex.: Escolha seu cargo!">
+            <label for="reactionDescription">${t("Descrição")}</label>
+            <textarea id="reactionDescription" rows="2">${esc(reactionDraft.description)}</textarea>
+            <label for="reactionChannel">${t("Canal de publicação")}</label>
+            <select class="inline" id="reactionChannel">
+              <option value="">${t("Escolha o canal")}</option>
+              ${reactionChannels.map((c) => `<option value="${esc(c.id)}" ${c.id === reactionDraft.channelId ? "selected" : ""}>#${esc(c.name)}</option>`).join("")}
+            </select>
+            <label for="reactionMode">${t("Modo")}</label>
+            <select class="inline" id="reactionMode">
+              ${["unique", "normal", "binding", "verify", "drop", "reversed"].map((mode) =>
+                `<option value="${mode}" ${mode === reactionDraft.mode ? "selected" : ""}>${mode}${mode === "unique" ? ` — ${t("escolha exclusiva")}` : ""}</option>`).join("")}
+            </select>
+            <h4>${t("Pares emoji → cargo")}</h4>
+            <div id="reactionPairs">${reactionDraft.pairs.map((pair, i) =>
+              reactionPairRowHtml(pair, i, roleOptions(pair.roleId))).join("")}</div>
+            <button type="button" class="btn btn-ghost" id="addReactionPair" ${writeEnabled ? "" : "disabled"}>${t("Adicionar par")}</button>
+            <h4>${t("Prévia e simulação")}</h4>
+            <div id="reactionDraftPreview">${reactionPreviewHtml(
+              reactionDraft.title, reactionDraft.description, reactionDraft.mode,
+              reactionDraft.pairs, state.demo.reactionSimulated["rascunho"] ?? [], "rascunho")}</div>
+            <p role="status" id="reactionFormStatus"></p>
+            <button class="btn btn-pink" id="saveReactionPanel" ${writeEnabled ? "" : "disabled"}>
+              ${reactionEditingId ? t("Salvar alterações") : t("Criar painel")}</button>
+            ${reactionEditingId ? `<button class="btn btn-ghost" id="cancelReactionEdit">${t("Cancelar edição")}</button>` : ""}
           </article>
         </div>`;
     }
@@ -2077,11 +2319,73 @@ function bindReal<M extends ModuleId>(
   });
 
   if (moduleId === "comunidade") {
+    const data = envelope.data as ComunidadeData | null;
+    const pairsByPanel = new Map<string, ReactionRoleDraftPair[]>();
+    for (const panel of data?.reaction_role_panels ?? []) {
+      pairsByPanel.set(panel.id, panel.pairs.map((pair) => ({
+        emoji: pair.emoji, roleId: pair.role_id, label: pair.label,
+      })));
+    }
+    pairsByPanel.set("rascunho", reactionDraft.pairs);
+    bindReactionSimulation(pairsByPanel, () => void openModule("comunidade"));
+
+    const form = document.querySelector<HTMLElement>("#reactionForm");
+    const syncDraft = (): ReactionRoleDraft => {
+      if (form) reactionDraft = readReactionDraft(form);
+      return reactionDraft;
+    };
+    form?.addEventListener("input", () => {
+      const draft = syncDraft();
+      const preview = document.querySelector("#reactionDraftPreview");
+      if (preview) {
+        preview.innerHTML = reactionPreviewHtml(
+          draft.title, draft.description, draft.mode, draft.pairs,
+          state.demo.reactionSimulated["rascunho"] ?? [], "rascunho");
+        pairsByPanel.set("rascunho", draft.pairs);
+        bindReactionSimulation(pairsByPanel, () => void openModule("comunidade"));
+      }
+    });
+    document.querySelector("#addReactionPair")?.addEventListener("click", () => {
+      syncDraft();
+      reactionDraft.pairs.push({ emoji: "", roleId: "", label: "" });
+      void openModule("comunidade");
+    });
+    document.querySelectorAll<HTMLButtonElement>("[data-pair-remove]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        syncDraft();
+        reactionDraft.pairs.splice(Number(btn.dataset.pairRemove), 1);
+        if (!reactionDraft.pairs.length) {
+          reactionDraft.pairs.push({ emoji: "", roleId: "", label: "" });
+        }
+        void openModule("comunidade");
+      });
+    });
+    document.querySelectorAll<HTMLButtonElement>("[data-edit-panel]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const panel = data?.reaction_role_panels.find((x) => x.id === btn.dataset.editPanel);
+        if (!panel) return;
+        reactionEditingId = panel.id;
+        reactionDraft = {
+          title: panel.title, description: panel.description,
+          channelId: panel.channel_id, mode: panel.mode,
+          pairs: panel.pairs.map((pair) => ({
+            emoji: pair.emoji, roleId: pair.role_id, label: pair.label,
+          })),
+        };
+        void openModule("comunidade");
+      });
+    });
+    document.querySelector("#cancelReactionEdit")?.addEventListener("click", () => {
+      reactionEditingId = null;
+      reactionDraft = { title: "", description: "", channelId: "", mode: "unique",
+        pairs: [{ emoji: "🎮", roleId: "", label: "" }] };
+      void openModule("comunidade");
+    });
     document.querySelectorAll<HTMLButtonElement>("[data-publish-panel]").forEach((btn) => {
       btn.addEventListener("click", async () => {
         try {
           await api.publishReactionRolePanel(guildId, btn.dataset.publishPanel ?? "");
-          toast("Painel publicado no Discord 🎉");
+          toast(t("Painel publicado no Discord 🎉"));
           await openModule("comunidade");
         } catch (error) {
           handleApiError(error, "Não foi possível publicar o painel.");
@@ -2094,34 +2398,56 @@ function bindReal<M extends ModuleId>(
           api.channels(guildId),
           api.roles(guildId),
         ]);
-        $<HTMLSelectElement>("#panelChannel").innerHTML = channels
-          .map((c) => `<option value="${esc(c.id)}">#${esc(c.name)}</option>`).join("");
-        $<HTMLSelectElement>("#panelRole").innerHTML = roles
-          .filter((r) => !r.managed)
-          .map((r) => `<option value="${esc(r.id)}">${esc(r.name)}</option>`).join("");
+        const nextChannels = channels.map((c) => ({ id: c.id, name: c.name }));
+        const nextRoles = roles.filter((r) => !r.managed)
+          .map((r) => ({ id: r.id, name: r.name }));
+        const changed = JSON.stringify([nextChannels, nextRoles])
+          !== JSON.stringify([reactionChannels, reactionRoles]);
+        reactionChannels = nextChannels;
+        reactionRoles = nextRoles;
+        if (changed && form) {
+          syncDraft();
+          await openModule("comunidade");
+        }
       } catch (error) {
+        const status = document.querySelector("#reactionFormStatus");
+        if (status) {
+          status.textContent = t("Não foi possível listar canais/cargos deste servidor; confira se a Sophia está presente e tente de novo.");
+        }
         handleApiError(error, "Não foi possível listar canais/cargos.");
       }
     })();
-    $("#createPanel").addEventListener("click", async () => {
-      const title = $<HTMLInputElement>("#panelTitle").value.trim();
-      const emoji = $<HTMLInputElement>("#panelEmoji").value.trim();
-      const channelId = $<HTMLSelectElement>("#panelChannel").value;
-      const roleId = $<HTMLSelectElement>("#panelRole").value;
-      const mode = $<HTMLSelectElement>("#panelMode").value as ReactionRoleMode;
-      if (!title || !emoji || !channelId || !roleId) {
-        toast("Preencha título, canal, emoji e cargo.");
+    document.querySelector("#saveReactionPanel")?.addEventListener("click", async () => {
+      const draft = syncDraft();
+      const errors = validateReactionRoleDraft(draft);
+      const status = document.querySelector("#reactionFormStatus");
+      if (errors.length) {
+        if (status) status.textContent = errors.join(" ");
+        toast(errors[0]);
         return;
       }
+      const payload = {
+        channel_id: draft.channelId, title: draft.title,
+        description: draft.description, mode: draft.mode as ReactionRoleMode,
+        pairs: draft.pairs.map((pair) => ({
+          emoji: pair.emoji, role_id: pair.roleId,
+          label: pair.label || reactionRoles.find((r) => r.id === pair.roleId)?.name || pair.roleId,
+        })),
+      };
       try {
-        await api.createReactionRolePanel(guildId, {
-          channel_id: channelId, title, mode,
-          pairs: [{ emoji, role_id: roleId }],
-        });
-        toast("Painel criado ✅ Publique para aparecer no Discord.");
+        if (reactionEditingId) {
+          await api.updateReactionRolePanel(guildId, reactionEditingId, payload);
+          toast(t("Painel atualizado ✅ Publique para atualizar no Discord."));
+        } else {
+          await api.createReactionRolePanel(guildId, payload);
+          toast(t("Painel criado ✅ Publique para aparecer no Discord."));
+        }
+        reactionEditingId = null;
+        reactionDraft = { title: "", description: "", channelId: "", mode: "unique",
+          pairs: [{ emoji: "🎮", roleId: "", label: "" }] };
         await openModule("comunidade");
       } catch (error) {
-        handleApiError(error, "Não foi possível criar o painel.");
+        handleApiError(error, "Não foi possível salvar o painel.");
       }
     });
   }
@@ -2769,24 +3095,64 @@ function demoView(moduleId: ModuleId): string {
         <article class="card"><h3>🎟️ Tickets resolvidos</h3><p class="metric">27</p><p>Tempo médio de 4 min</p></article>
         <article class="card"><h3>🟢 Ativos agora</h3><p class="metric">89</p><p>Em canais de texto e voz</p></article></div>`;
     case "comunidade": {
-      const roles = state.demo.roles;
-      return `<h2>Comunidade · Cargos por reação</h2>${note}<div class="panel-grid">
-        <article class="card"><h3>Cargos configurados (${roles.length})</h3>
-          ${roles.map((r, i) => `<div class="row" style="background:${esc(r.color)}22"><span>${esc(r.emoji)} ${esc(r.name)}<small>Cor ${esc(r.color)}</small></span>
-            <label class="switch"><input type="checkbox" data-demo-role="${i}" ${r.on ? "checked" : ""}><span></span></label></div>`).join("")}
-          ${demoSwitch("unique", "Escolha exclusiva (unique)", "Apenas um cargo por vez; o anterior é removido.")}
-          <h4>Autorole</h4>
-          ${demoSwitch("autorole", "Autorole ao entrar", "Entrega cargos automaticamente a novos membros.")}
-          <label>Cargos do autorole</label><input type="text" value="@Membro, @Novato">
-          <label>Delay (segundos)</label><input type="number" value="60" min="0">
-          <button class="btn btn-pink" data-demo-toast="Alterações salvas (demonstração) ✅">Salvar alterações</button>
-          <button class="btn btn-discord" data-demo-toast="Painel publicado (demonstração) 🎉">Publicar no Discord</button>
-        </article>
-        <article class="card"><h3>Prévia ao vivo — mensagem no Discord</h3>
-          <div class="embed"><span class="tag">Sophia · BOT</span><h3>✨ Escolha seu cargo!</h3>
-          <p>Reaja para receber um cargo. Você pode escolher apenas 1 cargo por vez.</p>
-          <div class="role-btns">${roles.filter((r) => r.on).map((r) => `<button style="background:${esc(r.color)}">${esc(r.emoji)} ${esc(r.name)}</button>`).join("")}</div></div>
-        </article></div>`;
+      const panels = state.demo.reactionPanels;
+      const editing = panels.find((x) => x.id === state.demo.reactionEditingId) ?? null;
+      const draft: ReactionRoleDraft = editing
+        ? { title: editing.title, description: editing.description,
+            channelId: editing.channel, mode: editing.mode, pairs: editing.pairs }
+        : (state.demo.reactionDraft ?? { title: "", description: "",
+            channelId: "#pegar-cargos", mode: "unique",
+            pairs: [{ emoji: "🎮", roleId: "Jogador", label: "Jogador" }] });
+      const roleOptions = (selected: string): string =>
+        `<option value="">${t("Escolha o cargo")}</option>` + state.demo.roles
+          .map((r) => `<option value="${esc(r.name)}" ${r.name === selected ? "selected" : ""}>${esc(r.name)}</option>`).join("");
+      return `<h2>${t("Comunidade · Cargos por reação")}</h2>${note}
+        <p class="subtitle">${t("Crie, edite, exclua e simule painéis. No modo unique, escolher um cargo remove os outros do painel.")}</p>
+        <div class="panel-grid">
+          <div>${panels.map((panel) => `<article class="card">
+              <h3>${esc(panel.title)}</h3>
+              <p><small>${esc(panel.channel)} · ${t("Modo")} ${esc(panel.mode)} · ${panel.published ? t("publicado") : t("não publicado")}</small></p>
+              ${reactionPreviewHtml(panel.title, panel.description, panel.mode, panel.pairs,
+                state.demo.reactionSimulated[panel.id] ?? [], panel.id)}
+              <p>
+                <button class="btn btn-ghost" data-demo-panel-edit="${esc(panel.id)}">${t("Editar")}</button>
+                <button class="btn btn-pink" data-demo-panel-publish="${esc(panel.id)}">${t("Publicar")}</button>
+                <button class="btn btn-ghost" data-demo-panel-delete="${esc(panel.id)}">${t("Excluir")}</button>
+              </p></article>`).join("")
+            || `<article class="card"><p>${t("Nenhum painel ainda. Crie o primeiro no formulário.")}</p></article>`}
+            <article class="card"><h4>Autorole</h4>
+              ${demoSwitch("autorole", "Autorole ao entrar", "Entrega cargos automaticamente a novos membros.")}
+              <label>${t("Cargos do autorole")}</label><input type="text" value="@Membro, @Novato">
+            </article>
+          </div>
+          <article class="card" id="reactionForm"><h3>${editing ? t("Editar painel") : t("Novo painel")}</h3>
+            <label for="reactionTitle">${t("Título")}</label>
+            <input type="text" id="reactionTitle" value="${esc(draft.title)}" placeholder="Ex.: Escolha seu cargo!">
+            <label for="reactionDescription">${t("Descrição")}</label>
+            <textarea id="reactionDescription" rows="2">${esc(draft.description)}</textarea>
+            <label for="reactionChannel">${t("Canal de publicação")}</label>
+            <select class="inline" id="reactionChannel">
+              ${["#pegar-cargos", "#geral", "#anuncios"].map((c) =>
+                `<option value="${c}" ${c === draft.channelId ? "selected" : ""}>${c}</option>`).join("")}
+            </select>
+            <label for="reactionMode">${t("Modo")}</label>
+            <select class="inline" id="reactionMode">
+              ${["unique", "normal", "binding", "verify", "drop", "reversed"].map((mode) =>
+                `<option value="${mode}" ${mode === draft.mode ? "selected" : ""}>${mode}${mode === "unique" ? ` — ${t("escolha exclusiva")}` : ""}</option>`).join("")}
+            </select>
+            <h4>${t("Pares emoji → cargo")}</h4>
+            <div id="reactionPairs">${draft.pairs.map((pair, i) =>
+              reactionPairRowHtml(pair, i, roleOptions(pair.roleId))).join("")}</div>
+            <button type="button" class="btn btn-ghost" id="addReactionPair">${t("Adicionar par")}</button>
+            <h4>${t("Prévia e simulação")}</h4>
+            <div id="reactionDraftPreview">${reactionPreviewHtml(
+              draft.title, draft.description, draft.mode, draft.pairs,
+              state.demo.reactionSimulated["rascunho"] ?? [], "rascunho")}</div>
+            <p role="status" id="reactionFormStatus"></p>
+            <button class="btn btn-pink" id="saveReactionPanel">${editing ? t("Salvar alterações") : t("Criar painel")}</button>
+            ${editing ? `<button class="btn btn-ghost" id="cancelReactionEdit">${t("Cancelar edição")}</button>` : ""}
+          </article>
+        </div>`;
     }
     case "moderacao":
       return `<h2>🛡️ ${t("Moderação")}</h2>${note}
@@ -2913,12 +3279,102 @@ function bindDemo(moduleId: ModuleId): void {
     btn.addEventListener("click", () => toast(btn.dataset.demoToast ?? ""));
   });
   if (moduleId === "comunidade") {
-    document.querySelectorAll<HTMLInputElement>("[data-demo-role]").forEach((input) => {
-      input.addEventListener("change", () => {
-        const role = state.demo.roles[Number(input.dataset.demoRole)];
-        if (role) role.on = input.checked;
+    const pairsByPanel = new Map<string, ReactionRoleDraftPair[]>();
+    for (const panel of state.demo.reactionPanels) pairsByPanel.set(panel.id, panel.pairs);
+    const editing = state.demo.reactionPanels
+      .find((x) => x.id === state.demo.reactionEditingId);
+    pairsByPanel.set("rascunho", editing?.pairs ?? state.demo.reactionDraft?.pairs ?? []);
+    bindReactionSimulation(pairsByPanel, () => void openModule("comunidade"));
+    const form = document.querySelector<HTMLElement>("#reactionForm");
+    const syncDraft = (): ReactionRoleDraft => {
+      const draft = form ? readReactionDraft(form) : (state.demo.reactionDraft as ReactionRoleDraft);
+      if (!state.demo.reactionEditingId) state.demo.reactionDraft = draft;
+      return draft;
+    };
+    form?.addEventListener("input", () => {
+      const draft = syncDraft();
+      const preview = document.querySelector("#reactionDraftPreview");
+      if (preview) {
+        preview.innerHTML = reactionPreviewHtml(
+          draft.title, draft.description, draft.mode, draft.pairs,
+          state.demo.reactionSimulated["rascunho"] ?? [], "rascunho");
+        pairsByPanel.set("rascunho", draft.pairs);
+        bindReactionSimulation(pairsByPanel, () => void openModule("comunidade"));
+      }
+    });
+    document.querySelector("#addReactionPair")?.addEventListener("click", () => {
+      const draft = syncDraft();
+      draft.pairs.push({ emoji: "", roleId: "", label: "" });
+      if (state.demo.reactionEditingId && editing) editing.pairs = draft.pairs;
+      void openModule("comunidade");
+    });
+    document.querySelectorAll<HTMLButtonElement>("[data-pair-remove]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const draft = syncDraft();
+        draft.pairs.splice(Number(btn.dataset.pairRemove), 1);
+        if (!draft.pairs.length) draft.pairs.push({ emoji: "", roleId: "", label: "" });
+        if (state.demo.reactionEditingId && editing) editing.pairs = draft.pairs;
         void openModule("comunidade");
       });
+    });
+    document.querySelectorAll<HTMLButtonElement>("[data-demo-panel-edit]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        state.demo.reactionEditingId = btn.dataset.demoPanelEdit ?? null;
+        void openModule("comunidade");
+      });
+    });
+    document.querySelectorAll<HTMLButtonElement>("[data-demo-panel-delete]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        state.demo.reactionPanels = state.demo.reactionPanels
+          .filter((x) => x.id !== btn.dataset.demoPanelDelete);
+        if (state.demo.reactionEditingId === btn.dataset.demoPanelDelete) {
+          state.demo.reactionEditingId = null;
+        }
+        toast(t("Painel excluído (demonstração) 🗑️"));
+        void openModule("comunidade");
+      });
+    });
+    document.querySelectorAll<HTMLButtonElement>("[data-demo-panel-publish]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const panel = state.demo.reactionPanels
+          .find((x) => x.id === btn.dataset.demoPanelPublish);
+        if (panel) panel.published = true;
+        toast(t("Painel publicado (demonstração) 🎉"));
+        void openModule("comunidade");
+      });
+    });
+    document.querySelector("#cancelReactionEdit")?.addEventListener("click", () => {
+      state.demo.reactionEditingId = null;
+      void openModule("comunidade");
+    });
+    document.querySelector("#saveReactionPanel")?.addEventListener("click", () => {
+      const draft = syncDraft();
+      const errors = validateReactionRoleDraft(draft);
+      const status = document.querySelector("#reactionFormStatus");
+      if (errors.length) {
+        if (status) status.textContent = errors.join(" ");
+        toast(errors[0]);
+        return;
+      }
+      if (editing) {
+        Object.assign(editing, {
+          title: draft.title, description: draft.description,
+          channel: draft.channelId, mode: draft.mode as ReactionRoleMode,
+          pairs: draft.pairs, published: false,
+        });
+        state.demo.reactionEditingId = null;
+        toast(t("Painel atualizado (demonstração) ✅"));
+      } else {
+        state.demo.reactionPanels.push({
+          id: `demo-painel-${Date.now()}`, title: draft.title,
+          description: draft.description, channel: draft.channelId,
+          mode: draft.mode as ReactionRoleMode, pairs: draft.pairs,
+          published: false,
+        });
+        state.demo.reactionDraft = null;
+        toast(t("Painel criado (demonstração) ✅"));
+      }
+      void openModule("comunidade");
     });
   }
   if (moduleId === "engajamento") {

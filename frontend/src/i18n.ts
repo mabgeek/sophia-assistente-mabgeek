@@ -586,6 +586,12 @@ export const EN: Record<string, string> = {
   "Mensagem salva (demonstração) ✅": "Message saved (demo) ✅",
   "Mensagens de Entrada/Saída salvas ✅": "Join/Leave messages saved ✅",
   "Mensagem salva ✅": "Message saved ✅",
+  "Cria e publica uma embed personalizada (título, descrição, campos, imagem, rodapé e cor) no canal.": "Creates and posts a custom embed (title, description, fields, image, footer and color) in the channel.",
+  "Back-end: implementar /embed e o sinônimo por prefixo (!embed) no bot Sophia — hoje o bot não tem comando de embed, então a embed de boas-vindas não pôde ser postada por ele.": "Back end: implement /embed and the prefix synonym (!embed) in the Sophia bot — today the bot has no embed command, so the welcome embed could not be posted by it.",
+  "Gerenciar mensagens": "Manage messages",
+  "Permissão de quem invoca": "Invoker permission",
+  "Parâmetros": "Parameters",
+  "Prévia — embed de boas-vindas": "Preview — welcome embed",
 };
 
 export const ES: Record<string, string> = {
@@ -1166,6 +1172,12 @@ export const ES: Record<string, string> = {
   "Mensagem salva (demonstração) ✅": "Mensaje guardado (demostración) ✅",
   "Mensagens de Entrada/Saída salvas ✅": "Mensajes de entrada/salida guardados ✅",
   "Mensagem salva ✅": "Mensaje guardado ✅",
+  "Cria e publica uma embed personalizada (título, descrição, campos, imagem, rodapé e cor) no canal.": "Crea y publica un embed personalizado (título, descripción, campos, imagen, pie y color) en el canal.",
+  "Back-end: implementar /embed e o sinônimo por prefixo (!embed) no bot Sophia — hoje o bot não tem comando de embed, então a embed de boas-vindas não pôde ser postada por ele.": "Back end: implementar /embed y el sinónimo por prefijo (!embed) en el bot Sophia — hoy el bot no tiene comando de embed, así que el embed de bienvenida no pudo publicarse con él.",
+  "Gerenciar mensagens": "Gestionar mensajes",
+  "Permissão de quem invoca": "Permiso de quien lo invoca",
+  "Parâmetros": "Parámetros",
+  "Prévia — embed de boas-vindas": "Vista previa — embed de bienvenida",
 };
 
 const DICTS: Record<Locale, Record<string, string>> = {
