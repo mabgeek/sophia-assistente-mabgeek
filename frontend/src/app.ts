@@ -3737,6 +3737,9 @@ function bindChrome(): void {
 }
 
 async function init(): Promise<void> {
+  const build = document.querySelector<HTMLMetaElement>('meta[name="sophia-build"]')?.content.trim();
+  const buildCode = document.querySelector<HTMLElement>("#buildCode");
+  if (build && buildCode) { buildCode.textContent = `· build ${build}`; buildCode.hidden = false; }
   renderHome();
   renderSideMenu();
   bindChrome();
