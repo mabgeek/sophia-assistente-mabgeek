@@ -86,7 +86,7 @@ cliente existente), testes em `tests/test_patch_notes.py`.
 
 ## Não lançado (`develop`)
 
-### 2026-12-16 — Especificação técnica de todas as funcionalidades (Interno)
+### 2026-12-16 — Especificação técnica de todas as funcionalidades (PR nº 38, Interno)
 
 - A Sophia ganhou a **especificação técnica completa**
   (`docs/especificacao-tecnica.md`, v1): todas as funcionalidades por
@@ -97,7 +97,7 @@ cliente existente), testes em `tests/test_patch_notes.py`.
 - Impacto: equipe, Michel e Sr. Cléo revisam o produto inteiro num
   documento só, sem confundir o que já existe com o que é plano. A v1
   aguarda a revisão deles.
-- Detalhe técnico: página-resumo na wiki
+- Detalhe técnico: [PR nº 38](https://github.com/mabgeek/sophia-assistente-mabgeek/pull/38); página-resumo na wiki
   (`docs/wiki/Especificacao-tecnica.md`) ligada na Home e no índice de
   documentação.
 
