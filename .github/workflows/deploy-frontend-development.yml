@@ -25,6 +25,7 @@ concurrency:
 jobs:
   prepare:
     name: Verificar gate de deploy
+    environment: frontend-development
     runs-on: ubuntu-latest
     outputs:
       enabled: ${{ steps.gate.outputs.enabled }}
