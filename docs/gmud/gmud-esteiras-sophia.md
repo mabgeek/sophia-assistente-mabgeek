@@ -117,8 +117,10 @@ Procedimento:
 | Sr. Cléo Nascimento | Aprovação da mudança e da janela | pendente | — |
 | Nones | Aprovação da mudança e da janela | pendente | — |
 | TL | Aprovação técnica (esteiras/blue-green) | pendente | — |
+| Michel Piroutek | Arquiteto de negócios — aprovação para ir a produção (PRD) | pendente | — |
+| Sr. Cléo Nascimento | Arquiteto de soluções — aprovação para ir a produção (PRD) | pendente | — |
 
-Regra: **sem as três aprovações e a janela registradas, não se ativa deploy real em produção.** Aprovações podem ser registradas no Slack/Trello, desde que referenciadas aqui com link e horário.
+Regra: **sem as aprovações acima e a janela registradas, não se ativa deploy real em produção.** **Gate de produção (decisão do Sr. Cléo, 2026-12-16): ir para produção (PRD) exige aprovação de Michel Piroutek (arquiteto de negócios) e do Sr. Cléo (arquiteto de soluções), além do GMUD aprovado.** Sem essas aprovações registradas, não se ativa produção, não se liga o gate de deploy e não se troca tráfego blue/green. Aprovações podem ser registradas no Slack/Trello, desde que referenciadas aqui com link e horário.
 
 ## 9. Revisão pós-implantação
 

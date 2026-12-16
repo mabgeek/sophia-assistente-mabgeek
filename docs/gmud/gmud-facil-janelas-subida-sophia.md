@@ -4,7 +4,7 @@
 > [`gmud-esteiras-sophia.md`](gmud-esteiras-sophia.md), com a pesquisa de
 > políticas de janela de subida (estilo Spotify) adaptada ao tamanho da Sophia.
 > **Status: proposta para aprovação de Sr. Cléo, Nones e TL.**
-> Sem GMUD aprovado e sem os pré-requisitos AWS (IAM/MFA, role OIDC, EC2/EIP,
+> Sem GMUD aprovado, sem as aprovações de Michel (arquiteto de negócios) e do Sr. Cléo (arquiteto de soluções) para ir a PRD, e sem os pré-requisitos AWS (IAM/MFA, role OIDC, EC2/EIP,
 > domínio/DNS, segredos, GitHub Environments), **não se ativa deploy real em
 > produção** — o gate `SOPHIA_DEPLOY_ENABLED` continua desligado.
 
@@ -75,7 +75,7 @@ cor com problema e só tentar de novo com causa identificada e nova aprovação.
 
 ## 6. O que falta para a primeira subida real
 
-1. Aprovação deste GMUD/política por Sr. Cléo, Nones e TL.
+1. Aprovação deste GMUD/política por Sr. Cléo, Nones e TL, **mais** as aprovações de Michel (arquiteto de negócios) e do Sr. Cléo (arquiteto de soluções) para ir a produção (PRD) — gate definido pelo Sr. Cléo em 2026-12-16.
 2. Pré-requisitos AWS: IAM com MFA (só username, sem senha no Slack), role
    OIDC, EC2/Elastic IP, domínio/DNS `dash.sophia.com.br`, segredos fora do
    Git/Slack e GitHub Environments.

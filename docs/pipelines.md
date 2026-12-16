@@ -37,6 +37,9 @@ da Sophia, com produção em dois ambientes **blue** e **green**
 > e revisão pós-implantação. **Status: aguardando aprovação de
 > Sr. Cléo, Nones e TL. Sem GMUD aprovado, não ativar deploy real em
 > produção** — nem ligando o gate, nem trocando tráfego na mão.
+> **Gate de produção (Sr. Cléo, 2026-12-16): ir para PRD exige também
+> aprovação de Michel Piroutek (arquiteto de negócios) e do Sr. Cléo
+> (arquiteto de soluções), além do GMUD aprovado.**
 
 ## Visão geral
 
@@ -278,7 +281,9 @@ Ordem combinada — responsáveis entre parênteses:
 
 1. **GMUD aprovado** para a ativação das esteiras/produção
    ([`docs/gmud/gmud-esteiras-sophia.md`](gmud/gmud-esteiras-sophia.md),
-   já entregue pelo Paulo; Sr. Cléo, Nones e TL aprovam). Sem isso, parar aqui.
+   já entregue pelo Paulo; Sr. Cléo, Nones e TL aprovam), **e aprovações
+   de Michel (arquiteto de negócios) e do Sr. Cléo (arquiteto de
+   soluções) para ir a PRD** (gate do Sr. Cléo, 2026-12-16). Sem isso, parar aqui.
 2. Conta AWS pronta: IAM com MFA do Paulo, orçamento/alerta de
    custo, região e tamanho do EC2, Elastic IP (Paulo/Sr. Cléo).
 3. Domínio solucionado nesta semana (decisão do Sr. Cléo,

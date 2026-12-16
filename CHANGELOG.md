@@ -7,6 +7,12 @@ Todas as mudanças relevantes deste projeto são registradas aqui, seguindo
 ## [Não lançado]
 
 ### Adicionado
+- Gate de produção registrado (decisão do Sr. Cléo, 2026-12-16): ir
+  para PRD exige aprovação de Michel Piroutek (arquiteto de negócios)
+  e do Sr. Cléo (arquiteto de soluções), além do GMUD aprovado.
+  Registrado em `docs/ambientes-urls.md`, nos dois GMUDs
+  (`docs/gmud/`), em `docs/pipelines.md` e na wiki. Nenhum gate foi
+  ativado ou alterado.
 - Documento de ambientes e URLs (`docs/ambientes-urls.md`, pedido do
   Sr. Cléo em 2026-12-16): fonte única das URLs dev/tst/hml/produção
   blue/green com front/back separados (PR nº 41), responsáveis

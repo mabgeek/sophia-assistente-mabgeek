@@ -16,7 +16,7 @@ Resumo em 2026-12-16:
 - **Homologação**: ainda **sem URL no ar** — EC2 criada, bootstrap
   Docker/Caddy com o Paulo; URL nativa **a publicar** no documento,
   definitiva planejada `https://dash-hml.sophia.com.br`.
-- **Produção blue/green**: desligada até GMUD aprovado; URL
+- **Produção blue/green**: desligada até GMUD aprovado e aprovações de Michel (negócios) e Sr. Cléo (soluções) para PRD; URL
   planejada `https://dash.sophia.com.br`, domínio a solucionar
   esta semana.
 

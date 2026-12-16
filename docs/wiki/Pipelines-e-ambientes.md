@@ -25,7 +25,7 @@ promoção é **dev -> hml direto** e o tst fica preparado (manual).
   GitHub Environments configurados, nenhum workflow altera ambiente
   nenhum — eles avisam e terminam verdes. A AWS ainda não está no
   ar; a Sophia segue na VM local até a ativação.
-- **GMUD aprovado é pré-requisito para ativar produção.** Artefato
+- **GMUD aprovado é pré-requisito para ativar produção**, junto das aprovações de Michel (arquiteto de negócios) e do Sr. Cléo (arquiteto de soluções) para ir a PRD (gate do Sr. Cléo, 2026-12-16). Artefato
   criado pelo Paulo e versionado em
   [`docs/gmud/gmud-esteiras-sophia.md`](https://github.com/mabgeek/sophia-assistente-mabgeek/blob/develop/docs/gmud/gmud-esteiras-sophia.md)
   (commit `e6988c3`), com riscos, janela, plano, validações,
