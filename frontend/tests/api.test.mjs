@@ -134,3 +134,28 @@ test("sessões: 401 limpa o CSRF (sessão expirada)", async () => {
   await assert.rejects(() => api.sessions(), (e) => e.status === 401);
   assert.equal(api.hasCsrfToken, false);
 });
+
+test("comandos PR nº 39: GET/PUT por guild_id e DELETE reaction-roles", async () => {
+  const calls = [];
+  const payload = { guild_id: "123", commands_enabled: true, prefix: "!",
+    disabled_commands: ["embed"],
+    commands: [{ id: "embed", label: "Embed", description: "x",
+      category: "Conteúdo", usage: "/embed", enabled: false }] };
+  const api = new SophiaApi(async (path, init) => {
+    calls.push({ path, init });
+    if (path === "/api/frontend/bootstrap") return fakeResponse(200, { csrf_token: "token-de-teste" });
+    return fakeResponse(200, path.includes("/commands") ? payload : { ok: true });
+  });
+  await api.bootstrap();
+  assert.deepEqual(await api.guildCommands("123"), payload);
+  assert.equal(calls.at(-1).path, "/api/guilds/123/commands");
+  await api.updateGuildCommand("123", "embed", false);
+  assert.equal(calls.at(-1).init.method, "PUT");
+  assert.equal(calls.at(-1).init.headers["X-CSRF-Token"], "token-de-teste");
+  assert.deepEqual(JSON.parse(calls.at(-1).init.body), { command: "embed", enabled: false });
+  await api.updateConfig("123", { mention_channel_id: "999" });
+  assert.deepEqual(JSON.parse(calls.at(-1).init.body), { mention_channel_id: "999" });
+  await api.deleteReactionRolePanel("123", "painel 1");
+  assert.equal(calls.at(-1).path, "/api/guilds/123/reaction-roles/painel%201");
+  assert.equal(calls.at(-1).init.method, "DELETE");
+});

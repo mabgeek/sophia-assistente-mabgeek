@@ -336,3 +336,10 @@ inventado no front. Alternativa até lá: autorizar outro bot de embed.
    de cargo), salvar e publicar. Editar reabre o painel no formulário.
 3. Aceite: nenhum estado fictício como real; toggle por comando e
    excluir painel real mostram o motivo enquanto aguardam endpoint.
+
+### Atualização PR nº 39 (2026-12-16)
+
+Comandos reais do bot aparecem primeiro com estado do servidor;
+catálogo amplo é planejado. Embed está entregue no bot (teste real
+pendente). Canais de Comandos define o canal único de menção/ajuda
+(anti-spam); cargos por reação podem ser excluídos no painel real.

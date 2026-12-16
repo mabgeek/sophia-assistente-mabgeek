@@ -296,8 +296,8 @@ test("toggle de comando: RBAC por guild_id e demo em memória", () => {
   assert.equal(commandToggleAccess({ demo: false, canManage: true, readOnly: true }).reason,
     "Somente leitura");
   const manager = commandToggleAccess({ demo: false, canManage: true, readOnly: false });
-  assert.equal(manager.enabled, false);
-  assert.match(manager.reason, /aguarda endpoint/);
+  assert.equal(manager.enabled, true);
+  assert.equal(manager.reason, null);
 });
 
 import {
@@ -383,17 +383,17 @@ import {
   EMBED_COMMAND, embedCommandPayload, validateEmbedCommand, welcomeEmbedExample,
 } from "../dist/app/panels.js";
 
-test("comando /embed: catálogo, parâmetros, prévia e requisito de back-end", () => {
+test("comando /embed: catálogo, parâmetros, prévia e entrega PR nº 39", () => {
   const embed = COMMAND_CATALOG.find((c) => c.name === "/embed");
   assert.ok(embed);
   assert.equal(embed.category, "Conteúdo");
   assert.deepEqual(commandSynonymsWithPrefix(embed, "!"), ["!embed", "!criar-embed"]);
   assert.ok(filterCommands("embed", "Conteúdo").some((c) => c.name === "/embed"));
   assert.equal(EMBED_COMMAND.slash, "/embed");
-  assert.equal(EMBED_COMMAND.backendStatus, "pendente");
-  assert.match(EMBED_COMMAND.backendRequirement, /não tem comando de embed/);
-  for (const name of ["canal", "titulo", "descricao", "campo_nome", "campo_valor",
-    "imagem", "rodape", "cor"]) {
+  assert.equal(EMBED_COMMAND.backendStatus, "entregue");
+  assert.match(EMBED_COMMAND.backendRequirement, /PR nº 39/);
+  for (const name of ["titulo", "descricao", "imagem", "imagem_rodape",
+    "rodape", "cor", "campo"]) {
     assert.ok(EMBED_COMMAND.parameters.some((p) => p.name === name), name);
   }
   const welcome = welcomeEmbedExample();
@@ -420,7 +420,9 @@ test("teste de comando: prefixo, toggle, global e bot ainda sem comando", () => 
   assert.equal(simulateCommandTest("s!ping", opts).command.name, "/sophia ping");
   assert.equal(simulateCommandTest("!help", opts).status, "disponivel");
   assert.equal(simulateCommandTest("!status", opts).status, "disponivel");
-  assert.equal(simulateCommandTest("/embed", opts).status, "aguardando-bot");
+  assert.equal(simulateCommandTest("/embed", opts).status, "disponivel");
+  assert.equal(simulateCommandTest("/embed",
+    { ...opts, disabledNames: new Set(["embed"]) }).status, "desativado");
   assert.equal(simulateCommandTest("/ban", opts).status, "aguardando-bot");
   assert.equal(simulateCommandTest("/nao-existe", opts).status, "desconhecido");
   assert.equal(simulateCommandTest("  ", opts).status, "vazio");

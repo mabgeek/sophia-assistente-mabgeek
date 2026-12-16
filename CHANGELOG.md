@@ -83,6 +83,12 @@ Todas as mudanças relevantes deste projeto são registradas aqui, seguindo
   dado não salvo é perdido ao perder a sessão, sem rascunho local
   recuperável. Especificação no DAS §5.2; contrato em
   `docs/backend-frontend.md`/`docs/api.md`/`docs/openapi.yaml`.
+- Front ligado ao contrato do PR nº 39 (PR nº 31): catálogo real de
+  comandos com `enabled` do servidor via `GET|PUT
+  /api/guilds/<guild_id>/commands` (sem toggle local como verdade),
+  `/embed` entregue, `mention_channel_id` anti-spam editável em Canais
+  de Comandos e exclusão de painel de cargos por reação via DELETE.
+  Testes 37/37.
 - Página principal sem métricas fictícias (PR nº 31): removido o bloco
   `.hero-stats` ("12.500+ servidores", "3,6M+ mensagens/mês", "99,9%
   uptime") e seus estilos/traduções, conforme re-revisão do Dohko —
