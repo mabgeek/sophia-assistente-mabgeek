@@ -66,6 +66,10 @@ Todas as mudanças relevantes deste projeto são registradas aqui, seguindo
   dado não salvo é perdido ao perder a sessão, sem rascunho local
   recuperável. Especificação no DAS §5.2; contrato em
   `docs/backend-frontend.md`/`docs/api.md`/`docs/openapi.yaml`.
+- Página principal sem métricas fictícias (PR nº 31): removido o bloco
+  `.hero-stats` ("12.500+ servidores", "3,6M+ mensagens/mês", "99,9%
+  uptime") e seus estilos/traduções, conforme re-revisão do Dohko —
+  número público só com fonte real da API.
 - Comandos utilizáveis e cargos por reação no painel (PR nº 31):
   liga/desliga geral real de comandos (`commands_enabled` via config
   do servidor, CSRF/RBAC por `guild_id`), simulador de teste de

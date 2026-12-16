@@ -183,6 +183,13 @@ cliente existente), testes em `tests/test_patch_notes.py`.
   contrato em `docs/backend-frontend.md`.
 
 
+### 2026-12-16 — Página principal sem números inventados (PR nº 31)
+
+- Removidas as métricas fictícias da página principal (servidores,
+  mensagens por mês e uptime) que ainda não vêm da API.
+- Impacto: a Sophia só anuncia número público quando ele for real.
+- Detalhe técnico: PR nº 31 · `frontend/index.html`.
+
 ### 2026-12-16 — Comandos utilizáveis e cargos por reação (PR nº 31)
 
 - O Painel de controle ganhou teste de comando (simulação honesta do

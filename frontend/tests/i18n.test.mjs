@@ -24,3 +24,15 @@ test("translate traduz telas novas, interpola e usa fallback PT-BR", () => {
   );
   assert.equal(translate("en-US", "Texto sem tradução"), "Texto sem tradução");
 });
+
+test("página principal não anuncia métricas fictícias (.hero-stats removido)", async () => {
+  const { readFile } = await import("node:fs/promises");
+  const html = await readFile(new URL("../index.html", import.meta.url), "utf8");
+  const css = await readFile(new URL("../styles.css", import.meta.url), "utf8");
+  for (const fake of ["hero-stats", "12.500+", "3,6M+", "99,9%"]) {
+    assert.ok(!html.includes(fake), `index.html sem ${fake}`);
+    assert.ok(!css.includes(fake), `styles.css sem ${fake}`);
+  }
+  assert.ok(!("Servidores ativos" in EN));
+  assert.ok(!("Servidores ativos" in ES));
+});

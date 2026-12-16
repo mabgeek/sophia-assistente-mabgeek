@@ -23,8 +23,7 @@ export const EN: Record<string, string> = {
   "organizada com sabedoria!": "organized with wisdom!",
   "Automatize, modere e engaje sua comunidade em segundos. Painel completo, bonito e 100% personalizável para gerenciar tudo direto do navegador.":
     "Automate, moderate and engage your community in seconds. A complete, beautiful, fully customizable panel to manage everything from your browser.",
-  "Servidores ativos": "Active servers", "Mensagens por mês": "Messages per month",
-  "Uptime estável": "Stable uptime", "Recursos em destaque ✨": "Featured resources ✨",
+  "Recursos em destaque ✨": "Featured resources ✨",
   "Buscar comando… (ex.: cargo, ticket, ban)": "Search commands… (e.g. role, ticket, ban)",
   "Grátis": "Free", "Premium mensal": "Monthly Premium", "Premium anual": "Yearly Premium",
   "Para começar: boas-vindas, cargos por reação e moderação básica.":
@@ -626,8 +625,7 @@ export const ES: Record<string, string> = {
   "organizada com sabedoria!": "¡organizada con sabiduría!",
   "Automatize, modere e engaje sua comunidade em segundos. Painel completo, bonito e 100% personalizável para gerenciar tudo direto do navegador.":
     "Automatiza, modera e involucra a tu comunidad en segundos. Un panel completo, bonito y 100% personalizable para gestionar todo desde el navegador.",
-  "Servidores ativos": "Servidores activos", "Mensagens por mês": "Mensajes por mes",
-  "Uptime estável": "Disponibilidad estable", "Recursos em destaque ✨": "Recursos destacados ✨",
+  "Recursos em destaque ✨": "Recursos destacados ✨",
   "Buscar comando… (ex.: cargo, ticket, ban)": "Buscar comando… (ej.: rol, ticket, ban)",
   "Grátis": "Gratis", "Premium mensal": "Premium mensual", "Premium anual": "Premium anual",
   "Para começar: boas-vindas, cargos por reação e moderação básica.":
