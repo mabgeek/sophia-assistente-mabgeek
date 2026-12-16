@@ -667,3 +667,41 @@ O front (PR nº 31) documenta/implementa a especificação:
 mensagens), postagem no canal alvo e os parâmetros acima. Sem isso, a
 embed só existe como prévia no painel — nenhum endpoint/comando é
 inventado no front. Alternativa até lá: autorizar outro bot de embed.
+
+## Comandos utilizáveis e cargos por reação — correção (2026-12-16)
+
+Reclamação: pelo Painel de controle não dava para usar os comandos nem
+fazer cargos por reação. Diagnóstico no front: no modo real o toggle
+por comando ficava sempre desabilitado (aguardando endpoint) sem teste
+nem liga/desliga utilizável, e o selo dizia “ativado” sem estado real;
+cargos por reação no demo só ligava/desligava cargos prontos e no real
+só criava painel de um par, sem editar, prévia ou simulação.
+
+Correção no PR nº 31:
+
+- **Comandos:** prefixo e `commands_enabled` vêm da configuração real
+  do servidor (`guild_id`); liga/desliga geral persiste via
+  `PUT /api/guilds/<guild_id>/config` com CSRF e RBAC de gestão
+  (401/403 = somente leitura). Simulador **Testar um comando** e botão
+  **Testar comando** em cada card resolvem slash/sinônimo/prefixo,
+  respeitam toggle geral e por comando (demo) e respondem honestamente:
+  `ping`/`status`/`help` já existem no bot; os demais estão catalogados
+  aguardando implementação — nada é postado no Discord. Toggle por
+  comando no real segue desabilitado com o motivo (aguarda endpoint) e
+  o selo não finge estado; no demo o toggle re-renderiza o card.
+- **Cargos por reação:** formulário com título, descrição, canal,
+  modo e **pares emoji → cargo dinâmicos** (adicionar/remover, rótulo,
+  validação de duplicados e limite de 20), prévia ao vivo e simulação
+  clicável como membro (modo `unique`: pegar um cargo remove os outros
+  do painel; clicar de novo remove). Demo: CRUD completo em memória
+  (criar/editar/excluir/publicar). Real: criar (`POST
+  .../reaction-roles`), editar (`PUT .../reaction-roles/<id>`) e
+  publicar (`POST .../publish`) com canais/cargos reais e RBAC;
+  **excluir painel real aguarda endpoint** e fica desabilitado com o
+  motivo — nenhuma rota inventada.
+
+**Requisitos de back-end (Dohko/Michel):** endpoint de toggle por
+comando por `guild_id` (estado + escrita com CSRF/RBAC), implementação
+dos comandos catalogados no bot (hoje só `!ping`/`!status`/`!help`,
+cargos e menção) e `DELETE .../reaction-roles/<id>` para excluir
+painel real. Testes 35/35, typecheck limpo, smoke HTTP 200.

@@ -66,6 +66,15 @@ Todas as mudanças relevantes deste projeto são registradas aqui, seguindo
   dado não salvo é perdido ao perder a sessão, sem rascunho local
   recuperável. Especificação no DAS §5.2; contrato em
   `docs/backend-frontend.md`/`docs/api.md`/`docs/openapi.yaml`.
+- Comandos utilizáveis e cargos por reação no painel (PR nº 31):
+  liga/desliga geral real de comandos (`commands_enabled` via config
+  do servidor, CSRF/RBAC por `guild_id`), simulador de teste de
+  comando (slash/sinônimo/prefixo, honesto sobre o que o bot já
+  executa) e CRUD de painéis de cargos por reação com pares
+  emoji → cargo dinâmicos, prévia e simulação `unique` (demo completo;
+  real cria/edita/publica pela API existente). **Requisitos de
+  back-end:** toggle por comando, comandos catalogados no bot e
+  `DELETE` de painel. Testes 35/35.
 - Comando `/embed`/`!embed` especificado no front (PR nº 31): card no
   catálogo (Conteúdo, sinônimo pelo prefixo), cartão na tela Comandos da
   Sophia com parâmetros (canal, título, descrição, campos, imagem,

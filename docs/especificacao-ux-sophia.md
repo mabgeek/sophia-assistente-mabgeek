@@ -568,3 +568,13 @@ O front (PR nº 31) documenta/implementa a especificação:
 mensagens), postagem no canal alvo e os parâmetros acima. Sem isso, a
 embed só existe como prévia no painel — nenhum endpoint/comando é
 inventado no front. Alternativa até lá: autorizar outro bot de embed.
+
+## Adendo — Comandos utilizáveis e cargos por reação (2026-12-16)
+
+- Comandos: liga/desliga geral real (`commands_enabled`, CSRF/RBAC por
+  `guild_id`), simulador de teste por slash/sinônimo/prefixo com
+  resposta honesta (bot atual × catalogado aguardando implementação) e
+  toggle por comando só no demo até existir endpoint.
+- Cargos por reação: CRUD de painel com pares emoji → cargo dinâmicos,
+  validação, prévia e simulação `unique`; real cria/edita/publica pela
+  API existente, excluir aguarda `DELETE` no back-end.

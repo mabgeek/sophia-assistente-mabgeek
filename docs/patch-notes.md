@@ -183,6 +183,16 @@ cliente existente), testes em `tests/test_patch_notes.py`.
   contrato em `docs/backend-frontend.md`.
 
 
+### 2026-12-16 — Comandos utilizáveis e cargos por reação (PR nº 31)
+
+- O Painel de controle ganhou teste de comando (simulação honesta do
+  que o bot já responde), liga/desliga geral de comandos salvo no
+  servidor e montagem completa de painéis de cargos por reação:
+  pares emoji → cargo, prévia e simulação da escolha exclusiva.
+- Impacto: dá para conferir comando e painel antes de publicar, sem
+  fingir execução real. Toggle por comando, comandos novos no bot e
+  excluir painel real ainda aguardam o back-end (Dohko/Michel).
+
 ### 2026-12-16 — Comando /embed especificado; bot ainda sem embed (PR nº 31)
 
 - O painel ganhou a especificação do comando `/embed` (e `!embed` pelo

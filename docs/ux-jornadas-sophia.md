@@ -323,3 +323,16 @@ O front (PR nº 31) documenta/implementa a especificação:
 mensagens), postagem no canal alvo e os parâmetros acima. Sem isso, a
 embed só existe como prévia no painel — nenhum endpoint/comando é
 inventado no front. Alternativa até lá: autorizar outro bot de embed.
+
+## Jornada — Testar comando e montar cargos por reação (2026-12-16)
+
+1. Em **Comandos da Sophia**, conferir prefixo real e liga/desliga
+   geral do servidor; digitar `/sophia ping` ou `<prefixo>ping` em
+   **Testar um comando** (ou **Testar comando** no card) e ler a
+   resposta simulada — disponível, desativado ou aguardando bot.
+2. Em **Comunidade · Cargos por reação**, criar painel com título,
+   descrição, canal, modo `unique` e pares emoji → cargo; conferir a
+   prévia, clicar nas reações para simular como membro (troca exclusiva
+   de cargo), salvar e publicar. Editar reabre o painel no formulário.
+3. Aceite: nenhum estado fictício como real; toggle por comando e
+   excluir painel real mostram o motivo enquanto aguardam endpoint.
