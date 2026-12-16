@@ -9,11 +9,11 @@ escalabilidade. Para o padrão de código e processo, veja
 
 | Item | Valor |
 |---|---|
-| Versão do documento | 2.1 (16/12/2026) |
-| Baseline descrita | `develop` pós-PR nº 32 + sessão persistente/estado do usuário |
+| Versão do documento | 2.2 (16/12/2026) |
+| Baseline descrita | `develop` de 16/12/2026 (sessão rolante, pipelines front/back, ambientes/URLs) + desenho gateway/tokens/comercial da §5.5 |
 | Stack | Python 3.12 (back-end) · TypeScript (tipos/front) · Discord API v10 (REST + Gateway) |
 | Persistência | MongoDB + relacional (PostgreSQL/SQLite), JSON como fallback local |
-| Implantação | VM Ubuntu (systemd ou Docker Compose); hospedagem definitiva planejada |
+| Implantação | AWS (decisão do Sr. Cléo: tudo na AWS); homologação em implantação, produção blue/green com gate/GMUD |
 | Aprovação | Dohko (Tech Leader) aprova PRs; Sr. Cléo decide produto/negócio |
 
 > Convenção deste documento: **implementado** é o que está na `develop` (ou
@@ -59,6 +59,8 @@ Atores e sistemas externos:
 | GitHub | Código, PRs, CI (Actions), artefato de baseline |
 | SonarQube/SonarCloud (opcional) | Análise de qualidade no CI |
 | Prometheus/Grafana | Métricas, dashboards e alertas |
+| AWS (gateway/borda) | **Planejado (§5.5):** entrada única entre client e server, TLS, roteamento, rate limit e validação de token na borda |
+| Provedor de pagamento | **Planejado (§5.5):** cobrança do plano mensal, webhooks de confirmação/inadimplência; provedor ainda não escolhido |
 
 ```mermaid
 flowchart LR
@@ -372,6 +374,211 @@ log. O MER definitivo e o SGBD oficial serão definidos por Cléo Gomes e
 Michel Piroutek (card no Trello) — a camada de ports existe justamente para
 essa decisão não exigir reescrita. Detalhes em [database.md](database.md).
 
+### 5.5 Gateway AWS, gerenciador de tokens e persistência comercial (desenho)
+
+Pedido do Paulo no Slack em 16/12/2026, registrado aqui como **desenho de
+arquitetura** para conferência das regras de negócio pelo Michel. Esta seção
+**não** afirma implementação: a tabela abaixo separa o que já existe do que
+é plano, e nada do plano entra em produção sem card, história validada,
+testes e os gates já definidos (GMUD aprovado para produção).
+
+| Peça | Estado em 16/12/2026 |
+|---|---|
+| Sessão do painel persistente e rolante de 7 dias, com revogação por dispositivo/time | **Implementado** (PR nº 33 e nº 36; §5.2) |
+| Modelo empresa/categoria/menu/funcionalidade/subfuncionalidade ligado à entidade token, validade rolante de 7 dias | **Preparado local, sem push** (cópia `sophia-token-hoje`, 136 testes locais; emissão pela administração, sem cadastro público) |
+| Gateway AWS entre client e server | **Desenho/plano** — hoje o painel é servido direto pelo processo atrás do proxy do ambiente (Caddy); não há API Gateway gerenciado |
+| Gerenciador de token rolante com expiração (serviço próprio) | **Desenho/plano** — hoje a rolagem vive na sessão do painel (§5.2); o gerenciador unifica sessão, token comercial, OS e campanha |
+| Token por OS (ordem de serviço) e por campanha, 7 dias, com revogação | **Desenho/plano** |
+| Revogação do painel por inadimplência do plano mensal | **Desenho/plano** — não há cobrança nem assinatura ativa no código (`subscription: null`) |
+| Persistência comercial (cliente, ID Discord, ordem de compra, OS, confirmação de pagamento) | **Desenho/plano** — MER/SGBD definitivo ainda a definir (Cléo Gomes + Michel) |
+
+#### 5.5.1 Gateway AWS entre client e server (planejado)
+
+Toda chamada do client (front-end web e integrações futuras) entra por um
+gateway na AWS antes de chegar ao server (painel/API e, quando aplicável,
+serviços internos). O bot continua falando com o Discord pelo Gateway do
+Discord — são gateways diferentes: o da AWS é a borda HTTP da Sophia.
+
+Responsabilidades desenhadas para a borda:
+
+- **TLS e domínio** por ambiente (dev/tst/hml/produção blue/green, ver
+  [ambientes-urls.md](ambientes-urls.md) e [pipelines.md](pipelines.md));
+  produção só atrás do gate de deploy e do GMUD aprovado.
+- **Roteamento** front estático × API do painel, sem expor porta interna
+  do processo; healthcheck do ambiente antes de receber tráfego (blue/green
+  já desenhado nas pipelines).
+- **Validação barata na borda**: tamanho de corpo, rate limit por IP/cliente,
+  cabeçalhos de segurança e rejeição de requisição sem sessão/token válido
+  quando a rota exige — a autorização fina (RBAC por `guild_id`, perfil,
+  permissão, plano) continua no server, que é a fonte da verdade.
+- **Correlação e auditoria**: `request_id` propagado ao server e ao log,
+  sem registrar token, cookie ou segredo.
+- **Sem regra de negócio na borda**: preço, plano, inadimplência, escopo de
+  token e permissão são decididos no server/gerenciador de tokens; o gateway
+  só transporta e protege. Isso mantém o monólito modular (ADR-01) e evita
+  regra duplicada entre borda e aplicação.
+
+A escolha do produto AWS (API Gateway, ALB + Caddy/Nginx, CloudFront ou
+combinação) é decisão de infraestrutura do Paulo com o Sr. Cléo, registrada
+em ADR quando fechada; o desenho acima vale para qualquer uma delas porque
+as fronteiras são as mesmas.
+
+```mermaid
+flowchart LR
+    CLIENT[Client - front web / integracoes]
+    subgraph AWS[AWS - borda planejada]
+        GW[Gateway AWS<br/>TLS, roteamento, rate limit,<br/>validacao barata, request_id]
+    end
+    subgraph SERVER[Server Sophia]
+        API[Painel / API<br/>RBAC por guild_id, CSRF]
+        TOK[Gerenciador de tokens<br/>rolante, expiracao, revogacao]
+        COM[Comercial<br/>cliente, ordem de compra, OS,<br/>assinatura, pagamento]
+        BOT[Bot Gateway Discord]
+    end
+    DB[(Persistencia<br/>Mongo / relacional)]
+    DISCORD[(Discord)]
+    PAY[(Provedor de pagamento<br/>planejado)]
+
+    CLIENT -->|HTTPS| GW
+    GW --> API
+    API --> TOK
+    API --> COM
+    TOK --> DB
+    COM --> DB
+    API --> DB
+    BOT <--> DISCORD
+    PAY -.->|webhook assinado:<br/>confirmacao / inadimplencia| GW
+    GW -.-> COM
+```
+
+#### 5.5.2 Gerenciador de token rolante com expiração (desenho)
+
+Um único componente de domínio emite, valida, rola, expira e revoga tokens,
+para a regra de 7 dias não ficar espalhada entre sessão, painel e comercial.
+Ele generaliza o que a sessão do painel já faz (§5.2) e o modelo
+empresa/token preparado localmente:
+
+- **Tipos de token** (mesma mecânica, escopos diferentes): sessão do painel
+  (implementado), acesso comercial da empresa/cliente (preparado local),
+  token de OS e token de campanha (desenho, §5.5.3).
+- **Validade rolante de 7 dias**: cada uso válido rola `expires_at` para
+  `agora + 7 dias`, salvo token com prazo fixo de campanha/OS quando a regra
+  do Michel disser o contrário; 7 dias sem uso expiram e o acesso cai **sem
+  apagar** configurações, cadastros ou histórico.
+- **Revogação imediata e auditada**: revogar invalida o token na próxima
+  validação (não espera expirar), registra quem revogou, quando e o motivo
+  (logout, dispositivo perdido, fim de OS/campanha, inadimplência, decisão
+  da administração) e nunca apaga o registro — revogado/expirado é estado,
+  não exclusão.
+- **Segredo só como hash**: o valor do token aparece uma única vez na
+  emissão para quem vai usá-lo; no banco fica só o hash (como já é feito com
+  `session_id`/CSRF), e token nunca vai para log, URL, card ou chat.
+- **Escopo mínimo**: cada token carrega dono (usuário/empresa), `guild_id`
+  quando aplicável, perfil/permissões ou finalidade (OS/campanha) e origem;
+  validar é conferir existência, estado (ativo/expirado/revogado), escopo e
+  prazo — nessa ordem, com erro genérico para fora e motivo detalhado só na
+  auditoria interna.
+- **Keycloak continua só referência** de modelo; a matriz de acesso é
+  própria e o SSO segue sendo o Discord (`identify`/`guilds`, nunca `bot`
+  no login).
+
+#### 5.5.3 Token por OS e por campanha — 7 dias, com revogação (desenho)
+
+- **Token de OS (ordem de serviço)**: emitido ao abrir/assumir uma OS,
+  amarrado à OS, ao cliente/empresa e ao responsável; dá acesso só ao
+  escopo daquela OS (acompanhar, anexar, aprovar o que a história definir),
+  vale 7 dias rolantes enquanto a OS estiver ativa e é **revogado** ao
+  concluir/cancelar a OS ou por decisão da administração. OS nova, token
+  novo — token de OS não vira acesso permanente ao painel.
+- **Token de campanha**: emitido para uma campanha (ex.: teste assistido,
+  ação comercial, onboarding guiado), amarrado à campanha e ao cliente/
+  servidor convidado, com o escopo da campanha e validade de 7 dias;
+  encerrada a campanha ou revogado pela administração, o acesso cai na
+  hora, mantendo configurações e registros para uma eventual conversão em
+  plano. Renovação de campanha é emissão nova auditada, não prorrogação
+  silenciosa infinita.
+- **Regras a conferir com o Michel** antes de implementar: quem pode emitir
+  cada tipo, se OS/campanha rolam ou têm prazo fixo de 7 dias, o que cada
+  escopo enxerga no painel, e o que acontece com dados criados sob token de
+  campanha quando ele expira.
+
+#### 5.5.4 Inadimplência do plano mensal revoga o painel (desenho)
+
+Fluxo desenhado para quando houver cobrança (hoje não há assinatura ativa):
+
+1. O provedor de pagamento confirma ou recusa a mensalidade e avisa por
+   **webhook assinado**; o server valida a assinatura, deduplica o evento
+   (idempotência por ID do evento) e grava a confirmação (§5.5.5) antes de
+   mudar qualquer acesso.
+2. Pagamento confirmado mantém/renova a assinatura e o token comercial
+   segue rolando normalmente.
+3. Inadimplência (recusa/vencimento sem pagamento) marca a assinatura como
+   inadimplente e **revoga o acesso ao painel** pelo gerenciador de tokens:
+   sessões e token comercial daquele cliente deixam de validar, com motivo
+   `inadimplencia` na auditoria. Configurações, dados do servidor e
+   histórico **não são apagados** — é bloqueio de acesso, não exclusão.
+4. Regularizado o pagamento, nova confirmação reativa a assinatura e o
+   acesso volta (nova emissão/rolagem de token), sem recadastro.
+5. Carência, avisos prévios, prazo para regularizar e o que o bot faz no
+   servidor durante a inadimplência (seguir, limitar ou pausar) são regra
+   de negócio para o Michel/Sr. Cléo fecharem; o desenho suporta qualquer
+   prazo porque o gatilho é o estado da assinatura, não uma data fixa no
+   código. Preço e recorte de plano seguem em aberto (divergência registrada
+   na especificação técnica) e não são decididos aqui.
+
+```mermaid
+sequenceDiagram
+    participant Pay as Provedor de pagamento
+    participant GW as Gateway AWS
+    participant Com as Comercial (server)
+    participant Tok as Gerenciador de tokens
+    participant DB as Persistencia
+
+    Pay->>GW: webhook assinado (confirmacao ou recusa)
+    GW->>Com: evento + request_id
+    Com->>Com: valida assinatura e deduplica evento
+    Com->>DB: grava confirmacao de pagamento / inadimplencia
+    alt pagamento confirmado
+        Com->>Tok: mantem/renova token comercial
+    else inadimplente
+        Com->>Tok: revoga sessoes e token do cliente (motivo inadimplencia)
+        Tok->>DB: estado revogado + auditoria (sem apagar dados)
+    end
+```
+
+#### 5.5.5 Persistência confiável dos dados comerciais (desenho)
+
+Registros que precisam sobreviver a restart, troca de ambiente e revogação,
+gravados no backend oficial (MongoDB/relacional conforme o MER definitivo),
+nunca só em memória, arquivo local de uma máquina ou estado do client:
+
+| Registro | Campos mínimos desenhados | Observação |
+|---|---|---|
+| Cliente/empresa | ID interno, nome, documento quando aplicável, contato, estado (ativo/inadimplente/cancelado), criado em | Dono de assinatura, ordens e tokens comerciais |
+| Identidade Discord | ID Discord do usuário, `guild_id` dos servidores, vínculo com cliente/usuário, escopos do SSO | ID é snowflake como texto; nunca guardar senha; access/refresh só criptografados como na sessão |
+| Ordem de compra | ID, cliente, plano/item, valor e moeda, estado, criada em, origem (painel/campanha/OS) | Valor congelado na ordem; mudança de preço não reescreve ordem antiga |
+| OS (ordem de serviço) | ID, cliente, ordem de compra quando houver, responsável, estado, abertura/conclusão, token vinculado | Token de OS referencia a OS; concluir a OS revoga o token |
+| Campanha | ID, nome, janela, cliente/servidor convidado, estado, token vinculado | Encerrar a campanha revoga os tokens dela |
+| Assinatura | cliente, plano, ciclo mensal, próximo vencimento, estado (ativa/inadimplente/cancelada) | É o estado que dispara a revogação do §5.5.4 |
+| Confirmação de pagamento | ID do evento do provedor, ordem/assinatura, valor, estado (confirmado/recusado/estornado), recebido em, payload mínimo | Idempotente por ID do evento; webhook repetido não duplica nem reativa duas vezes |
+| Token | hash, tipo, dono, escopo, emitido/expira/revogado em, motivo da revogação | Valor puro nunca persistido nem logado |
+| Auditoria | ator, ação, alvo, motivo, `request_id`, quando | Emissão/revogação/inadimplência sempre auditadas |
+
+Confiabilidade desenhada: escrita transacional (ou equivalente) entre
+confirmação de pagamento, estado da assinatura e revogação/reativação de
+token — ou tudo grava, ou nada muda; backup e restauração testados antes de
+cobrar de verdade; retenção e base legal (LGPD) definidos com o Michel/
+Sr. Cléo; dado comercial nunca é apagado por expiração ou revogação de
+token. Enquanto o MER/SGBD oficial não fecha, o desenho usa os ports de
+repository existentes (§5.4) para não travar a decisão.
+
+**Perguntas abertas desta seção (dono: Michel, regras de negócio; Paulo,
+borda AWS; Sr. Cléo, produto):** produto do gateway AWS e limites de rate;
+quem emite token de OS/campanha e o escopo exato de cada um; prazo fixo ou
+rolante nos 7 dias de OS/campanha; carência e avisos de inadimplência e
+comportamento do bot no servidor inadimplente; provedor de pagamento e
+campos fiscais da ordem de compra; retenção/LGPD dos registros comerciais.
+
 ## 6. Diagramas UML
 
 ### 6.1 Componentes
@@ -671,6 +878,8 @@ Duas formas suportadas de rodar na VM: **systemd** (serviços
 | ADR-09 | CI no GitHub Actions + Sonar opcional | Código já está no GitHub; qualidade sem travar | Workflow aguarda ativação por admin; Sonar exige token |
 | ADR-10 | Referências de UX (Loritta/Carl-bot), código próprio | Aprender com o mercado sem copiar | Funcionalidades equivalentes, implementação original |
 | ADR-11 | Não adotar CQRS agora | Sophia ainda é pequena e Ports & Adapters já separa bem leitura e escrita | Modelo único de leitura/escrita; CQRS reavaliado quando a leitura crescer muito mais que a escrita |
+| ADR-12 | Gateway AWS como borda única client→server (desenho, §5.5.1) | Pedido do Paulo; TLS/roteamento/rate limit num lugar só, sem regra de negócio na borda | Produto AWS a fechar (Paulo/Sr. Cléo); autorização fina continua no server |
+| ADR-13 | Gerenciador único de tokens rolantes/revogáveis (desenho, §5.5.2) | Sessão, acesso comercial, OS e campanha compartilham expiração de 7 dias e revogação auditada | Unifica a sessão atual e o modelo empresa/token; inadimplência revoga acesso sem apagar dados |
 
 ### ADR-11 — CQRS: não agora, reavaliar com gatilhos claros
 
@@ -787,6 +996,12 @@ não no bot; Alertmanager sem destino externo por padrão; MER/SGBD e
 proteção formal de branches pendentes de decisão/admin; testes reais de
 cada funcionalidade dependem da VM do Sr. Cléo.
 
+**Desenhado nesta versão (§5.5, sem código):** gateway AWS entre client e
+server, gerenciador de token rolante, token por OS/campanha de 7 dias com
+revogação, revogação do painel por inadimplência do plano mensal e
+persistência comercial (cliente, ID Discord, ordem de compra, OS,
+confirmação de pagamento) — regras de negócio a conferir com o Michel.
+
 **Planejado (cards/roadmap):** postar embed no canal selecionado pelo painel
 e via comando do bot; editor visual de embeds no painel (fase 4); slash
 commands; agendamento 24h no servidor; identidade visual da tela principal;
@@ -804,3 +1019,5 @@ hospedagem definitiva (nuvem) com HTTPS e sharding quando a escala pedir
 - [docker.md](docker.md) · [ci-cd.md](ci-cd.md) · [monitoring.md](monitoring.md) · [vm-guide.md](vm-guide.md) — operação
 - [development-standard.md](development-standard.md) · [contributing.md](contributing.md) — padrão e processo
 - [scalability.md](scalability.md) — plano de escala para 1 milhão de usuários
+- [especificacao-tecnica.md](especificacao-tecnica.md) — funcionalidades, status honesto e rastreabilidade
+- [ambientes-urls.md](ambientes-urls.md) · [pipelines.md](pipelines.md) — ambientes/URLs e esteiras front/back + blue/green

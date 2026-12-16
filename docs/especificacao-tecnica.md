@@ -238,6 +238,14 @@ documentação e patch notes no mesmo PR.
 - **Aceite futuro:** menu só mostra o que o perfil permite; token
   expirado bloqueia sem apagar nada; renovação rola 7 dias; auditoria de
   emissão/revogação; histórias validadas pelo Michel antes do merge.
+- **Desenho no DAS §5.5 (pedido do Paulo, 2026-12-16):** gateway AWS entre
+  client e server, gerenciador único de token rolante com expiração, token
+  por OS e por campanha de 7 dias com revogação, revogação do painel por
+  inadimplência do plano mensal e persistência comercial confiável
+  (cliente, ID Discord, ordem de compra, OS, confirmação de pagamento).
+  Status: **desenho/plano, sem implementação** — só a sessão rolante de
+  7 dias (§3.2, PR nº 33/36) está mergeada e o modelo empresa/token segue
+  preparado local; regras de negócio a conferir com o Michel.
 
 ## 4. Painel do servidor (módulos por `guild_id`)
 
@@ -572,9 +580,10 @@ jornada, com história validada pelo Michel, card, PR, testes e docs.
   escolhe preço**. Até a decisão, tela e catálogo devem ser tratados
   como proposta, não como oferta.
 - **A especificar/decidir antes de cobrar:** provedor de pagamento
-  (Pix/cartão), trial, inadimplência graciosa, limites por plano e por
-  servidor, emissão/renovação do token (§3.5) ligada ao pagamento,
-  termos/contrato, página de vendas e status. White-label (bot do
+  (Pix/cartão), trial, carência/avisos de inadimplência (o fluxo de
+  revogação do painel por inadimplência está desenhado no DAS §5.5.4, sem
+  código), limites por plano e por servidor, emissão/renovação do token
+  (§3.5) ligada ao pagamento, termos/contrato, página de vendas e status. White-label (bot do
   cliente) é épico posterior, com isolamento por cliente.
 - **Meta registrada:** máximo de funcionalidades da Loritta via matriz
   comparativa aprovada, para começar a vender no **fim de janeiro de
@@ -730,7 +739,8 @@ card — significa conferir no board antes de criar duplicado.
 | Sessão rolante/breadcrumb/estado | `panel/sessions.py`, `panel/service.py` | [backend-frontend.md](backend-frontend.md) | 33 | `ZsB6pGNL` | `test_persistent_session.py` | Mergeado |
 | Favoritos | `panel/service.py` | [backend-frontend.md](backend-frontend.md) | 35 | conferir no board | `test_frontend_backend.py` | Mergeado |
 | Sessões/dispositivos | `panel/app.py`, `panel/sessions.py` | [backend-frontend.md](backend-frontend.md) | 36 | conferir no board | `test_session_management.py` | Mergeado |
-| Empresa/token rolante | cópia local `sophia-token-hoje` | Jornada 1 (prefácio) | — | [hm7JHtnK](https://trello.com/c/hm7JHtnK), [TNA5UJkE](https://trello.com/c/TNA5UJkE) | 136 locais | Preparado local |
+| Empresa/token rolante | cópia local `sophia-token-hoje` | Jornada 1 (prefácio); DAS §5.5 | — | [hm7JHtnK](https://trello.com/c/hm7JHtnK), [TNA5UJkE](https://trello.com/c/TNA5UJkE) | 136 locais | Preparado local |
+| Gateway AWS + token OS/campanha + inadimplência + persistência comercial | — | DAS §5.5 | — | conferir no board | — | Desenho/plano |
 | Módulos do painel (6 reais) | `panel/frontend.py` | [backend-frontend.md](backend-frontend.md) | 32 | `pN95oMvS` | `test_frontend_backend.py` | Mergeado |
 | Admin do time + RBAC CRUD | `panel/app.py`, `bot/registry.py` | [admin-area.md](admin-area.md) | 22, 30 | — | `test_admin_area.py`, `test_admin_crud.py`, `test_registry.py` | Mergeado |
 | Bot Gateway/comandos | `bot/adapter.py`, `bot/service.py` | [bot-online.md](bot-online.md) | 11 | — | `test_bot.py` | Mergeado |
