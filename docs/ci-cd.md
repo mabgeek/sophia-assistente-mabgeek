@@ -4,6 +4,12 @@ Integração contínua (CI) no GitHub e entrega contínua (CD) na VM:
 ninguém precisa baixar zip nem substituir arquivos na mão. Mergeou na
 `develop` com testes verdes, a VM atualiza sozinha em até 5 minutos.
 
+> **Esteiras por ambiente** (desenvolvimento, teste, homologação e
+> produção **blue/green**, com gates, OIDC/SSM, rollback e GMUD):
+> ver [pipelines.md](pipelines.md). Este documento cobre a esteira
+> de teste (CI) e a atualização atual da VM local, que continua
+> valendo até a AWS subir e as esteiras de deploy serem ativadas.
+
 ## Como funciona
 
 ```text
@@ -16,21 +22,20 @@ VM (timer a cada 5 min) ──► deploy/update.sh
 
 ## CI — GitHub Actions (`.github/workflows/ci.yml`)
 
-> **Ativação (uma única vez, pelo admin do repositório):** a
-> integração que envia código pela Muse não tem permissão de
-> *workflows* no GitHub (erro 403 ao criar `.github/workflows/*`).
-> Por isso o workflow vai versionado pronto em
-> [`deploy/github-actions-ci.yml`](../deploy/github-actions-ci.yml):
-> basta um admin movê-lo para `.github/workflows/ci.yml` (pela
-> interface do GitHub: abrir o arquivo → *Edit* não move; usar
-> **Add file → Create new file** com o caminho
-> `.github/workflows/ci.yml` colando o conteúdo, ou `git mv` local +
-> push). Depois disso o CI roda sozinho em PR e push, e o arquivo em
-> `deploy/` pode ser removido. Alternativa definitiva: conceder a
-> permissão *Workflows* ao app/integração nas configurações do
-> repositório/organização.
+> **Workflows e permissão:** o CI já está ativo em
+> `.github/workflows/ci.yml` (desde 2026-12-15). Cópias idênticas de
+> todos os workflows também ficam em `deploy/github-actions-*.yml`:
+> se a integração usada pelo time não tiver permissão de *workflows*
+> no GitHub (erro 403 ao gravar `.github/workflows/*`), um admin copia
+> os arquivos de `deploy/` para `.github/workflows/` uma única vez
+> (pela interface: **Add file → Create new file** com o caminho
+> `.github/workflows/<nome>.yml` colando o conteúdo, ou `git mv`
+> local + push), ou concede a permissão *Workflows* ao
+> app/integração nas configurações do repositório/organização.
 
-Roda em todo **PR** e em **push para `develop`/`main`**:
+Roda em todo **PR** e em **push para `develop`/`main`** (esteira de
+teste, sem deploy — ver [pipelines.md](pipelines.md); branch
+`release/*` é validada pelo PR e pela esteira de homologação):
 
 1. Testes Python do back-end (`pytest`, fakes, sem rede/token real).
 2. Testes do gerador de embeds (JS com Node e Python com `unittest`).

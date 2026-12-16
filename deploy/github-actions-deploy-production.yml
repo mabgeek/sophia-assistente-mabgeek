@@ -1,0 +1,183 @@
+# Esteira da Sophia — ver docs/pipelines.md (ambientes, gates, GMUD).
+# Deploy real só com vars.SOPHIA_DEPLOY_ENABLED=true + GitHub Environment
+# configurado (OIDC AWS, sem chave longa). Sem isso, o workflow termina
+# verde com aviso e não altera ambiente nenhum.
+name: Deploy produção (blue/green)
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*.*.*"]
+  workflow_dispatch:
+    inputs:
+      target_color:
+        description: "Cor inativa que recebe o deploy (auto = vars.SOPHIA_PRODUCTION_TARGET_COLOR)"
+        type: choice
+        options: [auto, blue, green]
+        default: auto
+        required: true
+
+permissions:
+  contents: read
+
+# Nunca dois deploys de produção ao mesmo tempo.
+concurrency:
+  group: sophia-production
+  cancel-in-progress: false
+
+jobs:
+  prepare:
+    name: Verificar gate e cor de destino
+    runs-on: ubuntu-latest
+    outputs:
+      enabled: ${{ steps.gate.outputs.enabled }}
+      target_color: ${{ steps.gate.outputs.target_color }}
+    steps:
+      - name: Gate, cor inativa e tag de release
+        id: gate
+        env:
+          DEPLOY_ENABLED: ${{ vars.SOPHIA_DEPLOY_ENABLED }}
+          INPUT_COLOR: ${{ inputs.target_color }}
+          TARGET_COLOR_VAR: ${{ vars.SOPHIA_PRODUCTION_TARGET_COLOR }}
+          ACTIVE_COLOR_VAR: ${{ vars.SOPHIA_PRODUCTION_ACTIVE_COLOR }}
+          REF_NAME: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          target="$INPUT_COLOR"
+          if [ -z "$target" ] || [ "$target" = "auto" ]; then
+            target="$TARGET_COLOR_VAR"
+          fi
+          enabled=true
+          reason=""
+          if [ "$DEPLOY_ENABLED" != "true" ]; then
+            enabled=false; reason="vars.SOPHIA_DEPLOY_ENABLED != 'true'"
+          elif printf '%s' "$REF_NAME" | grep -q -- '-rc'; then
+            enabled=false; reason="tag rc vai para homologação, não para produção"
+          elif [ "$target" != "blue" ] && [ "$target" != "green" ]; then
+            enabled=false; reason="cor de destino não definida (input target_color ou vars.SOPHIA_PRODUCTION_TARGET_COLOR)"
+          elif [ -n "$ACTIVE_COLOR_VAR" ] && [ "$target" = "$ACTIVE_COLOR_VAR" ]; then
+            enabled=false; reason="cor de destino é a cor ativa (${ACTIVE_COLOR_VAR}); deploy é sempre na cor inativa"
+          fi
+          echo "enabled=${enabled}" >> "$GITHUB_OUTPUT"
+          echo "target_color=${target}" >> "$GITHUB_OUTPUT"
+          if [ "$enabled" != "true" ]; then
+            echo "::notice::Deploy de produção não executado: ${reason}. Nenhum ambiente foi alterado. Ver docs/pipelines.md (GMUD é pré-requisito)."
+            echo "Produção não alterada: ${reason}." >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+  deploy-inactive:
+    name: Deploy na cor inativa (production-${{ needs.prepare.outputs.target_color }}
+    needs: prepare
+    if: needs.prepare.outputs.enabled == 'true'
+    runs-on: ubuntu-latest
+    environment: production-${{ needs.prepare.outputs.target_color }}
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - name: Checkout (validação dos scripts da versão)
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+
+      - name: Validar scripts de deploy
+        run: bash -n deploy/pipelines/deploy-environment.sh deploy/pipelines/smoke-test.sh deploy/pipelines/switch-production.sh
+
+      - name: Credenciais AWS via OIDC (sem chave longa)
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.AWS_ROLE_ARN }}
+          aws-region: ${{ vars.AWS_REGION }}
+
+      - name: Implantar no servidor via SSM (sem SSH, sem chave longa)
+        env:
+          AWS_REGION: ${{ vars.AWS_REGION }}
+          INSTANCE_ID: ${{ vars.SOPHIA_EC2_INSTANCE_ID }}
+          DEPLOY_ENVIRONMENT: production-${{ needs.prepare.outputs.target_color }}
+          GIT_SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          : "${AWS_REGION:?Configure a variável AWS_REGION no GitHub Environment}"
+          : "${INSTANCE_ID:?Configure a variável SOPHIA_EC2_INSTANCE_ID no GitHub Environment}"
+          commands="$(jq -n --arg env "$DEPLOY_ENVIRONMENT" --arg sha "$GIT_SHA" \
+            '{commands: [("cd /opt/sophia/" + $env + " && git fetch origin && git checkout --detach " + $sha + " && deploy/pipelines/deploy-environment.sh " + $env + " " + $sha)]}')"
+          command_id="$(aws ssm send-command --region "$AWS_REGION" \
+            --instance-ids "$INSTANCE_ID" --document-name AWS-RunShellScript \
+            --comment "Sophia deploy ${DEPLOY_ENVIRONMENT} ${GIT_SHA}" \
+            --parameters "$commands" --query Command.CommandId --output text)"
+          echo "SSM CommandId: ${command_id}"
+          status=Pending
+          for _ in $(seq 1 60); do
+            status="$(aws ssm get-command-invocation --region "$AWS_REGION" \
+              --command-id "$command_id" --instance-id "$INSTANCE_ID" \
+              --query Status --output text 2>/dev/null || echo Pending)"
+            case "$status" in
+              Success|Failed|Cancelled|TimedOut) break ;;
+            esac
+            sleep 10
+          done
+          aws ssm get-command-invocation --region "$AWS_REGION" \
+            --command-id "$command_id" --instance-id "$INSTANCE_ID" \
+            --query StandardOutputContent --output text || true
+          if [ "$status" != "Success" ]; then
+            aws ssm get-command-invocation --region "$AWS_REGION" \
+              --command-id "$command_id" --instance-id "$INSTANCE_ID" \
+              --query StandardErrorContent --output text || true
+            echo "::error::Deploy via SSM terminou com status ${status}"
+            exit 1
+          fi
+
+  switch:
+    name: Trocar tráfego para a cor nova (aprovação production)
+    needs: [prepare, deploy-inactive]
+    if: needs.prepare.outputs.enabled == 'true'
+    runs-on: ubuntu-latest
+    environment: production
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - name: Credenciais AWS via OIDC (sem chave longa)
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.AWS_ROLE_ARN }}
+          aws-region: ${{ vars.AWS_REGION }}
+
+      - name: Trocar tráfego (Caddy + bot) via SSM
+        env:
+          AWS_REGION: ${{ vars.AWS_REGION }}
+          INSTANCE_ID: ${{ vars.SOPHIA_EC2_INSTANCE_ID }}
+          TARGET_COLOR: ${{ needs.prepare.outputs.target_color }}
+          PUBLIC_URL: ${{ vars.SOPHIA_PUBLIC_URL }}
+        run: |
+          set -euo pipefail
+          : "${AWS_REGION:?Configure a variável AWS_REGION no GitHub Environment production}"
+          : "${INSTANCE_ID:?Configure a variável SOPHIA_EC2_INSTANCE_ID no GitHub Environment production}"
+          commands="$(jq -n --arg color "$TARGET_COLOR" --arg url "$PUBLIC_URL" \
+            '{commands: [("cd /opt/sophia/production-" + $color + " && SOPHIA_PUBLIC_URL=" + $url + " deploy/pipelines/switch-production.sh " + $color)]}')"
+          command_id="$(aws ssm send-command --region "$AWS_REGION" \
+            --instance-ids "$INSTANCE_ID" --document-name AWS-RunShellScript \
+            --comment "Sophia switch production ${TARGET_COLOR}" \
+            --parameters "$commands" --query Command.CommandId --output text)"
+          echo "SSM CommandId: ${command_id}"
+          status=Pending
+          for _ in $(seq 1 60); do
+            status="$(aws ssm get-command-invocation --region "$AWS_REGION" \
+              --command-id "$command_id" --instance-id "$INSTANCE_ID" \
+              --query Status --output text 2>/dev/null || echo Pending)"
+            case "$status" in
+              Success|Failed|Cancelled|TimedOut) break ;;
+            esac
+            sleep 10
+          done
+          aws ssm get-command-invocation --region "$AWS_REGION" \
+            --command-id "$command_id" --instance-id "$INSTANCE_ID" \
+            --query StandardOutputContent --output text || true
+          if [ "$status" != "Success" ]; then
+            aws ssm get-command-invocation --region "$AWS_REGION" \
+              --command-id "$command_id" --instance-id "$INSTANCE_ID" \
+              --query StandardErrorContent --output text || true
+            echo "::error::Troca de tráfego via SSM terminou com status ${status}; cor anterior deve ter sido restaurada pelo script"
+            exit 1
+          fi
+          echo "Produção na cor ${TARGET_COLOR}. Atualize vars.SOPHIA_PRODUCTION_ACTIVE_COLOR=${TARGET_COLOR} e registre no GMUD." >> "$GITHUB_STEP_SUMMARY"

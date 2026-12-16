@@ -35,6 +35,7 @@ Bem-vindo à wiki da **Sophia**, a assistente do Discord da MabGeek
 | [Painel e administração](Painel-e-administracao.md) | Visão pública × visão do time, RBAC, auditoria |
 | [Banco de dados e MER](Banco-de-dados-MER.md) | MongoDB + relacional, modelo de dados |
 | [CI/CD e Docker](CI-CD-e-Docker.md) | Testes automáticos, atualização e containers |
+| [Pipelines e ambientes](Pipelines-e-ambientes.md) | Esteiras dev/teste/homologação/produção blue e green, gates e GMUD |
 | [Monitoramento](Monitoramento.md) | Prometheus, Grafana e alertas |
 | [Escalabilidade](Escalabilidade.md) | Plano para 1 milhão de usuários: avaliação, etapas e gatilhos |
 | [Segurança](Seguranca.md) | Segredos, rotação, 2FA, RBAC, backup e checklist de produção |

@@ -8,11 +8,13 @@ Guia completo: [CI/CD](https://github.com/mabgeek/sophia-assistente-mabgeek/blob
   `tsc --noEmit`, varredura de segredos, artefato baseline em push na
   `develop` e job opcional de **SonarQube/SonarCloud** (token só via
   secret `SONAR_TOKEN`; sem secret, o job avisa e pula).
-- ⚠️ **Ativação pendente:** o workflow está versionado em
-  `deploy/github-actions-ci.yml`. Um **administrador do repositório**
-  precisa copiá-lo uma vez para `.github/workflows/ci.yml` na `develop`
-  (a integração usada pelo time não tem permissão de workflows).
-  Só depois disso o CI roda sozinho a cada PR/merge.
+- O CI já roda sozinho a cada PR/merge (`.github/workflows/ci.yml`);
+  cópias dos workflows também ficam em `deploy/github-actions-*.yml`
+  para o caso de a integração do time não ter permissão de workflows.
+- **Esteiras por ambiente** (desenvolvimento, teste, homologação e
+  produção blue/green): ver [Pipelines e ambientes](Pipelines-e-ambientes.md).
+  Deploy real nasce desligado (gate `SOPHIA_DEPLOY_ENABLED`) até a
+  AWS subir e o GMUD ser aprovado.
 - **CD (atualização da VM):** modelo *pull*, sem segredos no GitHub —
   timer systemd a cada 5 minutos roda `deploy/update.sh`
   (pull fast-forward da `develop`, instala, reinicia bot/painel,

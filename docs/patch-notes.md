@@ -86,6 +86,24 @@ cliente existente), testes em `tests/test_patch_notes.py`.
 
 ## Não lançado (`develop`)
 
+### 2026-12-16 — Esteiras de desenvolvimento, teste, homologação e produção blue/green (PR nº 37, Interno)
+
+- A Sophia ganhou as **pipelines por ambiente**: teste em todo PR,
+  desenvolvimento a cada merge na `develop`, homologação em
+  `release/*`/tag rc para validação antes de produção e produção
+  **blue/green** — a versão nova sobe na cor inativa, passa por
+  healthcheck/smoke sem tráfego e só recebe o tráfego após
+  aprovação; a cor anterior continua no ar para rollback rápido.
+- Impacto: quando a AWS subir, publicar deixa de ser manual e
+  arriscado; se algo der errado, volta para a cor anterior em
+  minutos. Por enquanto o deploy real nasce **desligado** (gate) e
+  a Sophia continua na VM local.
+- Pré-requisito registrado: **GMUD aprovado** antes de ativar
+  produção (artefato do Paulo em `docs/gmud/gmud-esteiras-sophia.md`,
+  aguardando aprovação de Sr. Cléo, Nones e TL).
+- Detalhe técnico: [PR nº 37](https://github.com/mabgeek/sophia-assistente-mabgeek/pull/37),
+  `docs/pipelines.md` e página `docs/wiki/Pipelines-e-ambientes.md`.
+
 ### 2026-12-16 — Gerenciar sessões e dispositivos (PR nº 36)
 
 - Agora dá para ver as sessões ativas da sua conta, encerrar um

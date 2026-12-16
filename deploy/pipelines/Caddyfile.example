@@ -1,0 +1,25 @@
+# Exemplo de Caddyfile de produção (EC2 único, blue/green atrás do Caddy).
+# Guia completo: docs/pipelines.md
+#
+# A troca blue/green NÃO edita este arquivo: switch-production.sh
+# reescreve /etc/caddy/sophia-upstream.caddy com uma única linha
+#   reverse_proxy 127.0.0.1:8201   (blue)
+# ou
+#   reverse_proxy 127.0.0.1:8202   (green)
+# e recarrega o Caddy. O painel de cada cor escuta só em 127.0.0.1.
+#
+# O domínio abaixo é o desejado pelo Sr. Cléo (dash.sophia.com.br);
+# só ativar depois de validar registro/DNS e com GMUD aprovado.
+
+dash.sophia.com.br {
+	import /etc/caddy/sophia-upstream.caddy
+}
+
+# Desenvolvimento e homologação (opcional, subdomínios próprios com
+# acesso restrito — nunca expor sem autenticação/allowlist):
+# dev.sophia.com.br {
+# 	reverse_proxy 127.0.0.1:8101
+# }
+# homologacao.sophia.com.br {
+# 	reverse_proxy 127.0.0.1:8102
+# }
