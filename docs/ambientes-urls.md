@@ -12,7 +12,8 @@ neste arquivo.
 Esteiras e gates: [pipelines.md](pipelines.md). Pipelines de
 dev/tst/hml são **separadas front-end x back-end** (PR nº 41):
 front-end com a **Rebeca**, back-end com o **Dohko**; produção
-blue/green geral com o **Paulo** (também responsável pelo bootstrap
+blue/green geral com o **Paulo**. Nomenclatura ratificada pelo
+Sr. Cléo em 2026-12-16: dev/tst/hml/prd-blue/prd-green (também responsável pelo bootstrap
 da EC2 e por publicar a URL nativa de homologação).
 
 ## Tabela de ambientes
@@ -25,8 +26,8 @@ da EC2 e por publicar a URL nativa de homologação).
 | Teste (tst) | Back-end | Dohko (bootstrap: Paulo) | **A publicar** — mesma URL pública de tst acima | Ainda sem URL no ar | Portas próprias front/back, isolado de hml; validar healthcheck/login/salvar antes de marcar no ar. |
 | Homologação (hml) | Front-end | Rebeca | **A publicar** — URL nativa da EC2 a ser preenchida pelo Paulo após o bootstrap; definitiva planejada: `https://dash-hml.sophia.com.br` | Bootstrap em andamento (Paulo) | Front estático atrás do Caddy, proxy da API para o back-end hml. |
 | Homologação (hml) | Back-end | Dohko (bootstrap: Paulo) | **A publicar** — URL nativa da EC2 a ser preenchida pelo Paulo após o bootstrap; definitiva planejada: `https://dash-hml.sophia.com.br` | Bootstrap em andamento (Paulo) | EC2 criada; falta concluir bootstrap Docker Compose + Caddy, subir a `develop` atual e validar sessão/CSRF/RBAC/OAuth2. Domínio `sophia.com.br` a solucionar esta semana; HTTPS e retorno OAuth2 do Discord limitados até o domínio/DNS. |
-| Produção blue | Aplicação inteira | Paulo | **A publicar** — cor inativa, sem URL pública própria; definitiva planejada: `https://dash.sophia.com.br` (aponta para a cor ativa) | Desligada | Só ativa com GMUD aprovado; smoke sem tráfego antes da troca. |
-| Produção green | Aplicação inteira | Paulo | **A publicar** — cor inativa, sem URL pública própria; definitiva planejada: `https://dash.sophia.com.br` (aponta para a cor ativa) | Desligada | Idem: blue/green com rollback para a cor anterior. |
+| Produção (prd-blue) | Aplicação inteira | Paulo | **A publicar** — cor inativa, sem URL pública própria; definitiva planejada: `https://dash.sophia.com.br` (aponta para a cor ativa) | Desligada | Só ativa com GMUD aprovado; smoke sem tráfego antes da troca. |
+| Produção (prd-green) | Aplicação inteira | Paulo | **A publicar** — cor inativa, sem URL pública própria; definitiva planejada: `https://dash.sophia.com.br` (aponta para a cor ativa) | Desligada | Idem: blue/green com rollback para a cor anterior. |
 | Produção (ativa) | Aplicação inteira | Paulo | Planejada: `https://dash.sophia.com.br` | Não ativa | Deploy desligado pelo gate `SOPHIA_DEPLOY_ENABLED` até GMUD aprovado (Sr. Cléo, Nones e TL), domínio/DNS e janela definidos. Ver [gmud/gmud-esteiras-sophia.md](gmud/gmud-esteiras-sophia.md). |
 
 ## Campos a preencher (Paulo)
