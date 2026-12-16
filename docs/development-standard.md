@@ -289,7 +289,7 @@ final agora vai
 - [ ] Testes novos/atualizados e passando
 - [ ] Lint/format e tipagem sem erros
 - [ ] Sem segredos, tokens ou .env no diff
-- [ ] Documentação/CHANGELOG atualizados (se aplicável)
+- [ ] Documentação atualizada e **patch notes preenchidos** (`docs/patch-notes.md` + `CHANGELOG.md`) nesta entrega
 - [ ] Print ou vídeo anexado (se tiver interface)
 ```
 
@@ -333,6 +333,16 @@ Versões no formato **MAJOR.MINOR.PATCH** (`v0.8.0`):
 ### 5.3 CHANGELOG
 
 Seguir o formato **Keep a Changelog**, no arquivo `CHANGELOG.md` na raiz do repositório, em pt-BR, com seções `Adicionado`, `Alterado`, `Corrigido`, `Removido`, `Segurança` e uma seção `[Não publicado]` no topo, alimentada a cada PR relevante.
+
+### 5.4 Patch notes
+
+**Regra (Dohko, 2026-12-16): a cada nova atualização/merge, preencher o
+documento de patch notes (`docs/patch-notes.md`) na mesma entrega**, junto da
+linha no `CHANGELOG.md`. Vale para funcionalidade, correção, documentação,
+infraestrutura e processo; mudança sem impacto para o cliente entra marcada
+como **Interno**. Patch notes fazem parte da definição de pronto: o revisor
+bloqueia o merge se a entrada estiver faltando. Na release, o bloco "Não
+lançado" vira a versão publicada e um bloco novo nasce no topo.
 
 ```markdown
 ## [Não publicado]
@@ -567,7 +577,7 @@ O board **“MAB GEEK — Desenvolvimento”** é a fonte da verdade do trabalho
 - [ ] Card movido para **Revisão** + link do PR comentado.
 - [ ] Revisão respondida; CI verde; aprovação obtida.
 - [ ] Merge feito (squash na feature), branch apagada.
-- [ ] CHANGELOG atualizado; card em **Concluído** com resumo da entrega.
+- [ ] Patch notes + CHANGELOG preenchidos na mesma entrega; card em **Concluído** com resumo da entrega.
 - [ ] Travou em algum ponto? Card em **Bloqueados** com o motivo — sem esperar em silêncio.
 
 ### 9.2 Tabela-resumo
