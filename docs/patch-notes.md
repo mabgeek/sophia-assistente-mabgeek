@@ -86,6 +86,19 @@ cliente existente), testes em `tests/test_patch_notes.py`.
 
 ## Não lançado (`develop`)
 
+### 2026-12-16 — Desenho do gateway AWS, tokens e comercial no DAS (Interno)
+
+- O documento de arquitetura ganhou a seção do gateway AWS entre o
+  cliente e o servidor, do gerenciador de tokens que expiram em 7 dias
+  (incluindo token por ordem de serviço e por campanha, com revogação),
+  da revogação do painel em caso de inadimplência do plano mensal e da
+  guarda confiável dos dados comerciais (cliente, ID do Discord, ordem
+  de compra, OS e confirmação de pagamento).
+- Impacto: é desenho para conferência das regras de negócio, ainda sem
+  código novo — nada muda para quem usa a Sophia hoje.
+- Detalhe técnico: `docs/architecture.md` §5.5 e
+  `docs/especificacao-tecnica.md` §3.5.
+
 ### 2026-12-16 — Gate de aprovação para produção (PR nº 45, Interno)
 
 - Registrada a decisão do Sr. Cléo: **ir para produção (PRD) exige

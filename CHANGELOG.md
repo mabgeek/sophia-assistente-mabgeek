@@ -7,6 +7,19 @@ Todas as mudanças relevantes deste projeto são registradas aqui, seguindo
 ## [Não lançado]
 
 ### Adicionado
+- DAS v2.2 (`docs/architecture.md` §5.5, pedido do Paulo em
+  2026-12-16): desenho do gateway AWS entre client e server (TLS,
+  roteamento, rate limit, validação barata, sem regra de negócio na
+  borda), gerenciador único de token rolante com expiração de 7 dias e
+  revogação auditada, token por OS e por campanha (7 dias, revogável),
+  revogação do painel por inadimplência do plano mensal via webhook
+  assinado/idempotente e persistência comercial confiável (cliente, ID
+  Discord, ordem de compra, OS, campanha, assinatura, confirmação de
+  pagamento, token só como hash, auditoria). Status honesto: desenho/
+  plano sem implementação — sessão rolante (PR nº 33/36) mergeada e
+  modelo empresa/token preparado local; ADR-12/13 registradas e
+  especificação técnica alinhada (§3.5, planos e rastreabilidade).
+  Regras de negócio a conferir com o Michel. Somente documentação.
 - Gate de produção registrado (decisão do Sr. Cléo, 2026-12-16): ir
   para PRD exige aprovação de Michel Piroutek (arquiteto de negócios)
   e do Sr. Cléo (arquiteto de soluções), além do GMUD aprovado.
