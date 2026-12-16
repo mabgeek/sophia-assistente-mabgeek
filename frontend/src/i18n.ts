@@ -9,6 +9,19 @@
 export type Locale = "pt-BR" | "en-US" | "es-ES";
 
 export const EN: Record<string, string> = {
+  "Premium": "Premium", "Identidade visual": "Visual identity",
+  "Telas & fluxo": "Screens & flow", "Cards do Trello": "Trello cards",
+  "Oi, eu sou a": "Hi, I am",
+  "A assistente geek do seu servidor: recebo a galera, organizo as notícias do Jornal MAB, cuido da moderação e deixo tudo com a cara da comunidade — sem você precisar programar nada.":
+    "Your server's geek assistant: I welcome everyone, organize the Jornal MAB news, handle moderation and keep everything in your community's style — no coding needed.",
+  "Boas-vindas automáticas": "Automatic welcomes", "Notícias do Jornal MAB": "Jornal MAB news",
+  "Moderação inteligente": "Smart moderation", "Níveis & cargos": "Levels & roles",
+  "Mascote ilustrada, rosa-choque, roxo e ciano neon: a Sophia é jovem, geek, segura e fácil de usar.":
+    "Illustrated mascot, hot pink, purple and neon cyan: Sophia is young, geeky, safe and easy to use.",
+  "Página principal, Entrar com Discord, escolha do servidor e Painel de controle com menu lateral e a funcionalidade aberta à direita.":
+    "Home page, Login with Discord, server picker and Control panel with a side menu and the feature open on the right.",
+  "Cada jornada da Sophia vira um card organizado por importância: comunidade, moderação, suporte, conteúdo, voz e Premium.":
+    "Each Sophia journey becomes a card organized by importance: community, moderation, support, content, voice and Premium.",
   "Início": "Home", "Funcionalidades": "Features", "Comandos": "Commands",
   "Planos": "Plans", "Suporte": "Support", "Idioma": "Language",
   "Alternar tema claro/escuro": "Toggle light/dark theme", "Sair": "Log out",
@@ -16,6 +29,8 @@ export const EN: Record<string, string> = {
   "Saiba mais": "Learn more", "Painel de controle": "Control panel",
   "Menu principal": "Main menu", "Menu do painel": "Panel menu",
   "Trilha de navegação": "Breadcrumb", "Servidor": "Server",
+  "Modo demonstração — dados de exemplo, sem acesso real ao Discord":
+    "Demo mode — sample data, no real Discord access",
   "Bot + painel para comunidades no Discord": "Bot + panel for Discord communities",
   "Sua comunidade no Discord,": "Your Discord community,",
   "organizada com sabedoria!": "organized with wisdom!",
@@ -619,6 +634,19 @@ export const EN: Record<string, string> = {
 };
 
 export const ES: Record<string, string> = {
+  "Premium": "Premium", "Identidade visual": "Identidad visual",
+  "Telas & fluxo": "Pantallas y flujo", "Cards do Trello": "Tarjetas de Trello",
+  "Oi, eu sou a": "Hola, soy",
+  "A assistente geek do seu servidor: recebo a galera, organizo as notícias do Jornal MAB, cuido da moderação e deixo tudo com a cara da comunidade — sem você precisar programar nada.":
+    "La asistente geek de tu servidor: recibo a la comunidad, organizo las noticias del Jornal MAB, cuido la moderación y dejo todo con el estilo de tu comunidad, sin programar nada.",
+  "Boas-vindas automáticas": "Bienvenidas automáticas", "Notícias do Jornal MAB": "Noticias del Jornal MAB",
+  "Moderação inteligente": "Moderación inteligente", "Níveis & cargos": "Niveles y roles",
+  "Mascote ilustrada, rosa-choque, roxo e ciano neon: a Sophia é jovem, geek, segura e fácil de usar.":
+    "Mascota ilustrada, rosa intenso, morado y cian neón: Sophia es joven, geek, segura y fácil de usar.",
+  "Página principal, Entrar com Discord, escolha do servidor e Painel de controle com menu lateral e a funcionalidade aberta à direita.":
+    "Página principal, Iniciar sesión con Discord, elección del servidor y Panel de control con menú lateral y la función abierta a la derecha.",
+  "Cada jornada da Sophia vira um card organizado por importância: comunidade, moderação, suporte, conteúdo, voz e Premium.":
+    "Cada recorrido de Sophia se convierte en una tarjeta organizada por importancia: comunidad, moderación, soporte, contenido, voz y Premium.",
   "Início": "Inicio", "Funcionalidades": "Funciones", "Comandos": "Comandos",
   "Planos": "Planes", "Suporte": "Soporte", "Idioma": "Idioma",
   "Alternar tema claro/escuro": "Alternar tema claro/oscuro", "Sair": "Salir",
@@ -626,6 +654,8 @@ export const ES: Record<string, string> = {
   "Saiba mais": "Saber más", "Painel de controle": "Panel de control",
   "Menu principal": "Menú principal", "Menu do painel": "Menú del panel",
   "Trilha de navegação": "Ruta de navegación", "Servidor": "Servidor",
+  "Modo demonstração — dados de exemplo, sem acesso real ao Discord":
+    "Modo demostración — datos de ejemplo, sin acceso real a Discord",
   "Bot + painel para comunidades no Discord": "Bot + panel para comunidades en Discord",
   "Sua comunidade no Discord,": "Tu comunidad en Discord,",
   "organizada com sabedoria!": "¡organizada con sabiduría!",

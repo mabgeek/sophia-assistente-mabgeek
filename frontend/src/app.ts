@@ -3567,7 +3567,7 @@ function applyTheme(theme: ThemePreference): void {
     || (theme === "system" && window.matchMedia("(prefers-color-scheme: dark)").matches);
   document.body.classList.toggle("dark", dark);
   const themeBtn = $("#themeBtn");
-  themeBtn.textContent = dark ? "☀️" : "🌙";
+  themeBtn.textContent = `${dark ? "☀️" : "🌙"} ${t("Tema")}`;
   themeBtn.setAttribute("aria-pressed", String(dark));
   themeBtn.setAttribute("aria-label", t("Alternar tema claro/escuro"));
   document.querySelector("[data-theme-toggle]")?.setAttribute("aria-pressed", String(dark));
