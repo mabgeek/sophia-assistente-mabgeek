@@ -83,22 +83,16 @@ Para rodar localmente: sirva a pasta `frontend/` com qualquer servidor estático
   enviado no Slack `#sophia-assistente-mabgeek`, com roteiro de teste de
   2 minutos (página principal → Entrar com Discord → Autorizar → menu lateral
   → funcionalidades à direita → salvar alterações).
-- **API do painel** em `backend/panel_api.py` (somente biblioteca padrão):
-  serve o front-end e expõe `GET /api/health`, `GET /api/state`,
-  `PUT /api/state/<chave>`, `POST /api/tickets` e
-  `POST /api/auth/discord/callback` (troca do code OAuth2, requer
-  `DISCORD_CLIENT_ID`/`DISCORD_CLIENT_SECRET` no ambiente). Persistência em
-  JSON local; o front-end sincroniza cargos, tickets, boas-vindas e módulo
-  atual com a API quando ela está no ar, com fallback para localStorage.
-- **Testes:** `tests/test_panel_api.py` (unittest, sem rede).
-- **Como rodar tudo junto:** `python3 backend/panel_api.py` e abrir
-  `http://localhost:8080`.
-- **Segurança (revisão do Paulo/Dohko):** `backend/panel_api.py` é apenas apoio
-  do protótipo/demonstração — escuta em `127.0.0.1` por padrão, escritas só de
-  loopback ou com `SOPHIA_PANEL_TOKEN`, e a tela sinaliza "Modo demonstração".
-  A API real é a existente em `src/mabgeek_discord` (SSO Discord + CSRF + RBAC),
-  consumida pelo front-end TypeScript por `guild_id`, sem API paralela sem
-  autenticação em ambiente exposto.
+- **API paralela removida (revisão do Dohko, 2026-12-16):** a API local de
+  apoio ao protótipo (`backend/panel_api.py` + `tests/test_panel_api.py`)
+  foi **removida deste PR** antes do merge. Ela servia só para o teste
+  local inicial; a API real é a existente em `src/mabgeek_discord`
+  (SSO Discord + CSRF + RBAC), consumida pelo front-end TypeScript por
+  `guild_id`, sem API paralela sem autenticação.
+- **Como testar localmente:** `cd frontend && npm ci && npm run build &&
+  python3 -m http.server 8080` e abrir `http://localhost:8080` — sem
+  back-end na mesma origem, abre em **modo demonstração sinalizado**;
+  com o back-end real, usa a sessão/contrato por `guild_id`.
 
 ### Ajustes pedidos pelo Sr. Cléo no teste (2026-12-16)
 
@@ -139,8 +133,8 @@ breadcrumb e estado no servidor):
   `localStorage`/`sessionStorage` — o não salvo é perdido (regra do Dohko).
 - **Publicação (Paulo):** Caddy same-origin repassando o cookie de sessão,
   sem token no proxy; painel somente leitura até o go-live.
-- `backend/panel_api.py` segue apenas como apoio local do protótipo
-  (loopback/token), nunca como API real exposta.
+- A API local do protótipo foi removida do PR (revisão do Dohko); nada de
+  API paralela — só o contrato real por `guild_id`.
 
 ## Matriz comparativa Loritta × Sophia (pedido do Sr. Cléo, 2026-12-16)
 
@@ -357,7 +351,7 @@ pelo Paulo no Slack).
   breadcrumb, preços/métricas e banner da Casa com variantes escuras;
   fundos inline substituídos por classes (`row-soft` etc.).
 - **Testes**: `npm test` 16/16 (API 6, incluindo salvar/recarregar
-  favoritos com CSRF; painéis 8; i18n 2), typecheck strict, Python 8/8 e
+  favoritos com CSRF; painéis 8; i18n 2), typecheck strict e
   smoke estático HTTP 200 (`/`, `dist/app/app.js`, `dist/app/i18n.js`,
   `styles.css`).
 - Botão do canto superior por idioma, sempre deixando claro que o login

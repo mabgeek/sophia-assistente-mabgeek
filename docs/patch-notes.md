@@ -86,6 +86,19 @@ cliente existente), testes em `tests/test_patch_notes.py`.
 
 ## Não lançado (`develop`)
 
+### 2026-12-16 — Painel da Sophia: página principal, login com Discord e painel completo (PR nº 31)
+
+- A Sophia ganhou a cara nova: página principal ilustrada, entrada com a
+  conta do Discord (só autenticação, sem convidar o bot), escolha do
+  servidor e painel com menu lateral para configurar cada funcionalidade.
+- Impacto: quem administra uma comunidade consegue navegar por todas as
+  áreas (comunidade, moderação, suporte, conteúdo, voz, registros e
+  Premium) num lugar só, com permissões conforme o perfil no servidor.
+- Premium para Servidores: Básico R$ 34,99/mês e Completo R$ 59,99/mês
+  (anual com desconto); compra ainda em demonstração, sem cobrança.
+- Detalhe técnico: [PR nº 31](https://github.com/mabgeek/sophia-assistente-mabgeek/pull/31),
+  UX em `docs/ux-jornadas-sophia.md`.
+
 ### 2026-12-16 — Servidores favoritos guardados no servidor (PR nº 35)
 
 - O painel agora guarda os **servidores favoritos** de cada usuário no

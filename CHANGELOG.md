@@ -7,6 +7,15 @@ Todas as mudanças relevantes deste projeto são registradas aqui, seguindo
 ## [Não lançado]
 
 ### Adicionado
+- Telas da Sophia em TypeScript (PR nº 31): página principal ilustrada com
+  identidade visual própria, login via SSO do Discord (`identify`/`guilds`,
+  nunca `bot`), janela de escolha de servidores, painel com menu lateral e
+  Menu × Funcionalidade × Subfuncionalidade filtrado por perfil/`guild_id`,
+  favoritos persistidos, dispositivos/sessões (contrato do PR nº 36),
+  Premium para Servidores (Básico R$ 34,99 / Completo R$ 59,99), i18n
+  PT-BR/EN/ES, tema claro/escuro e acessibilidade. Modo demonstração
+  sinalizado sem back-end; sem sessão/estado em `localStorage`. UX de todas
+  as jornadas em `docs/ux-jornadas-sophia.md`.
 - Servidores favoritos no estado do usuário: `favorite_guild_ids` em
   `GET|PUT /api/frontend/state`, persistido por usuário no servidor
   (`panel_states`, até 100, deduplicado, só servidores administrados;
