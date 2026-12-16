@@ -522,7 +522,11 @@ jornada, com história validada pelo Michel, card, PR, testes e docs.
   `develop`; `release/*` → homologação → `main`; hotfix com retorno à
   `develop`. Commits convencionais, PR pequeno, revisão do TL, card no
   Trello classificado por jornada (template do BACKLOG, URGENTE só para
-  prioridade alta) e documentação no mesmo PR.
+  prioridade alta) e documentação no mesmo PR. Regra do Nones
+  (2026-12-16): bloqueio é **label `BLOCK`** — a coluna Bloqueados foi
+  removida e o cartão fica na lista com o registro do bloqueio; cartão
+  a partir do PRIORIZADO precisa de responsável (wiki Metodologia de
+  Projetos — Kanban §4.7).
 - **Testes:** suíte Python sem rede (fakes, SQLite temporário, coleção
   Mongo falsa), testes do gerador de embeds (JS/Python) e checagem de
   tipos do front. Regra de domínio nova sem teste não aprova.
@@ -616,7 +620,11 @@ jornada, com história validada pelo Michel, card, PR, testes e docs.
   `dash.sophia.com.br`/DNS, segredos no Parameter Store, esteiras com
   deploy desligado e GMUD aprovado. Não registrar domínio antes de
   validar grafia/registro/pagamento, nem desligar a VM antes de
-  validar a nuvem.
+  validar a nuvem. Avanço em 2026-12-16: EC2 de **homologação criada**
+  na AWS (t3.small, Elastic IP associado, portas 80/443 + SSM), mas a
+  homologação **ainda não subiu** — URL inválida aguardando bootstrap
+  Docker Compose/Caddy e domínio/DNS (proposta
+  `dash-hml.sophia.com.br`).
 - **Pipelines — Mergeado (PR nº 37), deploy real desligado:** teste =
   CI em PR/push sem deploy; desenvolvimento = merge na `develop`;
   homologação = `release/**`/tag rc/manual para validação; produção
