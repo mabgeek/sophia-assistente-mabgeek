@@ -147,6 +147,21 @@ class SessionTokenCipher:
         ).digest()
 
 
+def device_label_from_user_agent(user_agent: str) -> str:
+    """Rótulo grosseiro do dispositivo (navegador + sistema), sem fingerprint."""
+    ua = (user_agent or "")[:512]
+    browser = next((name for token, name in (
+        ("Edg/", "Edge"), ("OPR/", "Opera"), ("Firefox/", "Firefox"),
+        ("Chrome/", "Chrome"), ("Safari/", "Safari"),
+    ) if token in ua), "Navegador")
+    system = next((name for token, name in (
+        ("Windows", "Windows"), ("Android", "Android"),
+        ("iPhone", "iPhone"), ("iPad", "iPad"),
+        ("Macintosh", "macOS"), ("Linux", "Linux"),
+    ) if token in ua), "")
+    return f"{browser} · {system}" if system else browser
+
+
 @dataclass
 class PanelSession:
     """Estado server-side de um login no painel."""
@@ -166,6 +181,9 @@ class PanelSession:
     access_token_expires_at: int = 0
     refresh_token: str = field(default="", repr=False)
     scopes: tuple[str, ...] = ()
+    device_label: str = ""
+    user_agent: str = ""
+    ip_hash: str = field(default="", repr=False)
 
     @property
     def user(self) -> DiscordUser:
@@ -236,6 +254,8 @@ class PanelSessionStore:
         refresh_token: str = "",
         access_token_expires_at: int = 0,
         scopes: tuple[str, ...] = (),
+        user_agent: str = "",
+        ip_address: str = "",
     ) -> PanelSession:
         now = issued_at or int(time.time())
         session = PanelSession(
@@ -252,6 +272,9 @@ class PanelSessionStore:
             access_token_expires_at=access_token_expires_at,
             refresh_token=refresh_token,
             scopes=tuple(scopes),
+            device_label=device_label_from_user_agent(user_agent) if user_agent else "",
+            user_agent=(user_agent or "")[:512],
+            ip_hash=self._hash_ip(ip_address),
         )
         if self._cipher is not None:
             # CSRF determinístico por sessão: igual após reiniciar o painel.
@@ -297,6 +320,125 @@ class PanelSessionStore:
             with self._lock:
                 return self._sessions.pop(session_id, None) is not None
         return bool(self._repository.delete(self._session_hash(session_id)))
+
+    def _hash_ip(self, ip_address: str) -> str:
+        ip = (ip_address or "").strip()
+        if not ip:
+            return ""
+        if self._cipher is not None:
+            return self._cipher.hash_value("session-ip", ip)
+        return hashlib.sha256(f"sophia-session-ip:{ip}".encode()).hexdigest()
+
+    # --- gerenciamento de sessões (listar / revogar) -------------------------
+    def _ref_for_hash(self, session_hash: str) -> str:
+        """Referência opaca e estável da sessão para o front (não é o id)."""
+        if self._cipher is not None:
+            return self._cipher.hash_value("session-ref", session_hash)[:32]
+        return hashlib.sha256(f"sophia-session-ref:{session_hash}".encode()).hexdigest()[:32]
+
+    def _summary(self, *, ref: str, user_id: str, issued_at: int,
+                 last_seen_at: int, expires_at: int, device_label: str,
+                 user_agent: str, current: bool) -> dict[str, Any]:
+        return {
+            "id": ref,
+            "user_id": user_id,
+            "current": current,
+            "device_label": device_label or "Dispositivo desconhecido",
+            "user_agent": user_agent,
+            "issued_at": issued_at,
+            "last_seen_at": last_seen_at,
+            "expires_at": expires_at,
+            "rolling_ttl_seconds": self.ttl_seconds,
+            "persistent": self.persistent,
+        }
+
+    def list_for_user(self, user_id: str, *, current_session_id: str = "",
+                      now: int | None = None) -> list[dict[str, Any]]:
+        """Sessões ativas do usuário (expiradas são apagadas, não listadas)."""
+        current = int(time.time()) if now is None else now
+        self.purge_expired(now=current)
+        summaries: list[dict[str, Any]] = []
+        if self._repository is None:
+            with self._lock:
+                sessions = [s for s in self._sessions.values()
+                            if s.user_id == str(user_id)]
+            for session in sessions:
+                summaries.append(self._summary(
+                    ref=self._ref_for_hash(session.session_id),
+                    user_id=session.user_id, issued_at=session.issued_at,
+                    last_seen_at=session.last_seen_at,
+                    expires_at=session.expires_at,
+                    device_label=session.device_label,
+                    user_agent=session.user_agent,
+                    current=session.session_id == current_session_id))
+        else:
+            current_hash = (self._session_hash(current_session_id)
+                            if current_session_id else "")
+            for record in self._repository.list_all():
+                if record.user_id != str(user_id):
+                    continue
+                summaries.append(self._summary(
+                    ref=self._ref_for_hash(record.id),
+                    user_id=record.user_id,
+                    issued_at=_epoch(record.issued_at),
+                    last_seen_at=_epoch(record.last_seen_at),
+                    expires_at=_epoch(record.expires_at),
+                    device_label=record.device_label,
+                    user_agent=record.user_agent,
+                    current=record.id == current_hash))
+        summaries.sort(key=lambda item: item["last_seen_at"], reverse=True)
+        return summaries
+
+    def revoke_ref(self, user_id: str, ref: str, *,
+                   current_session_id: str = "",
+                   now: int | None = None) -> dict[str, Any] | None:
+        """Revoga uma sessão do usuário pela referência opaca.
+
+        Devolve ``{"revoked": True, "current": bool}`` ou ``None`` se a
+        referência não é de sessão ativa deste usuário (404 no chamador,
+        sem vazar existência de sessão de outra pessoa).
+        """
+        for summary in self.list_for_user(
+                user_id, current_session_id=current_session_id, now=now):
+            if not hmac.compare_digest(summary["id"], ref or ""):
+                continue
+            if self._repository is None:
+                with self._lock:
+                    target = next(
+                        (sid for sid, s in self._sessions.items()
+                         if s.user_id == str(user_id)
+                         and self._ref_for_hash(sid) == ref), None)
+                    if target is None:
+                        return None
+                    del self._sessions[target]
+            else:
+                record = next(
+                    (r for r in self._repository.list_all()
+                     if r.user_id == str(user_id)
+                     and self._ref_for_hash(r.id) == ref), None)
+                if record is None or not self._repository.delete(record.id):
+                    return None
+            return {"revoked": True, "current": bool(summary["current"]),
+                    "id": ref}
+        return None
+
+    def revoke_all(self, user_id: str, *, keep_session_id: str = "",
+                   now: int | None = None) -> dict[str, Any]:
+        """Encerra todas as sessões do usuário (opcionalmente mantém a atual)."""
+        summaries = self.list_for_user(
+            user_id, current_session_id=keep_session_id, now=now)
+        revoked = 0
+        kept_current = False
+        for summary in summaries:
+            if keep_session_id and summary["current"]:
+                kept_current = True
+                continue
+            if self.revoke_ref(user_id, summary["id"],
+                               current_session_id=keep_session_id, now=now):
+                revoked += 1
+        return {"revoked": revoked, "kept_current": kept_current,
+                "active": len(self.list_for_user(
+                    user_id, current_session_id=keep_session_id, now=now))}
 
     # --- validade rolante ----------------------------------------------------
     def roll(self, session: PanelSession, *, now: int) -> bool:
@@ -366,6 +508,9 @@ class PanelSessionStore:
                 else None
             ),
             scopes=session.scopes,
+            device_label=session.device_label,
+            user_agent=session.user_agent,
+            ip_hash=session.ip_hash,
         )
 
     def _from_record(
@@ -402,6 +547,9 @@ class PanelSessionStore:
             access_token_expires_at=_epoch(record.access_token_expires_at),
             refresh_token=refresh_token or "",
             scopes=tuple(record.scopes),
+            device_label=record.device_label,
+            user_agent=record.user_agent,
+            ip_hash=record.ip_hash,
         )
 
     def _upsert_user(self, user: DiscordUser, now: int) -> None:

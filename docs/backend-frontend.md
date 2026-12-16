@@ -72,6 +72,31 @@ servidor com a Sophia presente; senão `403`) e **gera o breadcrumb** —
 campo `breadcrumb` enviado pelo cliente é recusado. Navegar num módulo
 ou no detalhe do servidor também registra a posição atual.
 
+## Gerenciar sessões/dispositivos
+
+O back-end controla as sessões; o front só consome o contrato (sem estado
+paralelo no cliente). O bootstrap já traz `sessions` (lista, `current`,
+`active_count` e URLs) e `auth.sessions_url`/`state_url`/`bootstrap_url`.
+
+```http
+GET    /api/frontend/sessions                 # sessões ativas do usuário
+DELETE /api/frontend/sessions/<id>            # revoga uma (X-CSRF-Token)
+POST   /api/frontend/sessions/revoke-all      # {"keep_current": true|false}
+```
+
+Cada sessão: `{id (referência opaca, não é o session_id), current,
+device_label, user_agent, issued_at, last_seen_at, expires_at,
+rolling_ttl_seconds, persistent}`. Só sessões do próprio usuário são
+visíveis/revogáveis (referência de outra pessoa = `404`); escrita exige
+CSRF (`403` sem). Revogar a sessão atual limpa o cookie. Expiração segue
+rolante de 7 dias: sessão expirada some da lista e perde acesso.
+Revogar/expirar **não** apaga estado/preferências/configurações salvos;
+dado não salvo continua perdido (regra abaixo). Toda revogação é
+auditada (`auth.session_revoked_by_user`/`auth.sessions_revoked`).
+O time, com `users.manage`, usa `GET|DELETE|POST /api/admin/sessions`
+(`?user_id=<id Discord>`, CSRF nas escritas) para revogar sessões de um
+usuário (ex.: conta comprometida), também com auditoria.
+
 ## Persistência: o não salvo é perdido (regra do Dohko)
 
 O servidor é a fonte da verdade. Só persiste o que foi salvo

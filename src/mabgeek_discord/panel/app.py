@@ -15,6 +15,10 @@ Rotas:
   breadcrumb+estado/preferências restaurados do usuário)
 - ``GET|PUT /api/frontend/state``       estado do usuário (servidor/módulo/
   breadcrumb/tema/idioma; PUT exige CSRF)
+- ``GET  /api/frontend/sessions``       sessões ativas do usuário (dispositivos)
+- ``DELETE /api/frontend/sessions/<id>`` revoga uma sessão (CSRF)
+- ``POST /api/frontend/sessions/revoke-all`` encerra todas (CSRF)
+- ``GET|DELETE|POST /api/admin/sessions...`` sessões de um usuário (users.manage)
 - ``GET  /api/guilds/<id>/modules/<m>`` dados reais do módulo (por guild_id)
 - ``GET  /api/guilds``                  servidores administráveis do usuário
 - ``GET  /api/guilds/<id>``             config + botões de cargo do servidor
@@ -222,6 +226,7 @@ class PanelApp:
             payload["user"] = session.user.to_dict()
             payload["csrf_token"] = session.csrf_token
             payload["session"] = self._session_payload(session)
+            payload["sessions"] = self._sessions_contract(session)
             return _json(200, payload)
         if path == "/api/frontend/state" and method in ("GET", "PUT"):
             session = self._require_session(headers)
@@ -247,6 +252,9 @@ class PanelApp:
                 "theme": state["theme"], "locale": state["locale"],
             })
             return _json(200, {"state": state, "breadcrumb": state["breadcrumb"]})
+        if path == "/api/frontend/sessions" or path.startswith(
+                "/api/frontend/sessions/"):
+            return self._session_routes(method, path, headers, body)
         if method == "GET" and path == "/api/guilds":
             session = self._require_session(headers)
             if isinstance(session, HttpResponse):
@@ -350,7 +358,8 @@ class PanelApp:
                     "/api/admin/events": "events.view"}.get(path)
         if any(path == f"/api/admin/{kind}" or
                path.startswith(f"/api/admin/{kind}/")
-               for kind in ("users", "profiles", "permissions", "features")):
+               for kind in ("users", "profiles", "permissions", "features",
+                            "sessions")):
             required = "users.manage"
         if required and required not in actor[4]:
             self._panel.record_audit(
@@ -376,6 +385,8 @@ class PanelApp:
                 guild_id=parse_guild_id(guild_raw) if guild_raw else None,
                 authorized=True)
             return _json(200, {"events": events})
+        if path == "/api/admin/sessions" or path.startswith("/api/admin/sessions/"):
+            return self._admin_session_routes(method, path, query, headers, body, actor)
         if path == "/api/admin/users" or path.startswith("/api/admin/users/"):
             return self._admin_users_routes(method, path, headers, body, actor)
         for kind in ("profiles", "permissions", "features"):
@@ -656,6 +667,9 @@ class PanelApp:
                 if result.access_token_expires_in > 0 else 0
             ),
             scopes=result.scopes,
+            user_agent=headers.get("user-agent", ""),
+            ip_address=(headers.get("x-forwarded-for", "").split(",")[0].strip()
+                        or headers.get("x-real-ip", "")),
         )
         self._panel.ensure_frontend_state(result.user.id)
         self._panel.record_audit(
@@ -788,6 +802,111 @@ class PanelApp:
             "invite_url": self._panel.invite_url(),
             "session": self._session_payload(session),
         })
+
+    def _sessions_contract(self, session: PanelSession) -> dict:
+        """Contrato de sessões para o front (sem estado paralelo no cliente)."""
+        now = int(self._clock())
+        sessions = self._sessions.list_for_user(
+            session.user_id, current_session_id=session.session_id, now=now)
+        return {
+            "list_url": "/api/frontend/sessions",
+            "revoke_url_template": "/api/frontend/sessions/{id}",
+            "revoke_all_url": "/api/frontend/sessions/revoke-all",
+            "csrf_header": "X-CSRF-Token",
+            "active_count": len(sessions),
+            "current": next((item for item in sessions if item["current"]), None),
+            "sessions": sessions,
+        }
+
+    def _session_routes(self, method, path, headers, body) -> HttpResponse:
+        session = self._require_session(headers)
+        if isinstance(session, HttpResponse):
+            return session
+        now = int(self._clock())
+        if method == "GET" and path == "/api/frontend/sessions":
+            return _json(200, self._sessions_contract(session))
+        csrf_error = self._check_csrf(session, headers)
+        if csrf_error:
+            return csrf_error
+        if method == "POST" and path == "/api/frontend/sessions/revoke-all":
+            payload = self._json_body(body) if body else {}
+            if isinstance(payload, HttpResponse):
+                return payload
+            if not isinstance(payload, dict):
+                return _error(400, "JSON inválido.")
+            unknown = sorted(set(payload) - {"keep_current"})
+            if unknown:
+                return _error(400, "Campos desconhecidos: " + ", ".join(unknown))
+            keep_current = payload.get("keep_current", True)
+            if not isinstance(keep_current, bool):
+                return _error(400, "keep_current deve ser verdadeiro ou falso.")
+            result = self._sessions.revoke_all(
+                session.user_id,
+                keep_session_id=session.session_id if keep_current else "",
+                now=now)
+            self._audit(headers, "auth.sessions_revoked", details={
+                "revoked": result["revoked"], "keep_current": keep_current})
+            cookies = ()
+            if not keep_current:
+                _RENEWED_COOKIE.set(None)
+                cookies = (self._sso.codec.clear_session_cookie(),)
+            return _json(200, {"ok": True, **result,
+                               "current_revoked": not keep_current}, cookies)
+        if method == "DELETE" and path.startswith("/api/frontend/sessions/"):
+            ref = urllib.parse.unquote(path.removeprefix("/api/frontend/sessions/"))
+            if not ref or "/" in ref:
+                return _error(404, "Sessão não encontrada.")
+            result = self._sessions.revoke_ref(
+                session.user_id, ref,
+                current_session_id=session.session_id, now=now)
+            if result is None:
+                return _error(404, "Sessão não encontrada.")
+            self._audit(headers, "auth.session_revoked_by_user", details={
+                "session_ref": ref[:8], "current": result["current"]})
+            cookies = ()
+            if result["current"]:
+                _RENEWED_COOKIE.set(None)
+                cookies = (self._sso.codec.clear_session_cookie(),)
+            return _json(200, {"ok": True, **result}, cookies)
+        return _error(404, "Página não encontrada.")
+
+    def _admin_session_routes(self, method, path, query, headers, body, actor):
+        """Sessões de um usuário Discord para o time (users.manage + CSRF)."""
+        user_id = (query.get("user_id") or [""])[0].strip()
+        if method == "POST" and path == "/api/admin/sessions/revoke-all":
+            payload = self._json_body(body) if body else {}
+            if isinstance(payload, HttpResponse):
+                return payload
+            if isinstance(payload, dict) and payload.get("user_id"):
+                user_id = str(payload["user_id"]).strip()
+        if not user_id.isdigit():
+            return _error(400, "Informe user_id (ID do usuário no Discord).")
+        now = int(self._clock())
+        if method == "GET" and path == "/api/admin/sessions":
+            sessions = self._sessions.list_for_user(user_id, now=now)
+            return _json(200, {"user_id": user_id, "sessions": sessions,
+                               "active_count": len(sessions)})
+        csrf_error = self._check_csrf(actor[2], headers)
+        if csrf_error:
+            return csrf_error
+        if method == "POST" and path == "/api/admin/sessions/revoke-all":
+            result = self._sessions.revoke_all(user_id, now=now)
+            self._panel.record_audit(
+                "admin.sessions_revoked", actor_id=actor[0],
+                actor_name=actor[1],
+                details={"user_id": user_id, "revoked": result["revoked"]})
+            return _json(200, {"ok": True, "user_id": user_id, **result})
+        if method == "DELETE" and path.startswith("/api/admin/sessions/"):
+            ref = urllib.parse.unquote(path.removeprefix("/api/admin/sessions/"))
+            result = self._sessions.revoke_ref(user_id, ref, now=now)
+            if result is None:
+                return _error(404, "Sessão não encontrada.")
+            self._panel.record_audit(
+                "admin.session_revoked", actor_id=actor[0],
+                actor_name=actor[1],
+                details={"user_id": user_id, "session_ref": ref[:8]})
+            return _json(200, {"ok": True, "user_id": user_id, **result})
+        return _error(404, "Página não encontrada.")
 
     def _logout(self, headers) -> HttpResponse:
         session = self._require_session(headers)
