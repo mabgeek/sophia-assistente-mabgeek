@@ -86,6 +86,10 @@ cliente existente), testes em `tests/test_patch_notes.py`.
 
 ## Não lançado (`develop`)
 
+### 2026-12-16 — Hero igual à referência aprovada, 0.8.3 (PR nº 55)
+
+- Topo/hero escuros roxos, mascote em card à esquerda e botões da referência; demo no DEV com `?demo=1`, sinalizada e sem dado real.
+
 ### 2026-12-16 — DAS v2.3: as 3 peças da Sophia (Interno)
 
 - DAS atualizado com as 3 peças definidas pelo Sr. Cléo: client/bot

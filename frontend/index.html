@@ -5,49 +5,54 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Sophia — Sua comunidade no Discord, organizada com sabedoria!</title>
 <meta name="description" content="Painel da Sophia: página principal, login via SSO do Discord e módulos de gestão de comunidades.">
-<meta name="sophia-build" content="sophia-assistente-alpha-build-0.8.1">
+<meta name="sophia-build" content="sophia-assistente-alpha-build-0.8.3">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;700;800&family=Nunito:wght@400;600;700;800&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;700;800&family=Pacifico&family=Nunito:wght@400;600;700;800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="styles.css">
 </head>
 <body>
 <a class="skip-link" href="#homeView" data-i18n="Pular para o conteúdo">Pular para o conteúdo</a>
+<div id="demoBanner" class="demo-banner" hidden>🧪 <span data-i18n="Modo demonstração — dados de exemplo, sem acesso real ao Discord">Modo demonstração — dados de exemplo, sem acesso real ao Discord</span></div>
 <header class="topbar">
-  <a class="brand" href="#" data-nav="home"><img class="brand-art" src="assets/sophia-identidade.svg" alt="" aria-hidden="true"><span class="brand-name">Sophia</span></a>
+  <a class="brand" href="#" data-nav="home"><span class="brand-name">Sophia</span><span class="brand-star" aria-hidden="true">★</span></a>
   <nav class="topmenu" aria-label="Menu principal" data-i18n-aria="Menu principal">
     <button data-nav="home" class="active" data-i18n="Início">Início</button>
     <button data-nav="features" data-i18n="Funcionalidades">Funcionalidades</button>
     <button data-nav="commands" data-i18n="Comandos">Comandos</button>
-    <button data-nav="plans" data-i18n="Planos">Planos</button>
-    <button data-nav="support" data-i18n="Suporte">Suporte</button>
+    <button data-nav="plans" data-i18n="Premium">Premium</button>
+    <button data-nav="identity" data-i18n="Identidade visual">Identidade visual</button>
+    <button data-nav="flow" data-i18n="Telas &amp; fluxo">Telas &amp; fluxo</button>
+    <button data-nav="trello-cards" data-i18n="Cards do Trello">Cards do Trello</button>
   </nav>
   <div class="top-actions">
     <select id="langSelect" aria-label="Idioma" data-i18n-aria="Idioma"><option value="pt-BR">PT-BR</option><option value="en-US">EN</option><option value="es-ES">ES</option></select>
-    <button id="themeBtn" class="btn btn-ghost" aria-label="Alternar tema claro/escuro" data-i18n-aria="Alternar tema claro/escuro" aria-pressed="false">🌙</button>
+    <button id="themeBtn" class="btn btn-ghost" aria-label="Alternar tema claro/escuro" data-i18n-aria="Alternar tema claro/escuro" aria-pressed="false">☀️ <span data-i18n="Tema">Tema</span></button>
     <button id="userChip" class="user-chip" hidden></button>
-    <button id="loginBtn" class="btn btn-discord" data-i18n="Entrar com Discord" data-i18n-aria="Entrar com Discord" aria-label="Entrar com Discord">Entrar com Discord</button>
+    <button id="loginBtn" class="btn btn-discord" data-i18n-aria="Entrar com Discord" aria-label="Entrar com Discord"><span aria-hidden="true">💬</span> <span data-i18n="Entrar com Discord">Entrar com Discord</span></button>
     <button id="logoutBtn" class="btn btn-ghost" hidden data-i18n="Sair">Sair</button>
   </div>
 </header>
 
 <main id="homeView">
   <section class="hero">
-    <div class="hero-copy">
-      <p class="eyebrow">✨ <span data-i18n="Bot + painel para comunidades no Discord">Bot + painel para comunidades no Discord</span></p>
-      <h1><span data-i18n="Sua comunidade no Discord,">Sua comunidade no Discord,</span> <span data-i18n="organizada com sabedoria!">organizada com sabedoria!</span></h1>
-      <p class="lead" data-i18n="Automatize, modere e engaje sua comunidade em segundos. Painel completo, bonito e 100% personalizável para gerenciar tudo direto do navegador.">Automatize, modere e engaje sua comunidade em segundos. Painel completo, bonito e 100% personalizável para gerenciar tudo direto do navegador.</p>
-      <div class="hero-cta">
-        <button class="btn btn-pink btn-lg" id="addBtn" data-i18n="Convidar a Sophia">Convidar a Sophia</button>
-        <button class="btn btn-green btn-lg" id="learnBtn" data-i18n="Saiba mais">Saiba mais</button>
-        <button class="btn btn-discord btn-lg" id="panelBtn" data-i18n="Painel de controle">Painel de controle</button>
-      </div>
+    <div class="hero-art">
+      <img class="mascot-art" src="assets/sophia-hero-referencia.svg" alt="Sophia, mascote ilustrada de moletom roxo, cabelo violeta com mechas ciano e rosa, acenando">
     </div>
-    <div class="hero-art" aria-hidden="true">
-      <img class="mascot-art" src="assets/sophia-identidade.svg" alt="Sophia, mascote ilustrada em rosa, roxo e ciano">
-      <div class="bubble b1">💬 Boas-vindas automáticas</div>
-      <div class="bubble b2">🏷️ Cargos por reação</div>
-      <div class="bubble b3">🛡️ Moderação inteligente</div>
-      <div class="bubble b4">🎟️ Tickets de suporte</div>
+    <div class="hero-copy">
+      <p class="hero-hello" data-i18n="Oi, eu sou a">Oi, eu sou a</p>
+      <h1><span class="hero-name">Sophia</span></h1>
+      <p class="lead" data-i18n="A assistente geek do seu servidor: recebo a galera, organizo as notícias do Jornal MAB, cuido da moderação e deixo tudo com a cara da comunidade — sem você precisar programar nada.">A assistente geek do seu servidor: recebo a galera, organizo as notícias do Jornal MAB, cuido da moderação e deixo tudo com a cara da comunidade — sem você precisar programar nada.</p>
+      <div class="hero-cta">
+        <button class="btn btn-pink btn-lg" id="addBtn"><span aria-hidden="true">+</span> <span data-i18n="Convidar a Sophia">Convidar a Sophia</span></button>
+        <button class="btn btn-green btn-lg" id="learnBtn"><span aria-hidden="true">★</span> <span data-i18n="Saiba mais">Saiba mais</span></button>
+        <button class="btn btn-panel btn-lg" id="panelBtn"><span aria-hidden="true">◎</span> <span data-i18n="Painel de controle">Painel de controle</span></button>
+      </div>
+      <ul class="hero-chips">
+        <li data-i18n="Boas-vindas automáticas">Boas-vindas automáticas</li>
+        <li data-i18n="Notícias do Jornal MAB">Notícias do Jornal MAB</li>
+        <li data-i18n="Moderação inteligente">Moderação inteligente</li>
+        <li data-i18n="Níveis &amp; cargos">Níveis &amp; cargos</li>
+      </ul>
     </div>
   </section>
 
@@ -75,6 +80,19 @@
   <section id="support" class="section">
     <h2 data-i18n="Suporte">Suporte</h2>
     <p data-i18n="Precisa de ajuda? Abra um ticket pelo painel (menu Suporte) ou fale com a equipe da MAB GEEK no servidor oficial.">Precisa de ajuda? Abra um ticket pelo painel (menu Suporte) ou fale com a equipe da MAB GEEK no servidor oficial.</p>
+  </section>
+
+  <section id="identity" class="section">
+    <h2 data-i18n="Identidade visual">Identidade visual</h2>
+    <p data-i18n="Mascote ilustrada, rosa-choque, roxo e ciano neon: a Sophia é jovem, geek, segura e fácil de usar.">Mascote ilustrada, rosa-choque, roxo e ciano neon: a Sophia é jovem, geek, segura e fácil de usar.</p>
+  </section>
+  <section id="flow" class="section">
+    <h2 data-i18n="Telas &amp; fluxo">Telas &amp; fluxo</h2>
+    <p data-i18n="Página principal, Entrar com Discord, escolha do servidor e Painel de controle com menu lateral e a funcionalidade aberta à direita.">Página principal, Entrar com Discord, escolha do servidor e Painel de controle com menu lateral e a funcionalidade aberta à direita.</p>
+  </section>
+  <section id="trello-cards" class="section">
+    <h2 data-i18n="Cards do Trello">Cards do Trello</h2>
+    <p data-i18n="Cada jornada da Sophia vira um card organizado por importância: comunidade, moderação, suporte, conteúdo, voz e Premium.">Cada jornada da Sophia vira um card organizado por importância: comunidade, moderação, suporte, conteúdo, voz e Premium.</p>
   </section>
 </main>
 
@@ -104,7 +122,7 @@
 <div id="messageEditorModal" class="modal" hidden role="dialog" aria-modal="true" aria-labelledby="messageEditorTitle">
   <div class="modal-card modal-editor"><div id="messageEditorBody"></div></div>
 </div>
-<footer class="public-footer"><span>Sophia v0.8.1</span><span id="buildCode">· build sophia-assistente-alpha-build-0.8.1</span></footer>
+<footer class="public-footer"><span>Sophia v0.8.3</span><span id="buildCode">· build sophia-assistente-alpha-build-0.8.3</span></footer>
 <div id="toast" role="status" hidden></div>
 <script type="module" src="dist/app/app.js"></script>
 </body>

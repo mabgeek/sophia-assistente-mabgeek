@@ -394,6 +394,7 @@ function refreshAuthChrome(): void {
     chip.innerHTML = "";
     chip.removeAttribute("title");
   }
+  $("#demoBanner").hidden = state.mode !== "demo";
 }
 
 /* ---------------- Login, convite e escolha do servidor ---------------- */
@@ -3566,7 +3567,7 @@ function applyTheme(theme: ThemePreference): void {
     || (theme === "system" && window.matchMedia("(prefers-color-scheme: dark)").matches);
   document.body.classList.toggle("dark", dark);
   const themeBtn = $("#themeBtn");
-  themeBtn.textContent = dark ? "☀️" : "🌙";
+  themeBtn.textContent = `${dark ? "☀️" : "🌙"} ${t("Tema")}`;
   themeBtn.setAttribute("aria-pressed", String(dark));
   themeBtn.setAttribute("aria-label", t("Alternar tema claro/escuro"));
   document.querySelector("[data-theme-toggle]")?.setAttribute("aria-pressed", String(dark));
@@ -3743,6 +3744,16 @@ async function init(): Promise<void> {
   renderSideMenu();
   bindChrome();
   applyTheme("system");
+  // Versão de referência (protótipo aprovado) navegável no DEV: ?demo=1
+  // abre a demonstração sinalizada, só em memória, sem dado real e sem
+  // tocar na sessão. Sem o parâmetro, vale o fluxo real (401 = público).
+  if (new URLSearchParams(window.location.search).get("demo") === "1") {
+    state.mode = "demo";
+    state.guilds = DEMO_GUILDS;
+    state.readOnly = false;
+    showHome();
+    return;
+  }
   try {
     const bootstrap = await api.bootstrap();
     state.mode = "auth";
