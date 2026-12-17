@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title data-i18n="Sophia — Sua comunidade no Discord, organizada com sabedoria!">Sophia — Sua comunidade no Discord, organizada com sabedoria!</title>
 <meta name="description" data-i18n-content="Painel da Sophia: página principal, login via SSO do Discord e módulos de gestão de comunidades." content="Painel da Sophia: página principal, login via SSO do Discord e módulos de gestão de comunidades.">
-<meta name="sophia-build" content="sophia-assistente-alpha-build-0.8.15">
+<meta name="sophia-build" content="sophia-assistente-alpha-build-0.8.16">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;700;800&family=Pacifico&family=Nunito:wght@400;600;700;800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="styles.css">
@@ -65,8 +65,8 @@
         <button class="btn btn-violet" id="panelBtn">◎ <span data-i18n="Painel de controle">Painel de controle</span></button>
       </div>
       <div class="hero-chips">
-        <span data-i18n="Boas-vindas automáticas">Boas-vindas automáticas</span><span data-i18n="Notícias do Jornal MAB">Notícias do Jornal MAB</span>
-        <span data-i18n="Moderação inteligente">Moderação inteligente</span><span data-i18n="Níveis &amp; cargos">Níveis &amp; cargos</span>
+        <button type="button" class="hero-chip" data-home-target="features" data-i18n="Boas-vindas automáticas">Boas-vindas automáticas</button><button type="button" class="hero-chip" data-home-target="features" data-i18n="Notícias do Jornal MAB">Notícias do Jornal MAB</button>
+        <button type="button" class="hero-chip" data-home-target="features" data-i18n="Moderação inteligente">Moderação inteligente</button><button type="button" class="hero-chip" data-home-target="commands" data-i18n="Níveis &amp; cargos">Níveis &amp; cargos</button>
       </div>
     </div>
   </div>
@@ -81,7 +81,7 @@
     <div>
       <h3 data-i18n="Notícias que chegam sozinhas">Notícias que chegam sozinhas</h3>
       <p data-i18n="Publicou no Jornal MAB ou nas redes sociais? Eu anuncio no canal que você escolher, com capa, título e link — a galera fica sabendo na hora, sem ninguém precisar copiar e colar.">Publicou no Jornal MAB ou nas redes sociais? Eu anuncio no canal que você escolher, com capa, título e link — a galera fica sabendo na hora, sem ninguém precisar copiar e colar.</p>
-      <div class="chiprow"><span class="chip" data-i18n="Jornal MAB">Jornal MAB</span><span class="chip" data-i18n="Redes sociais">Redes sociais</span><span class="chip" data-i18n="Avisos agendados">Avisos agendados</span><span class="chip"><code>/noticia</code></span></div>
+      <div class="chiprow"><button type="button" class="chip" data-home-command="Jornal MAB" data-i18n="Jornal MAB">Jornal MAB</button><button type="button" class="chip" data-home-command="Redes sociais" data-i18n="Redes sociais">Redes sociais</button><button type="button" class="chip" data-home-command="Avisos agendados" data-i18n="Avisos agendados">Avisos agendados</button><button type="button" class="chip" data-home-command="/noticia"><code>/noticia</code></button></div>
     </div>
   </div>
   <div class="feature rev">
@@ -89,7 +89,7 @@
     <div>
       <h3 data-i18n="Moderação sem dor de cabeça">Moderação sem dor de cabeça</h3>
       <p data-i18n="Anti-spam, filtro de links e palavras, registro de tudo que acontece e punições automáticas configuráveis. Você descansa, eu fico de olho no servidor.">Anti-spam, filtro de links e palavras, registro de tudo que acontece e punições automáticas configuráveis. Você descansa, eu fico de olho no servidor.</p>
-      <div class="chiprow"><span class="chip" data-i18n="Anti-spam">Anti-spam</span><span class="chip" data-i18n="Filtro de links">Filtro de links</span><span class="chip" data-i18n="Logs completos">Logs completos</span><span class="chip"><code>/ban</code></span><span class="chip"><code>/limpar</code></span></div>
+      <div class="chiprow"><button type="button" class="chip" data-home-command="Anti-spam" data-i18n="Anti-spam">Anti-spam</button><button type="button" class="chip" data-home-command="Filtro de links" data-i18n="Filtro de links">Filtro de links</button><button type="button" class="chip" data-home-command="Logs completos" data-i18n="Logs completos">Logs completos</button><button type="button" class="chip" data-home-command="/ban"><code>/ban</code></button><button type="button" class="chip" data-home-command="/limpar"><code>/limpar</code></button></div>
     </div>
   </div>
 </section>
@@ -106,12 +106,12 @@
   <p class="sub" data-i18n="Chamativa e ilustrada, no espírito dos grandes bots brasileiros: mascote própria, fundo índigo com rabiscos, cores vibrantes e botões “fofinhos” com sombra dura.">Chamativa e ilustrada, no espírito dos grandes bots brasileiros: mascote própria, fundo índigo com rabiscos, cores vibrantes e botões “fofinhos” com sombra dura.</p>
   <div class="id-grid">
     <div class="id-card"><h3 data-i18n="Paleta de cores">Paleta de cores</h3><div class="swatches">
-      <div class="swatch" style="background:#24106e"><span class="sw-name" data-i18n="Índigo">Índigo</span><span class="sw-hex">#24106E</span></div>
-      <div class="swatch" style="background:#7c3aed"><span class="sw-name" data-i18n="Violeta">Violeta</span><span class="sw-hex">#7C3AED</span></div>
-      <div class="swatch" style="background:#ec2c8c"><span class="sw-name" data-i18n="Magenta">Magenta</span><span class="sw-hex">#EC2C8C</span></div>
-      <div class="swatch" style="background:#19c8e8"><span class="sw-name" data-i18n="Ciano">Ciano</span><span class="sw-hex">#19C8E8</span></div>
-      <div class="swatch" style="background:#ffc93c;color:#5b4300;text-shadow:none"><span class="sw-name" data-i18n="Estrela">Estrela</span><span class="sw-hex">#FFC93C</span></div>
-      <div class="swatch" style="background:#2fd66f;color:#07331a;text-shadow:none"><span class="sw-name" data-i18n="Online">Online</span><span class="sw-hex">#2FD66F</span></div>
+      <button type="button" class="swatch" data-copy-color style="background:#24106e"><span class="sw-name" data-i18n="Índigo">Índigo</span><span class="sw-hex">#24106E</span></button>
+      <button type="button" class="swatch" data-copy-color style="background:#7c3aed"><span class="sw-name" data-i18n="Violeta">Violeta</span><span class="sw-hex">#7C3AED</span></button>
+      <button type="button" class="swatch" data-copy-color style="background:#ec2c8c"><span class="sw-name" data-i18n="Magenta">Magenta</span><span class="sw-hex">#EC2C8C</span></button>
+      <button type="button" class="swatch" data-copy-color style="background:#19c8e8"><span class="sw-name" data-i18n="Ciano">Ciano</span><span class="sw-hex">#19C8E8</span></button>
+      <button type="button" class="swatch" data-copy-color style="background:#ffc93c;color:#5b4300;text-shadow:none"><span class="sw-name" data-i18n="Estrela">Estrela</span><span class="sw-hex">#FFC93C</span></button>
+      <button type="button" class="swatch" data-copy-color style="background:#2fd66f;color:#07331a;text-shadow:none"><span class="sw-name" data-i18n="Online">Online</span><span class="sw-hex">#2FD66F</span></button>
     </div></div>
     <div class="id-card"><h3 data-i18n="Tipografia">Tipografia</h3>
       <p class="tipo-ex"><small data-i18n="Nome / assinatura — Pacifico">Nome / assinatura — Pacifico</small><span style="font-family:Pacifico,cursive;font-size:34px;color:var(--magenta)">Sophia</span></p>
@@ -142,7 +142,7 @@
       <p class="plan-note" data-i18n="ou 12 × R$ 47,99 no plano anual (-20%) · total de R$ 575,88 no ano">ou 12 × R$ 47,99 no plano anual (-20%) · total de R$ 575,88 no ano</p>
       <button class="btn-plan-buy green" data-plan="completo" data-i18n="Assinar no painel">Assinar no painel</button></div>
   </div>
-  <div class="home-pay"><span class="home-pay-label" data-i18n="Nós aceitamos:">Nós aceitamos:</span><span>Pix</span><span data-i18n="Cartão de Crédito">Cartão de Crédito</span><span data-i18n="Cartão de Débito">Cartão de Débito</span><span data-i18n="Boleto">Boleto</span></div>
+  <div class="home-pay"><span class="home-pay-label" data-i18n="Nós aceitamos:">Nós aceitamos:</span><button type="button" data-payment="Pix">Pix</button><button type="button" data-payment="Cartão de Crédito" data-i18n="Cartão de Crédito">Cartão de Crédito</button><button type="button" data-payment="Cartão de Débito" data-i18n="Cartão de Débito">Cartão de Débito</button><button type="button" data-payment="Boleto" data-i18n="Boleto">Boleto</button></div>
 </section>
 
 <div class="cta-final"><div class="cta-box">
@@ -178,7 +178,7 @@
 <div id="messageEditorModal" class="modal" hidden role="dialog" aria-modal="true" aria-labelledby="messageEditorTitle">
   <div class="modal-card modal-editor"><div id="messageEditorBody"></div></div>
 </div>
-<footer><span class="logo">Sophia<span class="star" aria-hidden="true">★</span></span><p data-i18n="Assistente geek da MAB Geek · Proposta de telas para discussão da equipe">Assistente geek da MAB Geek · Proposta de telas para discussão da equipe</p><p class="footer-build"><span>Sophia v0.8.15</span> <span id="buildCode">· build sophia-assistente-alpha-build-0.8.15</span></p></footer>
+<footer><span class="logo">Sophia<span class="star" aria-hidden="true">★</span></span><p data-i18n="Assistente geek da MAB Geek · Proposta de telas para discussão da equipe">Assistente geek da MAB Geek · Proposta de telas para discussão da equipe</p><p class="footer-build"><span>Sophia v0.8.16</span> <span id="buildCode">· build sophia-assistente-alpha-build-0.8.16</span></p></footer>
 <div id="toast" role="status" hidden></div>
 <script type="module" src="dist/app/app.js"></script>
 </body>

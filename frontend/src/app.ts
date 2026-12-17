@@ -357,7 +357,7 @@ function renderCommands(query: string): void {
     `${cmd} ${desc} ${t(desc)} ${cat} ${t(cat)} ${syn}`.toLowerCase().includes(query.toLowerCase()),
   );
   $("#commandCards").innerHTML = list.length
-    ? list.map(([cmd, desc, cat, syn, pill]) => `<div class="cmd-card"><code>${esc(cmd)}</code><p>${esc(t(desc))}</p><span class="cmd-cat">${esc(t("Categoria"))}: ${esc(t(cat))}</span><p class="cmd-home-syn"><b>${esc(t("Sinônimos"))}:</b> ${esc(syn)}</p>${pill ? `<span class="cmd-home-seal">${esc(t(pill))}</span>` : ""}</div>`).join("")
+    ? list.map(([cmd, desc, cat, syn, pill]) => `<button type="button" class="cmd-card" data-home-command="${esc(cmd)}" aria-label="${esc(cmd)}"><code>${esc(cmd)}</code><p>${esc(t(desc))}</p><span class="cmd-cat">${esc(t("Categoria"))}: ${esc(t(cat))}</span><p class="cmd-home-syn"><b>${esc(t("Sinônimos"))}:</b> ${esc(syn)}</p>${pill ? `<span class="cmd-home-seal">${esc(t(pill))}</span>` : ""}</button>`).join("")
     : `<p class="cmd-empty">${t("Nenhum comando encontrado com esse termo.")}</p>`;
 }
 
@@ -1615,7 +1615,7 @@ function subfunctionBar(id: string): string {
   if (!subs.length) return "";
   return `<div class="subfunction-bar" role="group" aria-label="${esc(t("Subfuncionalidades"))}">${
     subs.map((sub) => `<span class="subfunction-chip">${sub.write ? "✏️" : "👁️"} ${esc(t(sub.label))}${
-      sub.enabled ? "" : ` · ${esc(t(sub.reason ?? "Somente leitura"))}`}</span>`).join("")
+      sub.enabled ? "" : ` · ${esc(t(sub.reason ?? "Somente leitura"))}`}</span></button>`).join("")
   }</div>`;
 }
 
@@ -3735,6 +3735,21 @@ function bindChrome(): void {
   });
   document.querySelectorAll<HTMLElement>("[data-plan]").forEach((btn) =>
     btn.addEventListener("click", openControlPanel));
+  document.querySelectorAll<HTMLElement>("[data-home-target]").forEach((btn) => btn.addEventListener("click", () => document.getElementById(btn.dataset.homeTarget ?? "features")?.scrollIntoView({ behavior: "smooth" })));
+  document.addEventListener("click", (e) => {
+    const cmd = (e.target as HTMLElement).closest<HTMLElement>("[data-home-command]");
+    if (cmd?.dataset.homeCommand) {
+      const q = cmd.dataset.homeCommand.replace(/^\//, "");
+      const input = $<HTMLInputElement>("#commandSearch"); input.value = q; renderCommands(q);
+      document.getElementById("commands")?.scrollIntoView({ behavior: "smooth" });
+      toast(`${cmd.dataset.homeCommand} — ${t("comando selecionado")}`);
+      return;
+    }
+    const sw = (e.target as HTMLElement).closest<HTMLElement>("[data-copy-color]");
+    if (sw) { const hex = sw.querySelector(".sw-hex")?.textContent ?? ""; void navigator.clipboard?.writeText(hex); toast(`${hex} ${t("copiado")}`); return; }
+    const pay = (e.target as HTMLElement).closest<HTMLElement>("[data-payment]");
+    if (pay?.dataset.payment) toast(`${t(pay.dataset.payment)}: ${t("disponível ao assinar no painel")}`);
+  });
   document.querySelector("#ctaLoginBtn")?.addEventListener("click", login);
   $("#panelBtn").addEventListener("click", openControlPanel);
   $("#userChip").addEventListener("click", openSessionModal);

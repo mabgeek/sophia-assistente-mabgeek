@@ -573,3 +573,8 @@ body.light .swatch{border:1px solid rgba(36,16,110,.15)}
 .swatch{gap:2px}
 .sw-name,.sw-hex{display:block;line-height:1.25;white-space:nowrap}
 .sw-hex{font-family:ui-monospace,Menlo,monospace;font-size:11px;letter-spacing:.02em}
+button{font:inherit;cursor:pointer}button:focus-visible{outline:3px solid var(--cyan);outline-offset:2px}
+.hero-chips .hero-chip{white-space:nowrap;background:rgba(255,255,255,.13);border:1.5px solid rgba(255,255,255,.3);border-radius:999px;padding:6px 11px;font-weight:800;font-size:12.5px;color:#fff}
+.chip{border:0}.cmd-card{text-align:left}.swatch{border:0;width:100%;text-align:left}
+.home-pay button{font-weight:900;font-size:13.5px;border-radius:999px;padding:8px 15px;background:var(--lav);color:var(--violet-d);border:1.5px solid var(--line)}
+body.dark .home-pay button{background:#241a4d;color:#d8ccff;border-color:#3d2f73}

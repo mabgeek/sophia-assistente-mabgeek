@@ -9,6 +9,7 @@
 export type Locale = "pt-BR" | "en-US" | "es-ES";
 
 export const EN: Record<string, string> = {
+  "comando selecionado":"command selected","copiado":"copied","disponível ao assinar no painel":"available when subscribing in the panel",
   "Premium": "Premium", "Identidade visual": "Visual identity",
   "Telas & fluxo": "Screens & flow", "Cards do Trello": "Trello cards",
   "Oi, eu sou a": "Hi, I am",
@@ -820,6 +821,7 @@ export const EN: Record<string, string> = {
 };
 
 export const ES: Record<string, string> = {
+  "comando selecionado":"comando seleccionado","copiado":"copiado","disponível ao assinar no painel":"disponible al suscribirse en el panel",
   "Premium": "Premium", "Identidade visual": "Identidad visual",
   "Telas & fluxo": "Pantallas y flujo", "Cards do Trello": "Tarjetas de Trello",
   "Oi, eu sou a": "Hola, soy",

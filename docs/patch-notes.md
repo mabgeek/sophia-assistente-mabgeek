@@ -1,5 +1,9 @@
 # Patch notes — Sophia
 
+### 2026-12-17 — Todos os botões da página (0.8.16)
+
+Chips, cards de comandos, paleta e pagamentos clicáveis com ação/feedback; teste de regressão para botão sem handler.
+
 Notas de atualização da **Sophia — Assistente MabGeek**, escritas para a
 equipe e para clientes entenderem o que mudou sem precisar ler o código.
 
