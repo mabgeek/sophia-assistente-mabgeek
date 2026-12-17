@@ -1,6 +1,6 @@
 {
   "name": "sophia-assistente-mabgeek-frontend",
-  "version": "0.8.4",
+  "version": "0.8.5",
   "private": true,
   "description": "Aplicação front-end Node.js + TypeScript da Sophia (servidor Node + telas do painel)",
   "scripts": {

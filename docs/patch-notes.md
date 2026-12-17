@@ -86,6 +86,16 @@ cliente existente), testes em `tests/test_patch_notes.py`.
 
 ## Não lançado (`develop`)
 
+### 2026-12-16 — Página principal 0.8.5 igual à referência + login cria sessão no DEV (PR nº 64)
+
+- Página principal inteira igual à referência aprovada (hero, notícias,
+  moderação, comandos, identidade, Premium R$ 34,99/R$ 59,99, telas e fluxo),
+  sem dados internos na tela do cliente.
+- Login Discord no DEV em HTTP: cookie de sessão sem `Secure` quando o
+  redirect não é HTTPS, então o callback cria a sessão (em HTTPS, `Secure`
+  continua ligado).
+- Detalhe técnico: https://github.com/mabgeek/sophia-assistente-mabgeek/pull/64
+
 ### 2026-12-16 — Front-end 0.8.4: login Discord fail-closed
 
 - Sem `auth.configured=true` do back-end (bootstrap/401), Entrar com Discord não redireciona: modal amigável + demonstração sinalizada. Evita `client_id=PENDENTE_CONFIGURAR` / “Formato de formulário inválido”. Back-end (Python) sinaliza `auth.configured` no bootstrap e no corpo do 401 (placeholder/client_id não numérico/redirect fora de `/auth/discord/callback` = `false`, sem expor segredo); falta configurar Client ID/redirect por ambiente (DEV :8082, tst :8080, hml :8081) com segredos só no cofre. Publicação DEV pelas pipelines separadas front Node/TS e back Python.

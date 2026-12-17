@@ -327,31 +327,34 @@ const FEATURES: Array<[string, string, string]> = [
   ["📊", "Estatísticas", "Acompanhe membros ativos, mensagens por dia, crescimento e engajamento."],
 ];
 
-const COMMANDS: Array<[string, string]> = [
-  ["/cargo", "Mostra e gerencia os cargos do membro"],
-  ["/ticket", "Abre um ticket de suporte"],
-  ["/ban", "Bane um membro do servidor"],
-  ["/silenciar", "Silencia um membro por um tempo"],
-  ["/boas-vindas", "Configura a mensagem de boas-vindas"],
-  ["/anuncio", "Publica um anúncio formatado"],
-  ["/nivel", "Mostra o nível e o XP do membro"],
-  ["/ajuda", "Lista todos os comandos da Sophia"],
+const COMMANDS: Array<[string,string,string,string,string?]> = [
+ ["/sophia info","Mostra informações sobre a Sophia, a assistente geek da MAB Geek ★","Discord","!sophia info, !botinfo","Disponível na Sophia de Bolso"],
+ ["/sophia convidar","Envia o link de convite para me adicionar em outros servidores!","Discord","!sophia convidar, !invite, !convidar, !convidarbot, !invitebot, !convite","Disponível na Sophia de Bolso"],
+ ["/limpar","Escolha um número de 1 a 1.000 mensagens para serem limpas, de pessoas específicas ou não.","Moderação","!limpar, !clean, !clear","Permissão: Gerenciar mensagens"],
+ ["/ban","Bane usuários do seu servidor.","Moderação","!ban, !banir, !hackban, !forceban","Permissão: Banir membros"],
+ ["/ship","O amor está no ar! Verifique se o seu casal dos sonhos irá funcionar... ou não!","Diversão","!ship, !shippar","Disponível na Sophia de Bolso"],
+ ["/enquete","Cria uma enquete rápida com reações para votar.","Diversão","!enquete, !poll"],
+ ["/sorteio","Inicia um sorteio com tempo e número de ganhadores.","Diversão","!sorteio, !giveaway"],
+ ["/perfil","Cartão de perfil com cargos, nível e conquistas.","Social","!perfil, !profile","Disponível na Sophia de Bolso"],
+ ["/nivel","Exibe seu nível, XP e posição no ranking do servidor.","Social","!nivel, !level, !rank","Disponível na Sophia de Bolso"],
+ ["/ranking","Top membros mais ativos da semana.","Social","!ranking, !top"],
+ ["/cargo","Pega ou remove um cargo de interesse (games, animes, HQs...).","Social","!cargo, !role"],
+ ["/noticia","Mostra a notícia mais recente do Jornal MAB Geek.","Miscelânea","!noticia, !jornal"],
+ ["/evento","Agenda e divulga eventos da comunidade.","Miscelânea","!evento, !eventos"],
+ ["/ajuda","Lista todos os comandos disponíveis no servidor.","Utilitários","!ajuda, !help","Disponível na Sophia de Bolso"],
+ ["/lembrete","A Sophia te lembra de algo no horário escolhido.","Utilitários","!lembrete, !remind","Disponível na Sophia de Bolso"],
 ];
 
 function renderHome(): void {
-  $("#featureCards").innerHTML = FEATURES.map(
-    ([icon, title, desc]) =>
-      `<article class="card"><h3>${icon} ${esc(title)}</h3><p>${esc(desc)}</p></article>`,
-  ).join("");
-  renderCommands("");
+renderCommands("");
 }
 
 function renderCommands(query: string): void {
-  const list = COMMANDS.filter(([cmd, desc]) =>
-    `${cmd} ${desc}`.toLowerCase().includes(query.toLowerCase()),
+  const list = COMMANDS.filter(([cmd, desc, cat, syn]) =>
+    `${cmd} ${desc} ${cat} ${syn}`.toLowerCase().includes(query.toLowerCase()),
   );
   $("#commandCards").innerHTML = list.length
-    ? list.map(([cmd, desc]) => `<article class="card"><h3>${esc(cmd)}</h3><p>${esc(desc)}</p></article>`).join("")
+    ? list.map(([cmd, desc, cat, syn, pill]) => `<article class="ref-card command-card"><h3>${esc(cmd)}</h3><p>${esc(desc)}</p><p class="cat">Categoria: ${esc(cat)}</p><p class="syn"><strong>Sinônimos:</strong> ${esc(syn)}</p>${pill ? `<span class="pill">${esc(pill)}</span>` : ""}</article>`).join("")
     : `<article class="card"><h3>${t("Nenhum comando encontrado")}</h3><p>${t("Tente outra busca.")}</p></article>`;
 }
 
@@ -2242,18 +2245,22 @@ function realView<M extends ModuleId>(
   switch (moduleId) {
     case "visao-geral": {
       const d = data as VisaoGeralData;
-      return `<div class="overview-hero"><div><h2>${t("Visão geral")}</h2>
-        <p class="subtitle">${t("Use o menu lateral para configurar as funcionalidades deste servidor.")}</p>
-        <p>${t("Resumo real de")} <strong>${esc(d.guild.name)}</strong>.</p></div>
-        <div class="overview-art" aria-hidden="true">🦉<span>⭐</span></div></div>
-        <div class="panel-grid">
-          <article class="card"><h3>🏷️ Painéis de cargos por reação</h3><p class="metric">${d.reaction_role_panels_total}</p></article>
-          <article class="card"><h3>🔘 Botões de cargo</h3><p class="metric">${d.button_role_bindings_total}</p></article>
-          <article class="card"><h3>⚙️ Configuração</h3>
-            <p>Prefixo <strong>${esc(d.config.prefix)}</strong> · Sophia ${d.config.active ? "ativa" : "inativa"}</p>
-            <p>Boas-vindas ${d.config.welcome_enabled ? "ligadas" : "desligadas"} ·
-               Cargos por reação ${d.config.reaction_roles_enabled ? "ligados" : "desligados"}</p></article>
-        </div>`;
+      const onOff = (v: boolean) => `<span class="overview-toggle ${v ? "on" : ""}" aria-label="${v ? t("Ligado") : t("Desligado")}"></span>`;
+      return `<div class="overview-head"><div><h2>${t("Visão geral")}</h2>
+        <p class="subtitle">${t("Resumo do servidor")} ${esc(d.guild.name)} ${t("e atalhos para os módulos mais usados.")}</p></div>
+        <button class="btn btn-save" data-overview-save>${t("Salvar alterações")}</button></div>
+        <div class="overview-stats">
+          <article><strong>${d.reaction_role_panels_total}</strong><span>${t("Painéis de cargos por reação")}</span><small>${t("Dados reais do servidor")}</small></article>
+          <article><strong>${d.button_role_bindings_total}</strong><span>${t("Botões de cargo")}</span><small>${esc(d.config.prefix)}</small></article>
+          <article><strong>—</strong><span>${t("Mensagens (7 dias)")}</span><small>${t("Sem dados do back-end ainda")}</small></article>
+          <article><strong>—</strong><span>${t("Notícias publicadas")}</span><small>Jornal MAB</small></article>
+        </div>
+        <section class="overview-modules"><h3>${t("Módulos ativos")}</h3><p>${t("Ligue ou desligue sem sair desta tela.")}</p>
+          <div><span><strong>${t("Boas-vindas")}</strong><small>${t("Mensagem automática para quem entra")}</small></span>${onOff(d.config.welcome_enabled)}</div>
+          <div><span><strong>${t("Moderação automática")}</strong><small>${t("Anti-spam e filtro de links")}</small></span>${onOff(d.config.active)}</div>
+          <div><span><strong>${t("Cargos por reação")}</strong><small>${t("Painéis reais deste servidor")}</small></span>${onOff(d.config.reaction_roles_enabled)}</div>
+          <div><span><strong>${t("Níveis e cargos")}</strong><small>${t("XP por mensagem e recompensas")}</small></span>${onOff(false)}</div>
+        </section>`;
     }
     case "comunidade": {
       const d = data as ComunidadeData;
@@ -3688,6 +3695,7 @@ function bindChrome(): void {
     });
   });
   $("#loginBtn").addEventListener("click", login);
+  document.querySelector("#ctaLoginBtn")?.addEventListener("click", login);
   $("#panelBtn").addEventListener("click", openControlPanel);
   $("#userChip").addEventListener("click", openSessionModal);
   $("#closeAuthModal").addEventListener("click", () => closeModal("#authModal"));
@@ -3801,6 +3809,9 @@ async function init(): Promise<void> {
       state.currentModule = savedModule as ModuleId;
     }
     showHome();
+    // Pós-autorizar (callback criou a sessão): abrir Escolha um servidor,
+    // não a home pública nem demo.
+    chooseServer();
   } catch (error) {
     if (error instanceof ApiError && error.status === 401) {
       // Back-end presente, sem sessão: página pública + login (não é demo).
