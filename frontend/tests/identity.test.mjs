@@ -33,8 +33,7 @@ test("referência aprovada navegável no DEV via ?demo=1 sinalizado", async () =
 
 test("hero igual à imagem de referência: menu, botões e chips", async () => {
   const html = await readFile(new URL("../index.html", import.meta.url), "utf8");
-  for (const label of ["Identidade visual",
-    "Boas-vindas automáticas", "Notícias do Jornal MAB", "Moderação inteligente", "Níveis &amp; cargos",
+  for (const label of ["Boas-vindas automáticas", "Notícias do Jornal MAB", "Moderação inteligente", "Níveis &amp; cargos",
     "Convidar a Sophia", "Saiba mais", "Painel de controle", "Entrar com Discord"]) {
     assert.ok(html.includes(label), label);
   }
@@ -44,14 +43,14 @@ test("hero igual à imagem de referência: menu, botões e chips", async () => {
 test("página principal inteira igual aos 9 prints", async () => {
   const html = await readFile(new URL("../index.html", import.meta.url), "utf8");
   const app = await readFile(new URL("../src/app.ts", import.meta.url), "utf8");
-  for (const label of ["Transforme seu servidor em um lugar fantástico","Notícias que chegam sozinhas","Moderação sem dor de cabeça","Comandos para todo mundo","Identidade visual da Sophia","Premium para Servidores","Bora deixar o servidor incrível?","Assistente geek da MAB Geek","sophia-noticias.svg","sophia-moderacao.svg","R$ 335,88","R$ 575,88"]) assert.ok(html.includes(label), label);
+  for (const label of ["Transforme seu servidor em um lugar fantástico","Notícias que chegam sozinhas","Moderação sem dor de cabeça","Comandos para todo mundo","Premium para Servidores","Bora deixar o servidor incrível?","Assistente geek da MAB Geek","sophia-noticias.svg","sophia-moderacao.svg","R$ 335,88","R$ 575,88"]) assert.ok(html.includes(label), label);
   assert.equal((app.match(/\["\/(?:sophia|limpar|ban|ship|enquete|sorteio|perfil|nivel|ranking|cargo|noticia|evento|ajuda|lembrete)/g)||[]).length, 15);
 });
 
 test("topo igual ao protótipo: marca, menu, ações e espaçamento", async () => {
   const html = await readFile(new URL("../index.html", import.meta.url), "utf8");
   const css = await readFile(new URL("../styles.css", import.meta.url), "utf8");
-  const labels = ["Início","Funcionalidades","Comandos","Premium","Identidade visual"];
+  const labels = ["Início","Funcionalidades","Comandos","Premium"]; assert.doesNotMatch(html,/data-nav="identity"/);
   let last = html.indexOf('class="logo"');
   assert.ok(last >= 0 && html.includes('class="star"'));
   for (const label of labels) { const at = html.indexOf(`>${label}<`); assert.ok(at > last, label); last = at; }
@@ -100,7 +99,7 @@ test("0.8.8 fiel ao protótipo: medidas, cores claras e artes exatas sem crop", 
   assert.doesNotMatch(css.slice(css.indexOf(".f-art img")), /\.f-art img\{[^}]*object-fit:cover/);
   // badges e onda do hero, ordem das seções do protótipo
   for (const label of ["Bot para Discord", "★ Assistente da MAB Geek", 'class="wave"', 'class="doodles"']) assert.ok(html.includes(label), label);
-  const order = ["Transforme seu servidor", "Comandos para todo mundo", "Identidade visual da Sophia", "Premium para Servidores", "Bora deixar o servidor incrível?"];
+  const order = ["Transforme seu servidor", "Diversão que mantém", "Comandos para todo mundo", "Premium para Servidores", "Bora deixar o servidor incrível?"];
   assert.doesNotMatch(html, /id="flow"|id="trello-cards"|data-nav="flow"|data-nav="trello-cards"|As telas e o fluxo|Cards sugeridos para o Trello/);
   let last = -1;
   for (const label of order) { const at = html.indexOf(label); assert.ok(at > last, label); last = at; }
@@ -145,8 +144,6 @@ test("0.8.15: hero sem grid antigo, onda sobreposta, tema e paleta hex", async (
   // tema consistente nos dois modos
   assert.match(css, /body\.dark \.tipo-ex span\{color:#c9c2e8!important\}/);
   assert.match(css, /body\.dark \.plan-card,body\.light \.plan-card\{background:var\(--dash-card\);color:#fff\}/);
-  // paleta: nome e hex em spans próprios, 6 hex visíveis
-  assert.equal((html.match(/class="sw-hex">#[0-9A-F]{6}</g)||[]).length, 6);
-  assert.equal((html.match(/class="sw-name"/g)||[]).length, 6);
-  assert.match(css, /\.sw-name,\.sw-hex\{display:block;line-height:1\.25;white-space:nowrap\}/);
+  // seção Identidade visual removida da página pública (0.8.17)
+  assert.doesNotMatch(html, /id="identity"|data-nav="identity"|class="sw-hex"/);
 });

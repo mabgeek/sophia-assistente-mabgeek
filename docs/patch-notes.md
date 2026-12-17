@@ -2,7 +2,7 @@
 
 ### 2026-12-17 — Novas seções de funcionalidades (0.8.17)
 
-Diversão, XP e cargos, alertas para criadores, customização e comunidade ganharam seções próprias e originais na página, com botões funcionando.
+Diversão, XP e cargos, alertas para criadores, customização e comunidade ganharam seções próprias e originais na página, com botões funcionando. A seção Identidade visual e seu item de menu saíram da página pública.
 
 ### 2026-12-17 — Todos os botões da página (0.8.16)
 

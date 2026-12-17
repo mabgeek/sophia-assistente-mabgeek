@@ -48,3 +48,5 @@ test("0.8.17: seções originais de funcionalidades com chips funcionais",()=>{
  assert.ok((html.match(/class="feature/g)??[]).length>=7);
  assert.doesNotMatch(html,/Loritta/i);
 });
+
+test("0.8.17: sem seção/menu Identidade visual na página pública",()=>{assert.doesNotMatch(html,/id="identity"|data-nav="identity"/);});
