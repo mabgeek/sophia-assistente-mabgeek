@@ -88,8 +88,23 @@ cliente existente), testes em `tests/test_patch_notes.py`.
 
 ### 2026-12-16 — Hero igual à referência aprovada, 0.8.3 (PR nº 55)
 
-- Topo/hero escuros roxos, mascote em card à esquerda, botões Convidar a Sophia / Saiba mais / Painel de controle e menu completo, como na imagem de referência. Demonstração navegável no DEV com `?demo=1`, sinalizada e sem dado real.
-- Impacto: a página principal publicada fica igual à referência aprovada pelo Sr. Cléo.
+- Topo/hero escuros roxos, mascote em card à esquerda e botões da referência; demo no DEV com `?demo=1`, sinalizada e sem dado real.
+
+### 2026-12-16 — DAS v2.3: as 3 peças da Sophia (Interno)
+
+- DAS atualizado com as 3 peças definidas pelo Sr. Cléo: client/bot
+  Discord, server/SaaS e portal e-commerce, com mapa mental, UML e
+  status honesto de cada peça. Bot fora da máquina local, tudo na AWS.
+
+### 2026-12-16 — Back-end dos módulos Moderação, Suporte, Conteúdo e Voz
+
+- Os quatro módulos do painel ganharam back-end real por servidor:
+  configuração persistida, automod e casos de moderação, fila de
+  tickets, anúncios com aprovação/publicação e configuração de canais
+  de voz temporários (criação automática é a etapa seguinte).
+- Impacto: as telas da referência oficial passam a ler e salvar dados
+  reais nesses módulos, sem dado fictício; catálogo de planos atualizado
+  para a tabela oficial (Premium Básico R$ 34,99 / Completo R$ 59,99).
 
 ### 2026-12-16 — Patch notes DEV da baseline até o PR nº 49 (Interno)
 
