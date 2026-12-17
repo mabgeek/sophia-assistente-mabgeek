@@ -327,31 +327,34 @@ const FEATURES: Array<[string, string, string]> = [
   ["📊", "Estatísticas", "Acompanhe membros ativos, mensagens por dia, crescimento e engajamento."],
 ];
 
-const COMMANDS: Array<[string, string]> = [
-  ["/cargo", "Mostra e gerencia os cargos do membro"],
-  ["/ticket", "Abre um ticket de suporte"],
-  ["/ban", "Bane um membro do servidor"],
-  ["/silenciar", "Silencia um membro por um tempo"],
-  ["/boas-vindas", "Configura a mensagem de boas-vindas"],
-  ["/anuncio", "Publica um anúncio formatado"],
-  ["/nivel", "Mostra o nível e o XP do membro"],
-  ["/ajuda", "Lista todos os comandos da Sophia"],
+const COMMANDS: Array<[string,string,string,string,string?]> = [
+ ["/sophia info","Mostra informações sobre a Sophia, a assistente geek da MAB Geek ★","Discord","!sophia info, !botinfo","Disponível na Sophia de Bolso"],
+ ["/sophia convidar","Envia o link de convite para me adicionar em outros servidores!","Discord","!sophia convidar, !invite, !convidar, !convidarbot, !invitebot, !convite","Disponível na Sophia de Bolso"],
+ ["/limpar","Escolha um número de 1 a 1.000 mensagens para serem limpas, de pessoas específicas ou não.","Moderação","!limpar, !clean, !clear","Permissão: Gerenciar mensagens"],
+ ["/ban","Bane usuários do seu servidor.","Moderação","!ban, !banir, !hackban, !forceban","Permissão: Banir membros"],
+ ["/ship","O amor está no ar! Verifique se o seu casal dos sonhos irá funcionar... ou não!","Diversão","!ship, !shippar","Disponível na Sophia de Bolso"],
+ ["/enquete","Cria uma enquete rápida com reações para votar.","Diversão","!enquete, !poll"],
+ ["/sorteio","Inicia um sorteio com tempo e número de ganhadores.","Diversão","!sorteio, !giveaway"],
+ ["/perfil","Cartão de perfil com cargos, nível e conquistas.","Social","!perfil, !profile","Disponível na Sophia de Bolso"],
+ ["/nivel","Exibe seu nível, XP e posição no ranking do servidor.","Social","!nivel, !level, !rank","Disponível na Sophia de Bolso"],
+ ["/ranking","Top membros mais ativos da semana.","Social","!ranking, !top"],
+ ["/cargo","Pega ou remove um cargo de interesse (games, animes, HQs...).","Social","!cargo, !role"],
+ ["/noticia","Mostra a notícia mais recente do Jornal MAB Geek.","Miscelânea","!noticia, !jornal"],
+ ["/evento","Agenda e divulga eventos da comunidade.","Miscelânea","!evento, !eventos"],
+ ["/ajuda","Lista todos os comandos disponíveis no servidor.","Utilitários","!ajuda, !help","Disponível na Sophia de Bolso"],
+ ["/lembrete","A Sophia te lembra de algo no horário escolhido.","Utilitários","!lembrete, !remind","Disponível na Sophia de Bolso"],
 ];
 
 function renderHome(): void {
-  $("#featureCards").innerHTML = FEATURES.map(
-    ([icon, title, desc]) =>
-      `<article class="card"><h3>${icon} ${esc(title)}</h3><p>${esc(desc)}</p></article>`,
-  ).join("");
-  renderCommands("");
+renderCommands("");
 }
 
 function renderCommands(query: string): void {
-  const list = COMMANDS.filter(([cmd, desc]) =>
-    `${cmd} ${desc}`.toLowerCase().includes(query.toLowerCase()),
+  const list = COMMANDS.filter(([cmd, desc, cat, syn]) =>
+    `${cmd} ${desc} ${cat} ${syn}`.toLowerCase().includes(query.toLowerCase()),
   );
   $("#commandCards").innerHTML = list.length
-    ? list.map(([cmd, desc]) => `<article class="card"><h3>${esc(cmd)}</h3><p>${esc(desc)}</p></article>`).join("")
+    ? list.map(([cmd, desc, cat, syn, pill]) => `<article class="ref-card command-card"><h3>${esc(cmd)}</h3><p>${esc(desc)}</p><p class="cat">Categoria: ${esc(cat)}</p><p class="syn"><strong>Sinônimos:</strong> ${esc(syn)}</p>${pill ? `<span class="pill">${esc(pill)}</span>` : ""}</article>`).join("")
     : `<article class="card"><h3>${t("Nenhum comando encontrado")}</h3><p>${t("Tente outra busca.")}</p></article>`;
 }
 
@@ -3688,6 +3691,7 @@ function bindChrome(): void {
     });
   });
   $("#loginBtn").addEventListener("click", login);
+  document.querySelector("#ctaLoginBtn")?.addEventListener("click", login);
   $("#panelBtn").addEventListener("click", openControlPanel);
   $("#userChip").addEventListener("click", openSessionModal);
   $("#closeAuthModal").addEventListener("click", () => closeModal("#authModal"));

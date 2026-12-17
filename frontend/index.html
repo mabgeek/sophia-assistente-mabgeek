@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Sophia — Sua comunidade no Discord, organizada com sabedoria!</title>
 <meta name="description" content="Painel da Sophia: página principal, login via SSO do Discord e módulos de gestão de comunidades.">
-<meta name="sophia-build" content="sophia-assistente-alpha-build-0.8.4">
+<meta name="sophia-build" content="sophia-assistente-alpha-build-0.8.5">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;700;800&family=Pacifico&family=Nunito:wght@400;600;700;800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="styles.css">
@@ -56,44 +56,80 @@
     </div>
   </section>
 
-  <section id="features" class="section">
-    <h2 data-i18n="Recursos em destaque ✨">Recursos em destaque ✨</h2>
-    <div class="cards" id="featureCards"></div>
-  </section>
-
-  <section id="commands" class="section">
-    <h2 data-i18n="Comandos">Comandos</h2>
-    <input id="commandSearch" class="search" type="search" aria-label="Comandos" data-i18n-aria="Comandos" placeholder="Buscar comando… (ex.: cargo, ticket, ban)" data-i18n-placeholder="Buscar comando… (ex.: cargo, ticket, ban)">
-    <div class="cards" id="commandCards"></div>
-  </section>
-
-  <section id="plans" class="section">
-    <h2 data-i18n="Premium para Servidores">Premium para Servidores</h2>
-    <p><strong data-i18n="Nós aceitamos">Nós aceitamos</strong>: Pix · <span data-i18n="Cartão de crédito">Cartão de crédito</span> · <span data-i18n="Cartão de débito">Cartão de débito</span> · <span data-i18n="Boleto">Boleto</span></p>
-    <div class="cards">
-      <article class="card"><h3 data-i18n="Grátis">Grátis</h3><p class="price">R$ 0</p><p data-i18n="Para começar: boas-vindas, cargos por reação e moderação básica.">Para começar: boas-vindas, cargos por reação e moderação básica.</p></article>
-      <article class="card"><h3 data-i18n="Básico">Básico</h3><p class="price">R$ 34,99<span>/mês</span></p><p data-i18n="Anual: R$ 27,99/mês (-20%, R$ 335,90/ano).">Anual: R$ 27,99/mês (-20%, R$ 335,90/ano).</p></article>
-      <article class="card featured"><span class="badge-new" data-i18n="RECOMENDADO">RECOMENDADO</span><h3 data-i18n="Completo">Completo</h3><p class="price">R$ 59,99<span>/mês</span></p><p data-i18n="Anual: R$ 47,99/mês (-20%, R$ 575,90/ano).">Anual: R$ 47,99/mês (-20%, R$ 575,90/ano).</p></article>
+  <section id="features" class="section ref-section">
+    <h2>Transforme seu servidor em um lugar fantástico</h2>
+    <p class="section-sub">Tudo que a comunidade MAB Geek precisa em um só bot — e cada funcionalidade configurável<br>pelo painel, clicando no menu lateral.</p>
+    <div class="ref-split">
+      <img class="ref-art" src="assets/sophia-noticias.svg" alt="Sophia anunciando notícias com megafone">
+      <div><h3>Notícias que chegam sozinhas</h3>
+      <p>Publicou no Jornal MAB ou nas redes sociais? Eu anuncio no canal que você escolher, com capa, título e link — a galera fica sabendo na hora, sem ninguém precisar copiar e colar.</p>
+      <ul class="tag-row"><li>Jornal MAB</li><li>Redes sociais</li><li>Avisos agendados</li><li>/noticia</li></ul></div>
+    </div>
+    <div class="ref-split reverse">
+      <div><h3>Moderação sem dor de cabeça</h3>
+      <p>Anti-spam, filtro de links e palavras, registro de tudo que acontece e punições automáticas configuráveis. Você descansa, eu fico de olho no servidor.</p>
+      <ul class="tag-row"><li>Anti-spam</li><li>Filtro de links</li><li>Logs completos</li><li>/ban</li><li>/limpar</li></ul></div>
+      <img class="ref-art" src="assets/sophia-moderacao.svg" alt="Sophia segurando escudo de moderação">
     </div>
   </section>
 
-  <section id="support" class="section">
-    <h2 data-i18n="Suporte">Suporte</h2>
-    <p data-i18n="Precisa de ajuda? Abra um ticket pelo painel (menu Suporte) ou fale com a equipe da MAB GEEK no servidor oficial.">Precisa de ajuda? Abra um ticket pelo painel (menu Suporte) ou fale com a equipe da MAB GEEK no servidor oficial.</p>
+  <section id="commands" class="section ref-section">
+    <h2>Comandos para todo mundo</h2>
+    <p class="section-sub">Busque um comando para ver como ele aparece para os membros do servidor.</p>
+    <input id="commandSearch" class="search ref-search" type="search" aria-label="Comandos" placeholder="Buscar comando... ex.: nível, notícia, cargo">
+    <div class="cards command-grid" id="commandCards"></div>
   </section>
 
-  <section id="identity" class="section">
-    <h2 data-i18n="Identidade visual">Identidade visual</h2>
-    <p data-i18n="Mascote ilustrada, rosa-choque, roxo e ciano neon: a Sophia é jovem, geek, segura e fácil de usar.">Mascote ilustrada, rosa-choque, roxo e ciano neon: a Sophia é jovem, geek, segura e fácil de usar.</p>
+  <section id="identity" class="section ref-section">
+    <h2>Identidade visual da Sophia</h2>
+    <p class="section-sub">Chamativa e ilustrada, no espírito dos grandes bots brasileiros: mascote própria, fundo índigo<br>com rabiscos, cores vibrantes e botões “fofinhos” com sombra dura.</p>
+    <div class="identity-grid">
+      <article class="ref-card"><h3>Paleta de cores</h3><div class="swatches">
+        <span style="background:#24106e">Índigo<br>#24106E</span><span style="background:#7c3aed">Violeta<br>#7C3AED</span><span style="background:#ec2c8c">Magenta<br>#EC2C8C</span>
+        <span style="background:#19c8e8">Ciano<br>#19C8E8</span><span style="background:#ffc93c;color:#24106e">Estrela<br>#FFC93C</span><span style="background:#2fd66f">Online<br>#2FD66F</span></div></article>
+      <article class="ref-card"><h3>Tipografia</h3><p class="muted-label">NOME / ASSINATURA — PACIFICO</p><p class="type-script">Sophia</p>
+        <p class="muted-label">TÍTULOS — BALOO 2 EXTRABOLD</p><p class="type-title">Oi, eu sou a Sophia!</p>
+        <p class="muted-label">TEXTO E INTERFACE — NUNITO</p><p>Legível no painel e nos textos longos.</p></article>
+      <article class="ref-card"><h3>A mascote</h3><ul>
+        <li>Cabelo roxo com mechas ciano e magenta</li><li>Presilha de estrela amarela ★ (símbolo da marca)</li>
+        <li>Óculos redondos + headset no pescoço</li><li>Moletom violeta com estrela branca</li>
+        <li>Poses para cada módulo: notícias, moderação, boas-vindas...</li></ul></article>
+      <article class="ref-card"><h3>Elementos gráficos</h3><ul>
+        <li>Fundo índigo com padrão de rabiscos (estrelas, balões de fala, controles)</li>
+        <li>Ondas separando as seções da página principal</li>
+        <li>Botões coloridos com sombra dura e leve rotação no hover</li>
+        <li>Painel escuro no estilo Discord, com menu lateral violeta→magenta</li></ul></article>
+    </div>
   </section>
-  <section id="flow" class="section">
-    <h2 data-i18n="Telas &amp; fluxo">Telas &amp; fluxo</h2>
-    <p data-i18n="Página principal, Entrar com Discord, escolha do servidor e Painel de controle com menu lateral e a funcionalidade aberta à direita.">Página principal, Entrar com Discord, escolha do servidor e Painel de controle com menu lateral e a funcionalidade aberta à direita.</p>
+
+  <section id="plans" class="section ref-section">
+    <h2>Premium para Servidores</h2>
+    <p class="section-sub">Um plano para o servidor inteiro: mais canais acompanhados, badge exclusiva para os<br>membros, recompensa diária multiplicada e dias sem taxas. No anual, 20% de desconto.</p>
+    <div class="premium-grid">
+      <article class="ref-card premium-card"><h3 class="cyan">Básico</h3><p class="price">R$ 34,99 <span>/mês</span></p>
+        <p>ou 12 × R$ 27,99 no plano anual (-20%) · total de R$ 335,88 no ano</p>
+        <button class="btn btn-plan" data-plan="basico">Assinar no painel</button></article>
+      <article class="ref-card premium-card featured"><span class="badge-new">RECOMENDADO</span><h3 class="magenta">Completo</h3><p class="price">R$ 59,99 <span>/mês</span></p>
+        <p>ou 12 × R$ 47,99 no plano anual (-20%) · total de R$ 575,88 no ano</p>
+        <button class="btn btn-green btn-plan" data-plan="completo">Assinar no painel</button></article>
+    </div>
+    <ul class="tag-row centered"><li>Nós aceitamos:</li><li>Pix</li><li>Cartão de Crédito</li><li>Cartão de Débito</li><li>Boleto</li></ul>
   </section>
-  <section id="trello-cards" class="section">
-    <h2 data-i18n="Cards do Trello">Cards do Trello</h2>
-    <p data-i18n="Cada jornada da Sophia vira um card organizado por importância: comunidade, moderação, suporte, conteúdo, voz e Premium.">Cada jornada da Sophia vira um card organizado por importância: comunidade, moderação, suporte, conteúdo, voz e Premium.</p>
+
+  <section id="flow" class="section ref-section">
+    <h2>As telas e o fluxo do usuário</h2>
+    <p class="section-sub">Da página principal ao painel em quatro etapas — experimente o botão roxo “Painel de<br>controle”: ele redireciona para a janela de escolha dos servidores do usuário autenticado (se<br>você não estiver logado, autentica com o Discord antes), e só depois de escolher um servidor<br>abre a janela do cliente. Convidar a Sophia é um fluxo separado, no botão rosa.</p>
+    <div class="flow-grid">
+      <article class="ref-card flow-card"><span class="step">1</span><h3>Página principal</h3><p>Menu superior, mascote em destaque, funcionalidades e comandos.</p></article><span class="flow-arrow">→</span>
+      <article class="ref-card flow-card"><span class="step">2</span><h3>Autorização no Discord</h3><p>Tela real do Discord: nome/avatar, e-mail e servidores. Ao autorizar, nasce a sessão do portal com usuário, perfil e permissões.</p></article><span class="flow-arrow">→</span>
+      <article class="ref-card flow-card"><span class="step">3</span><h3>Escolher o servidor</h3><p>Cards em duas colunas com ícone, papel, favorito e Configurar — e o banner da Casa da Sophia abre o onboarding da comunidade.</p></article><span class="flow-arrow">→</span>
+      <article class="ref-card flow-card"><span class="step">4</span><h3>Painel de controle</h3><p>Só depois da escolha abre a janela do cliente: menu lateral do servidor (Visão geral, Comandos e Comunidade) e a funcionalidade à direita.</p></article>
+    </div>
   </section>
+  <section id="trello-cards" class="section" hidden><h2>Cards do Trello</h2></section>
+  <section class="cta-band"><h2>Bora deixar o servidor incrível?</h2>
+    <p>Entre com sua conta do Discord, escolha o servidor e configure a Sophia do<br>seu jeito — leva menos de um minuto.</p>
+    <button class="btn btn-cta" id="ctaLoginBtn">Entrar com Discord →</button></section>
 </main>
 
 <main id="panelView" hidden>
@@ -122,7 +158,7 @@
 <div id="messageEditorModal" class="modal" hidden role="dialog" aria-modal="true" aria-labelledby="messageEditorTitle">
   <div class="modal-card modal-editor"><div id="messageEditorBody"></div></div>
 </div>
-<footer class="public-footer"><span>Sophia v0.8.4</span><span id="buildCode">· build sophia-assistente-alpha-build-0.8.4</span></footer>
+<footer class="public-footer"><p class="footer-brand">Sophia<span aria-hidden="true">★</span></p><p>Assistente geek da MAB Geek · Proposta de telas para discussão da equipe</p><p class="footer-build"><span>Sophia v0.8.5</span><span id="buildCode">· build sophia-assistente-alpha-build-0.8.5</span></p></footer>
 <div id="toast" role="status" hidden></div>
 <script type="module" src="dist/app/app.js"></script>
 </body>
