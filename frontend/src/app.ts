@@ -354,8 +354,8 @@ function renderCommands(query: string): void {
     `${cmd} ${desc} ${cat} ${syn}`.toLowerCase().includes(query.toLowerCase()),
   );
   $("#commandCards").innerHTML = list.length
-    ? list.map(([cmd, desc, cat, syn, pill]) => `<article class="ref-card command-card"><h3>${esc(cmd)}</h3><p>${esc(desc)}</p><p class="cat">Categoria: ${esc(cat)}</p><p class="syn"><strong>Sinônimos:</strong> ${esc(syn)}</p>${pill ? `<span class="pill">${esc(pill)}</span>` : ""}</article>`).join("")
-    : `<article class="card"><h3>${t("Nenhum comando encontrado")}</h3><p>${t("Tente outra busca.")}</p></article>`;
+    ? list.map(([cmd, desc, cat, syn, pill]) => `<div class="cmd-card"><code>${esc(cmd)}</code><p>${esc(desc)}</p><span class="cmd-cat">Categoria: ${esc(cat)}</span><p class="cmd-home-syn"><b>Sinônimos:</b> ${esc(syn)}</p>${pill ? `<span class="cmd-home-seal">${esc(pill)}</span>` : ""}</div>`).join("")
+    : `<p class="cmd-empty">${t("Nenhum comando encontrado com esse termo.")}</p>`;
 }
 
 function showHome(): void {
@@ -3688,12 +3688,18 @@ function bindChrome(): void {
     btn.addEventListener("click", () => {
       showHome();
       const target = btn.dataset.nav ?? "home";
-      document.querySelectorAll<HTMLElement>(".topmenu button").forEach((x) =>
+      document.querySelectorAll<HTMLElement>(".navlinks button").forEach((x) =>
         x.classList.toggle("active", x.dataset.nav === target));
       if (target !== "home") document.getElementById(target)?.scrollIntoView({ behavior: "smooth" });
       else window.scrollTo({ top: 0, behavior: "smooth" });
     });
   });
+  document.querySelector("#burgerBtn")?.addEventListener("click", (e) => {
+    const nav = $("#navlinks"); const open = nav.classList.toggle("open");
+    (e.currentTarget as HTMLElement).setAttribute("aria-expanded", String(open));
+  });
+  document.querySelectorAll<HTMLElement>("[data-plan]").forEach((btn) =>
+    btn.addEventListener("click", openControlPanel));
   $("#loginBtn").addEventListener("click", login);
   document.querySelector("#ctaLoginBtn")?.addEventListener("click", login);
   $("#panelBtn").addEventListener("click", openControlPanel);

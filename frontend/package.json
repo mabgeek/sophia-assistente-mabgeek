@@ -1,6 +1,6 @@
 {
   "name": "sophia-assistente-mabgeek-frontend",
-  "version": "0.8.6",
+  "version": "0.8.7",
   "private": true,
   "description": "Front-end TypeScript da Sophia — Assistente Mab Geek (telas, tipos e formatação)",
   "scripts": {
@@ -8,5 +8,7 @@
     "typecheck": "tsc --noEmit && tsc -p tsconfig.app.json --noEmit && tsc -p tsconfig.server.json --noEmit",
     "test": "npm run build && node --test tests/*.test.mjs"
   },
-  "devDependencies": { "typescript": "^5.6.0" }
+  "devDependencies": {
+    "typescript": "^5.6.0"
+  }
 }
