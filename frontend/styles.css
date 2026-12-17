@@ -370,6 +370,28 @@ footer{background:var(--indigo);color:#cfc6ff;text-align:center;padding:30px 20p
 footer .logo{font-size:22px}
 footer p{margin:8px 0 0}
 .footer-build{font-size:13px;opacity:.8}
+
+/* Fundo escuro fiel aos prints em todas as seções (padrão, sem depender do tema) */
+body{background:#17102e;color:#f3efff}
+#homeView{background:#17102e;color:#f3efff}
+.topnav{background:#1b0f4a}
+.wave path{fill:#17102e}
+.bloco h2{color:#c4b5fd}
+.bloco .sub,.feature p,.cmd-card p,.id-card ul,.passo span,.tcard small,.tipo-ex small{color:#c9c2e8}
+.feature h3,.id-card h3,.passo b,.tcol h3{color:#fff}
+.cmd-card,.id-card,.passo,.tcard{background:#241a4d;border-color:#3d2f73;color:#f3efff}
+.cmd-cat{color:#c4b5fd}
+.cmd-home-seal{color:#a5ecfa;background:rgba(25,200,232,.13)}
+.cmd-empty{color:#c9c2e8}
+.tcol{background:#1f1545}
+.chip{background:#332463;color:#d8ccff}
+.cmd-tools input{background:#241a4d;border-color:#3d2f73;color:#fff}
+.cmd-tools input::placeholder{color:#a99fd0}
+.home-pay span{background:#241a4d;color:#d8ccff;border-color:#3d2f73}
+.home-pay .home-pay-label{background:transparent;color:#c9c2e8}
+.f-art img{background:#241a4d;border-color:#3d2f73}
+footer{background:#120a33}
+
 /* tema escuro da página principal (protótipo) */
 body.dark{background:#17102e;color:#f3efff}
 body.dark .topnav{background:#1b0f4a}

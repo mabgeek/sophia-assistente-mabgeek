@@ -19,8 +19,8 @@ test("identidade aprovada usa artes versionadas, sem emoji coruja no hero/marca"
 test("rodapé público só com versão semântica e build da pipeline, sem dado interno", async () => {
   const html = await readFile(new URL("../index.html", import.meta.url), "utf8");
   const pkg = JSON.parse(await readFile(new URL("../package.json", import.meta.url), "utf8"));
-  assert.equal(pkg.version, "0.8.7");
-  assert.match(html, /Sophia v0\.8\.7/);
+  assert.equal(pkg.version, "0.8.8");
+  assert.match(html, /Sophia v0\.8\.8/);
   assert.match(html, /name="sophia-build"/);
   assert.doesNotMatch(html, /patch notes|run id|pipeline|develop|PR nº|gateway|homologa|dados internos/i);
 });
@@ -66,12 +66,14 @@ test("topo igual ao protótipo: marca, menu, ações e espaçamento", async () =
   assert.match(css, /\.btn-discord\{background:#5865f2[^}]*border-radius:12px[^}]*padding:10px 18px[^}]*box-shadow:0 4px 0 #3b45b8/);
 });
 
-test("0.8.7 fiel ao protótipo: medidas, cores claras e artes exatas sem crop", async () => {
+test("0.8.8 fiel ao protótipo: medidas, cores claras e artes exatas sem crop", async () => {
   const html = await readFile(new URL("../index.html", import.meta.url), "utf8");
   const css = await readFile(new URL("../styles.css", import.meta.url), "utf8");
   // seções claras do protótipo, não o fundo escuro inventado na 0.8.6
   assert.doesNotMatch(html, /ref-section|ref-card|ref-split/);
-  assert.match(css, /--paper:#fbfaff/);
+  assert.match(css, /#homeView\{background:#17102e;color:#f3efff\}/);
+  assert.match(css, /\.cmd-card,\.id-card,\.passo,\.tcard\{background:#241a4d;border-color:#3d2f73/);
+  assert.match(css, /\.wave path\{fill:#17102e\}/);
   assert.match(css, /section\.bloco\{max-width:1520px;margin:0 auto;padding:72px 40px 16px/);
   assert.match(css, /\.bloco h2\{font-size:clamp\(30px,3\.2vw,52px\);color:var\(--violet-d\);text-align:center/);
   assert.match(css, /\.hero-in\{[^}]*max-width:1680px[^}]*grid-template-columns:minmax\(420px,640px\) 1fr;gap:56px[^}]*padding:48px 40px 64px/);
@@ -89,7 +91,7 @@ test("0.8.7 fiel ao protótipo: medidas, cores claras e artes exatas sem crop", 
   assert.doesNotMatch(html, /sophia-hero-referencia/);
   assert.match(css, /\.hero-art img\{width:100%;height:auto;aspect-ratio:1\/1;object-fit:contain/);
   assert.match(css, /\.f-art img\{[^}]*aspect-ratio:1;object-fit:contain/);
-  assert.doesNotMatch(css.slice(css.indexOf("0.8.7")), /object-fit:cover/);
+  assert.doesNotMatch(css.slice(css.indexOf("0.8.8")), /object-fit:cover/);
   // badges e onda do hero, ordem das seções do protótipo
   for (const label of ["Bot para Discord", "★ Assistente da MAB Geek", 'class="wave"', 'class="doodles"']) assert.ok(html.includes(label), label);
   const order = ["Transforme seu servidor", "Comandos para todo mundo", "Identidade visual da Sophia", "Premium para Servidores", "As telas e o fluxo", "Cards sugeridos para o Trello", "Bora deixar o servidor incrível?"];
