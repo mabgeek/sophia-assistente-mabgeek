@@ -52,7 +52,7 @@ test("página inteira: toda chave data-i18n* do index.html existe em EN e ES", a
   assert.equal(translate("es-ES", "Moderação sem dor de cabeça"), "Moderación sin dolores de cabeza");
   assert.equal(translate("en-US", "Assinar no painel"), "Subscribe in the panel");
   assert.equal(translate("en-US", "Bora deixar o servidor incrível?"), "Let's make the server amazing?");
-  assert.match(translate("es-ES", "Assistente geek da MAB Geek · Proposta de telas para discussão da equipe"), /Asistente geek/);
+  assert.match(translate("es-ES", "Assistente geek da MAB Geek · Sua comunidade no Discord, organizada com sabedoria!"), /Asistente geek/);
   // cards de comandos dinâmicos da home também traduzem
   assert.equal(translate("en-US", "Social"), "Social");
   assert.match(translate("es-ES", "Lista todos os comandos disponíveis no servidor."), /Lista todos los comandos/);

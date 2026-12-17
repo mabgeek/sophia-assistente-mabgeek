@@ -1,5 +1,9 @@
 # Patch notes — Sophia
 
+### 2026-12-17 — Chip do Painel e rodapé (0.8.18)
+
+O chip Painel de controle agora abre o painel de verdade (login com Discord se deslogado), e o rodapé traz o slogan da Sophia, sem texto interno de proposta.
+
 ### 2026-12-17 — Novas seções de funcionalidades (0.8.17)
 
 Diversão, XP e cargos, alertas para criadores, customização e comunidade ganharam seções próprias e originais na página, com botões funcionando. A seção Identidade visual e seu item de menu saíram da página pública.

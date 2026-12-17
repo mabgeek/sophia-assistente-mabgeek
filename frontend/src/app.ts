@@ -3735,6 +3735,7 @@ function bindChrome(): void {
   });
   document.querySelectorAll<HTMLElement>("[data-plan]").forEach((btn) =>
     btn.addEventListener("click", openControlPanel));
+  document.querySelectorAll<HTMLElement>("[data-home-panel]").forEach((btn) => btn.addEventListener("click", openControlPanel));
   document.querySelectorAll<HTMLElement>("[data-home-target]").forEach((btn) => btn.addEventListener("click", () => document.getElementById(btn.dataset.homeTarget ?? "features")?.scrollIntoView({ behavior: "smooth" })));
   document.addEventListener("click", (e) => {
     const cmd = (e.target as HTMLElement).closest<HTMLElement>("[data-home-command]");
