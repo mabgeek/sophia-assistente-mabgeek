@@ -1,0 +1,20 @@
+{
+  "artefatos": [
+    {
+      "id": "SPEC-FE-2026-001",
+      "classe": "especificacao",
+      "titulo": "Especificação técnica do front-end Sophia (Word, por sprints 0-6)",
+      "versao": "1.0.0",
+      "estado": "vigente",
+      "local": "git:docs/artefatos/sprints/especificacao-tecnica-frontend-sophia.docx.b64",
+      "formato": "docx (base64, reconstruir com base64 -d)",
+      "sha256": "4f41e7130d25a0d2bbfeadcda84ad2436457c1d29fdaf01b787e6d7bedfa92bb",
+      "pr": 84,
+      "dono": "Rebeca Gomes",
+      "aprovador": "Rebeca Gomes",
+      "criado_em": "2026-12-17",
+      "reter_ate": "2027-12-17",
+      "pendente": "Paulo: publicar .docx binário em GitHub Release/bucket e registrar URL aqui"
+    }
+  ]
+}
