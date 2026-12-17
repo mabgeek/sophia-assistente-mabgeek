@@ -8,6 +8,7 @@ Todas as mudanças relevantes deste projeto são registradas aqui, seguindo
 
 ### Corrigido
 
+- Front-end 0.8.4 (PATCH): login Discord fail-closed sem `auth.configured` do back-end; modal amigável + demonstração sinalizada em vez de redirect com `client_id` placeholder ("Formato de formulário inválido").
 - Hero 0.8.3 igual à referência aprovada e demo sinalizada no DEV (`?demo=1`) (PR nº 55).
 - Front-end 0.8.1 (PATCH): tela do cliente sem dados internos; rodapé público enxuto `Sophia v0.8.1 · build sophia-assistente-alpha-build-0.8.1` (código injetado pela pipeline na meta `sophia-build`). Breadcrumb, patch notes e detalhes de pipeline ficam só nos documentos internos. Banner de demonstração removido da tela do cliente, com teste de regressão `frontend/tests/client-screen.test.mjs`.
 

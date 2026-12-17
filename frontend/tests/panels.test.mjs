@@ -88,10 +88,14 @@ import {
 test("login: OAuth real same-origin, demo simula, escopos só do contrato", () => {
   assert.deepEqual(contractScopes(["identify", "guilds", "email", "bot"]),
     ["identify", "guilds"]);
-  assert.deepEqual(loginAction("public", null),
+  // Fail-closed: sem auth.configured do back-end, nunca redireciona
+  // (evita Discord com client_id placeholder / formulário inválido).
+  assert.equal(loginAction("public", null).kind, "unavailable");
+  assert.equal(loginAction("public", { login_url: "/auth/discord/login" }).kind, "unavailable");
+  assert.equal(loginAction("public", { configured: false, login_url: "/auth/discord/login" }).kind, "unavailable");
+  assert.equal(loginAction("public", { configured: true, login_url: "https://evil.example/x" }).kind, "unavailable");
+  assert.deepEqual(loginAction("public", { configured: true, login_url: "/auth/discord/login" }),
     { kind: "oauth", url: "/auth/discord/login", scopes: ["identify", "guilds"] });
-  assert.equal(loginAction("public", { login_url: "https://evil.example/x" }).url,
-    "/auth/discord/login");
   assert.equal(loginAction("demo", null).kind, "demo-authorize");
   assert.equal(loginAction("loading", null).kind, "wait");
 });
