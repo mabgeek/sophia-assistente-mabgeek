@@ -134,3 +134,8 @@ Sem exigir banco real: MongoDB é testado com coleção falsa (mesma
 interface mínima do pymongo), o relacional com SQLite em arquivo
 temporário, e a fábrica/seleção de backend por ambiente com fakes
 (`tests/test_storage.py`).
+
+
+## Acesso por perfil (quem pode acessar o banco)
+
+Quem pode acessar MongoDB/PostgreSQL em cada ambiente — **QA, arquitetos, Tech Leader (TL), sustentação e DBA** — está em [Acesso ao banco por perfil](database-access-by-role.md): matriz por ambiente, aprovação, emergência, revisão/revogação e o fluxo em que a **infraestrutura provê** o acesso aprovado. **Sem credenciais** nesse documento nem neste: aqui só aparecem nomes de variáveis e exemplos com marcador (`<senha-forte>`), nunca valores reais.
