@@ -131,7 +131,7 @@ Caddy é a única porta de entrada.
   backend-development/    painel 127.0.0.1:8101
   backend-homologation/   painel 127.0.0.1:8102
   backend-test/           painel 127.0.0.1:8103
-  frontend-development/   estático 127.0.0.1:8111
+  frontend-development/   estático 127.0.0.1:8114
   frontend-homologation/  estático 127.0.0.1:8112
   frontend-test/          estático 127.0.0.1:8113
   production-blue/        painel 127.0.0.1:8201
