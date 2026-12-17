@@ -83,7 +83,12 @@ class SsoConfig:
             )
         scopes = tuple((source.get(SCOPES_ENV) or " ".join(DEFAULT_SCOPES)).split())
         ttl_raw = (source.get(SESSION_TTL_ENV) or "").strip()
-        secure_raw = (source.get(COOKIE_SECURE_ENV) or "true").strip().lower()
+        # DEV roda em HTTP no gateway nativo: cookie Secure é descartado pelo
+        # navegador, o state some e o callback nunca cria a sessão. Sem
+        # override explícito, Secure só quando o redirect é HTTPS.
+        secure_raw = (source.get(COOKIE_SECURE_ENV) or "").strip().lower()
+        cookie_secure = (values[REDIRECT_URI_ENV].lower().startswith("https://")
+                         if not secure_raw else secure_raw not in ("0", "false", "no", "off"))
         return cls(
             client_id=values[CLIENT_ID_ENV],
             client_secret=values[CLIENT_SECRET_ENV],
@@ -91,5 +96,5 @@ class SsoConfig:
             session_secret=values[SESSION_SECRET_ENV],
             scopes=scopes or DEFAULT_SCOPES,
             session_ttl_seconds=int(ttl_raw) if ttl_raw else DEFAULT_SESSION_TTL_SECONDS,
-            cookie_secure=secure_raw not in ("0", "false", "no", "off"),
+            cookie_secure=cookie_secure,
         )
