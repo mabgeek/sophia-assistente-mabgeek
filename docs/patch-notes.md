@@ -86,6 +86,10 @@ cliente existente), testes em `tests/test_patch_notes.py`.
 
 ## Não lançado (`develop`)
 
+### 2026-12-17 — Botões do painel corrigidos (0.8.13)
+
+- Salvar alterações e toggles da Visão geral funcionando, auditoria real com busca/filtro/exportar e controles sem back-end desabilitados com motivo, sem botão morto.
+
 ### 2026-12-17 — Index na escala do protótipo (0.8.12)
 
 - Topo/hero 1240px, seções 1120px, arte do hero rente à base e comandos compactos, como no protótipo aprovado.
