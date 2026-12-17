@@ -78,6 +78,7 @@ body.dark .casa-banner{background:#3b1d73}
 @media(max-width:560px){#onboardingBody .panel-grid{grid-template-columns:1fr}}
 
 /* Acessibilidade, contraste, tema escuro e responsivo */
+.demo-banner{background:#2a0a5e;color:#fff;text-align:center;font-weight:800;padding:8px 16px}
 .skip-link{position:absolute;left:-9999px;top:0;background:#2a0a5e;color:#fff;font-weight:800;padding:12px 18px;z-index:100;border-radius:0 0 14px 0}
 .skip-link:focus{left:0}
 :focus-visible{outline:3px solid #00d9ff;outline-offset:3px;border-radius:8px}
@@ -243,3 +244,34 @@ body.dark .editor-error{color:#fca5a5}
 .editor-placeholders summary{font-weight:800;cursor:pointer;min-height:44px}
 
 .public-footer{display:flex;gap:8px;justify-content:center;padding:18px 16px 28px;font-size:13px;font-weight:700;opacity:.72}
+
+/* Hero de referência aprovado (imagem da Rebeca, 2026-12-16): topo e hero
+   escuros roxos, mascote em card à esquerda, nome em script ciano. */
+.topbar{background:linear-gradient(90deg,#17063d,#24075c 55%,#1b0648);box-shadow:none;padding:10px 4vw;gap:18px}
+.brand-name{font-family:Pacifico,"Baloo 2",cursive;font-size:30px;font-weight:400;background:none;color:#fff;-webkit-text-fill-color:#fff}
+.brand-star{color:#ffb020;font-size:14px;margin-left:-6px;align-self:flex-start}
+.topmenu{gap:2px;flex-wrap:wrap;justify-content:center}
+.topmenu button{color:#fff;text-transform:uppercase;font-size:13px;letter-spacing:.04em;padding:8px 10px;border-radius:8px}
+.topmenu button.active,.topmenu button:hover{background:rgba(255,255,255,.14);color:#fff}
+.top-actions select{background:transparent;color:#fff;border:1px solid rgba(255,255,255,.45);border-radius:10px;padding:9px 10px;font:inherit;font-weight:800}
+.top-actions select option{color:#241047}
+#themeBtn{background:transparent;color:#fff;border:1px solid rgba(255,255,255,.45);border-radius:10px;box-shadow:none}
+#loginBtn{background:#5865f2;color:#fff;border-radius:10px;box-shadow:none}
+.hero{grid-template-columns:minmax(300px,460px) 1fr;gap:4vw;padding:44px 9vw 64px;color:#fff;border-radius:0;background:
+ radial-gradient(560px 380px at 88% 8%,rgba(255,66,170,.5),transparent 65%),
+ radial-gradient(520px 420px at 4% 96%,rgba(0,180,255,.4),transparent 65%),
+ linear-gradient(120deg,#1c0660,#2a0a7a 48%,#3b0a8f)}
+.hero-art{min-height:0}
+.mascot-art{width:min(100%,440px);aspect-ratio:490/654;object-fit:cover;border:4px solid #fff;border-radius:26px;box-shadow:0 24px 48px rgba(0,0,0,.4)}
+.hero-hello{font-family:Pacifico,cursive;font-size:clamp(26px,2.6vw,38px);margin:0;color:#fff}
+.hero h1{margin:0 0 6px;line-height:1.15}
+.hero h1 .hero-name{font-family:Pacifico,cursive;font-weight:400;font-size:clamp(72px,8.5vw,132px);background:linear-gradient(90deg,#19c8f5,#35d3f7 55%,#8f9ff5);-webkit-background-clip:text;background-clip:text;color:transparent;padding-right:.12em}
+.hero .lead{font-size:clamp(17px,1.5vw,21px);max-width:680px;line-height:1.45}
+.hero-cta .btn{border-radius:12px;box-shadow:0 5px 0 rgba(0,0,0,.35)}
+.hero-cta .btn-pink{background:#f02d8f}
+.hero-cta .btn-green{background:#22c55e}
+.btn-panel{background:#7c3aed;color:#fff}
+.hero-chips{display:flex;flex-wrap:wrap;gap:10px;list-style:none;margin:4px 0 0;padding:0}
+.hero-chips li{border:1px solid rgba(255,255,255,.45);background:rgba(255,255,255,.08);border-radius:999px;padding:7px 16px;font-weight:700;font-size:14px}
+@media(max-width:1100px){.topmenu{display:none}}
+@media(max-width:900px){.hero{grid-template-columns:1fr;padding:32px 20px 48px}.mascot-art{width:min(100%,360px)}}
