@@ -5,7 +5,7 @@ separadas**, cada uma com build, imagem, pipeline e porta próprias.
 
 | Aplicação | Stack | Código | Imagem | Porta DEV | Pipeline |
 |---|---|---|---|---|---|
-| Front-end | Node.js 20 + TypeScript | `frontend/` (`src/server.ts` + telas) | `frontend/Dockerfile` | 8082 (público) / 8111 (local) | `deploy-frontend-development.yml` |
+| Front-end | Node.js 20 + TypeScript | `frontend/` (`src/server.ts` + telas) | `frontend/Dockerfile` | 8082 (público) / 8114 (local) | `deploy-frontend-development.yml` |
 | Back-end | Python 3.12 (painel/API + bot) | `src/` | `Dockerfile` (raiz) | 8101 (local) | `deploy-backend-development.yml` |
 
 ## Como funciona
@@ -35,7 +35,7 @@ Sem Docker: `cd frontend && npm ci && npm run build && npm start`
 
 `deploy/pipelines/deploy-environment.sh frontend-development <sha>` sobe
 só a aplicação Node (Compose `deploy/pipelines/docker-compose.frontend.yml`,
-porta local 8111, proxy para o back-end em 8101) e roda o smoke test;
+porta local 8114, proxy para o back-end em 8101) e roda o smoke test;
 `backend-development` sobe só o Python (8101). Publicação no gateway
 :8082 e variáveis/OIDC dos Environments seguem com o Paulo
 (`docs/pipelines.md`, `docs/ambientes-urls.md`); nada aqui ativa produção.
