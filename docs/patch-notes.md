@@ -1,5 +1,9 @@
 # Patch notes — Sophia
 
+### 2026-12-17 — Novas seções de funcionalidades (0.8.17)
+
+Diversão, XP e cargos, alertas para criadores, customização e comunidade ganharam seções próprias e originais na página, com botões funcionando.
+
 ### 2026-12-17 — Todos os botões da página (0.8.16)
 
 Chips, cards de comandos, paleta e pagamentos clicáveis com ação/feedback; teste de regressão para botão sem handler.
