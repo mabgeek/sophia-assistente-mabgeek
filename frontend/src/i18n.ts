@@ -9,6 +9,10 @@
 export type Locale = "pt-BR" | "en-US" | "es-ES";
 
 export const EN: Record<string, string> = {
+  "Login cancelado. Quando quiser, toque em Entrar com Discord para tentar de novo.": "Login cancelled. Whenever you are ready, tap Login with Discord to try again.",
+  "O login não foi concluído. Toque em Entrar com Discord para tentar de novo.": "Login was not completed. Tap Login with Discord to try again.",
+  "Não consegui concluir seu login. Toque em Entrar com Discord para tentar de novo.": "I could not complete your login. Tap Login with Discord to try again.",
+  "O login ainda não está liberado neste endereço. Tente pelo endereço oficial do ambiente.": "Login is not enabled at this address yet. Try the environment's official address.",
   "YouTube": "YouTube", "Twitch": "Twitch", "Bluesky": "Bluesky",
   "Sophia sorrindo entre estrelas e balões de conversa coloridos": "Sophia smiling among stars and colorful chat bubbles",
   "Diversão que mantém a galera por perto": "Fun that keeps everyone around",
@@ -839,6 +843,10 @@ export const EN: Record<string, string> = {
 };
 
 export const ES: Record<string, string> = {
+  "Login cancelado. Quando quiser, toque em Entrar com Discord para tentar de novo.": "Inicio de sesión cancelado. Cuando quieras, toca Iniciar sesión con Discord para intentarlo de nuevo.",
+  "O login não foi concluído. Toque em Entrar com Discord para tentar de novo.": "El inicio de sesión no se completó. Toca Iniciar sesión con Discord para intentarlo de nuevo.",
+  "Não consegui concluir seu login. Toque em Entrar com Discord para tentar de novo.": "No pude completar tu inicio de sesión. Toca Iniciar sesión con Discord para intentarlo de nuevo.",
+  "O login ainda não está liberado neste endereço. Tente pelo endereço oficial do ambiente.": "El inicio de sesión aún no está habilitado en esta dirección. Prueba con la dirección oficial del entorno.",
   "YouTube": "YouTube", "Twitch": "Twitch", "Bluesky": "Bluesky",
   "Sophia sorrindo entre estrelas e balões de conversa coloridos": "Sophia sonriendo entre estrellas y globos de chat de colores",
   "Diversão que mantém a galera por perto": "Diversión que mantiene a la gente cerca",

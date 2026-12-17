@@ -1,5 +1,9 @@
 # Patch notes — Sophia
 
+### 2026-12-17 — Login cancelado sem erro cru (0.8.19)
+
+Cancelar a autorização no Discord (ou cair no callback sem código) agora volta para a página inicial com aviso amigável e o botão Entrar com Discord em foco, em vez da tela preta com JSON de erro.
+
 ### 2026-12-17 — Chip do Painel e rodapé (0.8.18)
 
 O chip Painel de controle agora abre o painel de verdade (login com Discord se deslogado), e o rodapé traz o slogan da Sophia, sem texto interno de proposta.

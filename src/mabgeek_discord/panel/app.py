@@ -803,6 +803,19 @@ class PanelApp:
             begin_login_handler(self._sso, selected)
         )
 
+    def _auth_error_redirect(self, reason, secure) -> HttpResponse:
+        """Callback sem code/cancelado/erro: home + aviso amigável.
+
+        Nunca devolve JSON cru ao navegador (print da Rebeca 2026-12-17:
+        {"error": "Callback sem authorization code."}). O front lê
+        ?auth_error=, limpa a URL e mostra toast com volta ao login.
+        """
+        return self._with_security(HttpResponse(
+            status=302,
+            headers={"Location": f"/?auth_error={reason}"},
+            set_cookies=(self._sso.codec.clear_state_cookie(secure=secure),),
+        ))
+
     def _callback(self, query, headers) -> HttpResponse:
         expected_state = read_cookie(headers.get("cookie"), STATE_COOKIE_NAME)
         now = int(self._clock())
@@ -819,13 +832,19 @@ class PanelApp:
             )
             self._panel.record_audit("auth.login_failed",
                                      details={"error": message, "host": host})
-            return _json(
-                400, {"error": message},
-                (self._sso.codec.clear_state_cookie(secure=secure),),
-            )
+            return self._auth_error_redirect("host_not_configured", secure)
+        oauth_error = (query.get("error") or [None])[0]
+        code = (query.get("code") or [None])[0]
+        if oauth_error or not code:
+            # Cancelar no Discord volta com error=access_denied (sem code);
+            # abrir/atualizar o callback direto também não traz code.
+            reason = "cancelled" if oauth_error == "access_denied" else "missing_code"
+            self._panel.record_audit(
+                "auth.login_failed", details={"error": reason, "host": host})
+            return self._auth_error_redirect(reason, secure)
         try:
             result = self._sso.complete_login(
-                code=(query.get("code") or [None])[0],
+                code=code,
                 state=(query.get("state") or [None])[0],
                 expected_state=expected_state,
                 now=now,
@@ -834,10 +853,7 @@ class PanelApp:
         except OAuthError as exc:
             self._panel.record_audit("auth.login_failed",
                                      details={"error": str(exc)})
-            return _json(
-                400, {"error": str(exc)},
-                (self._sso.codec.clear_state_cookie(secure=secure),),
-            )
+            return self._auth_error_redirect("login_failed", secure)
         # Novo login revoga a sessão anterior deste navegador (rotação).
         previous = self._cookie_session(headers, allow_expired=True)
         if previous is not None and previous.session_id != result.session.session_id:
