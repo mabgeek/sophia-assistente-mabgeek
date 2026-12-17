@@ -280,9 +280,9 @@ img{max-width:100%;display:block}
  radial-gradient(800px 520px at 8% 90%,rgba(25,200,232,.35),transparent 60%),
  linear-gradient(160deg,var(--indigo2),var(--indigo) 70%)}
 .doodles{position:absolute;inset:0;width:100%;height:100%;opacity:.16;pointer-events:none}
-.hero-in{position:relative;max-width:1680px;margin:0 auto;display:grid;grid-template-columns:minmax(420px,640px) 1fr;gap:56px;align-items:center;padding:48px 40px 64px}
+.hero-in{position:relative;max-width:1680px;margin:0 auto;display:grid;grid-template-columns:minmax(420px,480px) 1fr;gap:56px;align-items:center;padding:48px 40px 64px}
 .hero-art{position:relative;align-self:end;min-width:0;min-height:0}
-.hero-art img{width:100%;height:auto;aspect-ratio:1/1;object-fit:contain;object-position:center;border-radius:28px;border:5px solid #fff;box-shadow:0 18px 40px rgba(0,0,0,.35);background:rgba(255,255,255,.06)}
+.hero-art img{width:100%;height:auto;aspect-ratio:23/38;object-fit:cover;object-position:center top;border-radius:28px;border:5px solid #fff;box-shadow:0 18px 40px rgba(0,0,0,.35);background:rgba(255,255,255,.06)}
 .badge-float{position:absolute;background:#fff;color:var(--ink);font-weight:900;font-size:13px;border-radius:999px;padding:8px 14px;box-shadow:0 6px 18px rgba(0,0,0,.3);display:flex;gap:7px;align-items:center;z-index:2}
 .badge-float.b1{top:26px;left:-14px;transform:rotate(-4deg)}
 .badge-float.b2{bottom:28px;right:-16px;transform:rotate(3deg)}

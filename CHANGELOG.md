@@ -8,6 +8,8 @@ Todas as mudanças relevantes deste projeto são registradas aqui, seguindo
 
 ### Corrigido
 
+- Front-end 0.8.10 (PATCH): teste do asset do hero corrigido para os bytes exatos das artes (hero 593656, notícias 480889, moderação 407495) e card do hero no formato vertical do protótipo (23/38, arte 1120×2240 ancorada no topo), sem o quadro quadrado que encolhia a mascote; notícias/moderação seguem `object-fit:contain` sem corte.
+
 - Front-end 0.8.9 (PATCH): página principal inteira traduzida PT-BR/EN/ES (toda chave `data-i18n*` do `index.html` e cards dinâmicos de comandos nos dicionários EN/ES), tema padrão escuro do protótipo com toggle claro visível na página inteira (home, cards, onda, painel, modal e formulários), hero desktop com Convidar/Saiba mais/Painel e chips na mesma linha (wrap só ≤1023px) e comandos na escala do protótipo (container 1680px, busca e cards grandes). Sem métricas fictícias no hero.
 
 - Front-end 0.8.8 (PATCH): fundo escuro fiel aos prints em todas as seções da página principal (padrão, sem depender do tema), comandos visíveis em cards escuros e artes exatas em quadro quadrado `object-fit:contain`.
