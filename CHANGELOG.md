@@ -6,12 +6,16 @@ Todas as mudanças relevantes deste projeto são registradas aqui, seguindo
 
 ## [Não lançado]
 
-- Hero 0.8.3 igual à referência aprovada e demo sinalizada no DEV (`?demo=1`) (PR nº 55).
-
 ### Corrigido
+
+- Hero 0.8.3 igual à referência aprovada e demo sinalizada no DEV (`?demo=1`) (PR nº 55).
 - Front-end 0.8.1 (PATCH): tela do cliente sem dados internos; rodapé público enxuto `Sophia v0.8.1 · build sophia-assistente-alpha-build-0.8.1` (código injetado pela pipeline na meta `sophia-build`). Breadcrumb, patch notes e detalhes de pipeline ficam só nos documentos internos. Banner de demonstração removido da tela do cliente, com teste de regressão `frontend/tests/client-screen.test.mjs`.
 
 ### Adicionado
+- DAS v2.3 (`docs/architecture.md` §1.1): as 3 peças da Sophia definidas
+  pelo Sr. Cléo — client/bot Discord, server/SaaS e portal e-commerce —
+  com mapa mental, diagramas UML (componentes, classes, sequência) e
+  status honesto por peça; bot fora da máquina local, tudo na AWS.
 - `docs/patch-notes-dev.md` (pedido do Sr. Cléo em 2026-12-16):
   patch notes DEV da baseline `develop` até o PR nº 49 (commit
   `5b2fab1`), consolidando front/UX (Rebeca), back-end/bot (Dohko) e
@@ -126,6 +130,29 @@ Todas as mudanças relevantes deste projeto são registradas aqui, seguindo
   (bootstrap/estado/sessões, sem estado paralelo no cliente). Time com
   `users.manage`: `/api/admin/sessions` para revogar sessões de um usuário.
   Metadados de dispositivo (rótulo/user-agent) e IP só em hash.
+- Back-end real dos módulos **Moderação, Suporte, Conteúdo e Voz** por
+  `guild_id` (núcleo vendável do MVP de janeiro), no contrato existente
+  (`GET /api/guilds/<id>/modules/<modulo>`, `demo: false`, RBAC do painel
+  e CSRF nas escritas): configuração persistida por servidor
+  (`PUT .../modules/<modulo>/config`, validação estrita por módulo,
+  padrão desligado) no mesmo backend JSON/MongoDB/relacional
+  (`guild_module_configs`, `support_tickets`, `announcements`,
+  `moderation_cases`, com coleções/validadores em `deploy/mongodb/`).
+  Moderação com automod básico no bot (palavra bloqueada, convite de
+  outro servidor, links, spam de menções; apagar/advertir + caso
+  registrado) e ação manual `warn`/`note`/`timeout`/`kick`/`ban`
+  (timeout/kick/ban executados pelo bot antes de registrar; convite
+  passa a pedir Expulsar/Banir/Moderar membros, sem Administrator).
+  Suporte com fila de tickets (categorias/prioridade/status/responsável).
+  Conteúdo com anúncios em rascunho/agendado persistido, aprovação
+  opcional e publicação manual como embed única da Sophia. Voz como
+  configuração persistida de canais temporários
+  (`capabilities.temporary_channels: "config_only"`; criação automática
+  e executor de agendamento são a etapa seguinte, declarados no
+  contrato sem dado fictício). Testes em `tests/test_guild_modules.py`;
+  contrato em `docs/backend-frontend.md`/`docs/api.md`/
+  `docs/openapi.yaml` e DAS §5.2.
+### Adicionado
 - Servidores favoritos no estado do usuário: `favorite_guild_ids` em
   `GET|PUT /api/frontend/state`, persistido por usuário no servidor
   (`panel_states`, até 100, deduplicado, só servidores administrados;
