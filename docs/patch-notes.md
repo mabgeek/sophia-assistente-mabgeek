@@ -86,6 +86,11 @@ cliente existente), testes em `tests/test_patch_notes.py`.
 
 ## Não lançado (`develop`)
 
+### 2026-12-16 — Hero igual à referência aprovada, 0.8.3 (PR nº 55)
+
+- Topo/hero escuros roxos, mascote em card à esquerda, botões Convidar a Sophia / Saiba mais / Painel de controle e menu completo, como na imagem de referência. Demonstração navegável no DEV com `?demo=1`, sinalizada e sem dado real.
+- Impacto: a página principal publicada fica igual à referência aprovada pelo Sr. Cléo.
+
 ### 2026-12-16 — Patch notes DEV da baseline até o PR nº 49 (Interno)
 
 - Documento `docs/patch-notes-dev.md` registrado no Git a pedido do Sr. Cléo: baseline `develop` até o PR nº 49 (commit `5b2fab1`) com front/UX, back-end/bot e infra/ambientes, limitações e critérios de aceite.
