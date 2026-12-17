@@ -29,6 +29,10 @@ Todas as mudanças relevantes deste projeto são registradas aqui, seguindo
 
 - Front-end 0.8.8 (PATCH): fundo escuro fiel aos prints em todas as seções da página principal (padrão, sem depender do tema), comandos visíveis em cards escuros e artes exatas em quadro quadrado `object-fit:contain`.
 
+
+### Adicionado
+
+- Documentação de acesso ao banco por perfil (`docs/database-access-by-role.md` + Wiki `Acesso-ao-banco-por-perfil`): matriz QA, arquitetos, Tech Leader (TL), sustentação e DBA por ambiente (dev/tst/hml/produção), aprovação, emergência, revisão/revogação e fluxo em que a infraestrutura provê o acesso aprovado — sem credenciais no Git/Wiki.
 - Front-end 0.8.7 (PATCH): página principal fiel ao protótipo aprovado, seção a seção — topo violeta (menu maiúsculo 12,5px, ações 44px), hero índigo com rabiscos/onda/badges, seções claras `#fbfaff` (bloco 1120px, títulos Baloo 2 violeta), Notícias/Moderação, Comandos, Identidade, Premium, Fluxo, Trello, CTA e footer nas medidas/cores/fontes do protótipo (desktop e mobile, menu hambúrguer ≤900px). Artes exatas do protótipo (hero 1120×2240, notícias/moderação 1600×1600, bytes originais) em quadro quadrado com `object-fit:contain`, sem crop/faixa cortada. Testes 44/44.
 
 - Front-end 0.8.4 (PATCH): login Discord fail-closed sem `auth.configured` do back-end; modal amigável + demonstração sinalizada em vez de redirect com `client_id` placeholder ("Formato de formulário inválido").
