@@ -227,7 +227,12 @@ class PanelApp:
         if method == "GET" and path == "/api/frontend/bootstrap":
             session = self._require_session(headers)
             if isinstance(session, HttpResponse):
-                return session
+                # 401 com auth.configured: front fail-closed (0.8.4)
+                # decide sem sessão, sem redirect inválido ao Discord.
+                return _json(401, {
+                    "error": "Faça login com o Discord para continuar.",
+                    "auth": self._panel.auth_payload(),
+                })
             payload = self._panel.frontend_bootstrap(
                 session.access_token, user_id=session.user_id
             )

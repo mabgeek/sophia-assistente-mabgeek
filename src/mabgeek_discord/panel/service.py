@@ -538,6 +538,21 @@ class PanelService:
         return self._save_state(updated, guild_name=guild_name)
 
     # --- contrato do front-end (PR nº 31, por guild_id) -------------------
+    def auth_payload(self) -> dict[str, object]:
+        """Contrato de auth do front, sem segredo (0.8.4 fail-closed)."""
+        return {
+            "configured": self._config.sso.configured,
+            "login_url": "/auth/discord/login",
+            "logout_url": "/auth/logout",
+            "scopes": list(self._config.sso.scopes),
+            "csrf_header": "X-CSRF-Token",
+            "sessions_url": "/api/frontend/sessions",
+            "revoke_session_url_template": "/api/frontend/sessions/{id}",
+            "revoke_all_sessions_url": "/api/frontend/sessions/revoke-all",
+            "state_url": "/api/frontend/state",
+            "bootstrap_url": "/api/frontend/bootstrap",
+        }
+
     def frontend_bootstrap(
         self, access_token: str, *, user_id: str | None = None
     ) -> dict[str, object]:
@@ -546,17 +561,7 @@ class PanelService:
         state = self.frontend_state(access_token, user_id) if user_id else None
         return {
             "demo": False,
-            "auth": {
-                "login_url": "/auth/discord/login",
-                "logout_url": "/auth/logout",
-                "scopes": list(self._config.sso.scopes),
-                "csrf_header": "X-CSRF-Token",
-                "sessions_url": "/api/frontend/sessions",
-                "revoke_session_url_template": "/api/frontend/sessions/{id}",
-                "revoke_all_sessions_url": "/api/frontend/sessions/revoke-all",
-                "state_url": "/api/frontend/state",
-                "bootstrap_url": "/api/frontend/bootstrap",
-            },
+            "auth": self.auth_payload(),
             "guilds": [g.to_dict() for g in guilds],
             "invite_url": self.invite_url(),
             "modules": [m.to_dict() for m in FRONTEND_MODULES],
