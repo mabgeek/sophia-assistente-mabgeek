@@ -1,6 +1,6 @@
 {
   "name": "sophia-assistente-mabgeek-frontend",
-  "version": "0.8.14",
+  "version": "0.8.15",
   "private": true,
   "description": "Front-end TypeScript da Sophia — Assistente Mab Geek (telas, tipos e formatação)",
   "scripts": {

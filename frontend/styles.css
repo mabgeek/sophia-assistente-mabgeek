@@ -532,3 +532,44 @@ body.light .demo-banner{background:var(--violet-d);color:#fff}
  .badge-float.b1{left:6px}
  .badge-float.b2{right:6px;bottom:20px}
 }
+
+/* ===== 0.8.15: hero quebrado no DEV (coluna ~190px, título cortado, onda) =====
+   Causa: a regra antiga .hero{display:grid;grid-template-columns:1.15fr .85fr;
+   padding:56px 6vw} nunca foi resetada pela seção fiel ao protótipo. A section
+   virava grid de 2 colunas: .hero-in na 1ª (espremida) e a .wave na 2ª (barra
+   grossa ao lado). Reset completo + onda sobreposta à base + título sem
+   margem negativa (Pacifico cortava na esquerda) + tema consistente. */
+.hero{display:block;grid-template-columns:none;padding:0;border-radius:0}
+.hero-in{width:100%;grid-template-columns:minmax(300px,460px) minmax(0,1fr)}
+.hero-copy{min-width:0;overflow:visible;padding-bottom:72px}
+.hero-copy .ola{margin:0;padding:.06em .1em .1em}
+.hero-copy .nome{margin:0;padding:.1em .14em .16em;white-space:nowrap;max-width:100%}
+.hero-ctas{flex-wrap:nowrap}
+.hero-chips{flex-wrap:nowrap;gap:8px}
+.hero-chips span{font-size:12.5px;padding:6px 11px}
+.wave{position:relative;z-index:1;width:100%;height:56px;margin-top:-56px;margin-bottom:-1px}
+.badge-float{z-index:2}
+@media(max-width:1280px) and (min-width:1024px){
+ .hero-chips{flex-wrap:wrap}
+}
+@media(max-width:900px){
+ .hero{padding:0}
+ .hero-in{grid-template-columns:minmax(0,1fr)}
+ .hero-copy{padding-bottom:8px}
+ .hero-copy .nome{font-size:clamp(52px,16vw,84px)}
+ .hero-ctas,.hero-chips{flex-wrap:wrap}
+}
+/* tema consistente: nenhum texto claro sobre card claro (e vice-versa) */
+body.dark .tipo-ex span{color:#c9c2e8!important}
+body.light .tipo-ex span{color:var(--muted)}
+body.dark .plan-card,body.light .plan-card{background:var(--dash-card);color:#fff}
+body.dark .cmd-card code{color:#ff8ddd}
+body.light .cmd-card code{color:var(--magenta)}
+body.dark .tcard small{color:#c9c2e8}
+body.light .tcard small{color:var(--muted)}
+body.dark .swatch{border:1px solid rgba(255,255,255,.25)}
+body.light .swatch{border:1px solid rgba(36,16,110,.15)}
+/* paleta: nome e hex em linhas próprias, hex sempre legível */
+.swatch{gap:2px}
+.sw-name,.sw-hex{display:block;line-height:1.25;white-space:nowrap}
+.sw-hex{font-family:ui-monospace,Menlo,monospace;font-size:11px;letter-spacing:.02em}

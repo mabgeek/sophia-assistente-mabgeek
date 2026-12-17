@@ -19,8 +19,8 @@ test("identidade aprovada usa artes versionadas, sem emoji coruja no hero/marca"
 test("rodapé público só com versão semântica e build da pipeline, sem dado interno", async () => {
   const html = await readFile(new URL("../index.html", import.meta.url), "utf8");
   const pkg = JSON.parse(await readFile(new URL("../package.json", import.meta.url), "utf8"));
-  assert.equal(pkg.version, "0.8.14");
-  assert.match(html, /Sophia v0\.8\.14/);
+  assert.equal(pkg.version, "0.8.15");
+  assert.match(html, /Sophia v0\.8\.15/);
   assert.match(html, /name="sophia-build"/);
   assert.doesNotMatch(html, /patch notes|run id|pipeline|develop|PR nº|gateway|homologa|dados internos/i);
 });
@@ -127,4 +127,25 @@ test("0.8.14: selo sem esticar, painel oculto no público, paleta legível, demo
   // persistência tema/idioma: contrato com sessão+CSRF, sem localStorage
   assert.match(app, /state\.mode !== "auth"\) return;/);
   assert.doesNotMatch(app, /localStorage\.|sessionStorage\./);
+});
+
+test("0.8.15: hero sem grid antigo, onda sobreposta, tema e paleta hex", async () => {
+  const html = await readFile(new URL("../index.html", import.meta.url), "utf8");
+  const css = await readFile(new URL("../styles.css", import.meta.url), "utf8");
+  // reset da regra antiga .hero{display:grid;1.15fr .85fr} que espremia a coluna
+  assert.match(css, /\.hero\{display:block;grid-template-columns:none;padding:0;border-radius:0\}/);
+  assert.match(css, /\.hero-in\{width:100%;grid-template-columns:minmax\(300px,460px\) minmax\(0,1fr\)\}/);
+  // título Pacifico sem margem negativa (não corta) e em uma linha
+  assert.match(css, /\.hero-copy \.nome\{margin:0;[^}]*white-space:nowrap/);
+  // onda sobreposta à base do hero, largura total, acima da arte e abaixo dos selos
+  assert.match(css, /\.wave\{position:relative;z-index:1;width:100%;height:56px;margin-top:-56px/);
+  assert.match(css, /body\.dark \.wave path\{fill:#17102e\}/);
+  assert.match(css, /body\.light \.wave path\{fill:#fbfaff\}/);
+  // tema consistente nos dois modos
+  assert.match(css, /body\.dark \.tipo-ex span\{color:#c9c2e8!important\}/);
+  assert.match(css, /body\.dark \.plan-card,body\.light \.plan-card\{background:var\(--dash-card\);color:#fff\}/);
+  // paleta: nome e hex em spans próprios, 6 hex visíveis
+  assert.equal((html.match(/class="sw-hex">#[0-9A-F]{6}</g)||[]).length, 6);
+  assert.equal((html.match(/class="sw-name"/g)||[]).length, 6);
+  assert.match(css, /\.sw-name,\.sw-hex\{display:block;line-height:1\.25;white-space:nowrap\}/);
 });
