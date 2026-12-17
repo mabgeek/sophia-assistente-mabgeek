@@ -5,9 +5,9 @@ import { readFile, stat } from "node:fs/promises";
 test("identidade aprovada usa artes versionadas, sem emoji coruja no hero/marca", async () => {
   const html = await readFile(new URL("../index.html", import.meta.url), "utf8");
   const css = await readFile(new URL("../styles.css", import.meta.url), "utf8");
-  assert.match(html, /assets\/sophia-hero-referencia\.svg/);
+  assert.match(html, /assets\/sophia-hero\.svg/);
   assert.doesNotMatch(html, /class="(?:owl|mascot)">🦉/);
-  assert.match(html, /Oi, eu sou a/); assert.match(html, /assets\/sophia-hero-referencia\.svg/); assert.match(css, /\.hero-name\{[^}]*Pacifico/); assert.match(css, /linear-gradient\(120deg,#1c0660/);
+  assert.match(html, /Oi, eu sou a/); assert.match(html, /assets\/sophia-hero\.svg/); assert.match(css, /\.hero-copy \.nome\{font-family:Pacifico/); assert.match(css, /linear-gradient\(160deg,var\(--indigo2\),var\(--indigo\) 70%\)/);
   assert.doesNotMatch(css, /\.hero h1 span\{color:#ffe45e\}/);
   for (const name of ["sophia-identidade.svg", "sophia-pagina-principal.svg", "sophia-painel-cargos.svg"]) {
     assert.ok((await stat(new URL(`../assets/${name}`, import.meta.url))).size > 1000, name);
@@ -19,8 +19,8 @@ test("identidade aprovada usa artes versionadas, sem emoji coruja no hero/marca"
 test("rodapé público só com versão semântica e build da pipeline, sem dado interno", async () => {
   const html = await readFile(new URL("../index.html", import.meta.url), "utf8");
   const pkg = JSON.parse(await readFile(new URL("../package.json", import.meta.url), "utf8"));
-  assert.equal(pkg.version, "0.8.6");
-  assert.match(html, /Sophia v0\.8\.6/);
+  assert.equal(pkg.version, "0.8.7");
+  assert.match(html, /Sophia v0\.8\.7/);
   assert.match(html, /name="sophia-build"/);
   assert.doesNotMatch(html, /patch notes|run id|pipeline|develop|PR nº|gateway|homologa|dados internos/i);
 });
@@ -48,20 +48,51 @@ test("página principal inteira igual aos 9 prints", async () => {
   assert.equal((app.match(/\["\/(?:sophia|limpar|ban|ship|enquete|sorteio|perfil|nivel|ranking|cargo|noticia|evento|ajuda|lembrete)/g)||[]).length, 15);
 });
 
-test("topo exatamente igual ao print: marca, menu, ações e espaçamento", async () => {
+test("topo igual ao protótipo: marca, menu, ações e espaçamento", async () => {
   const html = await readFile(new URL("../index.html", import.meta.url), "utf8");
   const css = await readFile(new URL("../styles.css", import.meta.url), "utf8");
   const labels = ["Início","Funcionalidades","Comandos","Premium","Identidade visual","Telas &amp; fluxo","Cards do Trello"];
-  let last = html.indexOf('class="brand-name">Sophia');
-  assert.ok(last >= 0 && html.includes('class="brand-star"'));
+  let last = html.indexOf('class="logo"');
+  assert.ok(last >= 0 && html.includes('class="star"'));
   for (const label of labels) { const at = html.indexOf(`>${label}<`); assert.ok(at > last, label); last = at; }
   assert.ok(html.indexOf('value="pt-BR">PT-BR') > last);
   assert.ok(html.indexOf('data-i18n="Tema"') > html.indexOf('value="pt-BR">PT-BR'));
   assert.ok(html.indexOf('data-i18n="Entrar com Discord"') > html.indexOf('data-i18n="Tema"'));
-  assert.match(html, /class="discord-icon"/); assert.doesNotMatch(html, /💬 <span data-i18n="Entrar/);
-  assert.match(css, /\.topbar\{height:71px;[^}]*background:#170642;[^}]*1340px[^}]*gap:34px/);
-  assert.match(css, /\.brand-name\{font-family:Pacifico[^}]*font-size:31px[^}]*color:#fff/);
-  assert.match(css, /\.topmenu\{gap:18px;flex-wrap:nowrap/);
-  assert.match(css, /\.topmenu button\{[^}]*text-transform:uppercase[^}]*font-size:14\.5px/);
-  assert.match(css, /#loginBtn\{height:44px;[^}]*background:#5865f2[^}]*border-radius:10px/);
+  assert.match(html, /viewBox="0 0 24 18"/); assert.doesNotMatch(html, /💬 <span data-i18n="Entrar/);
+  assert.match(css, /\.topnav\{position:sticky;top:0;z-index:40;background:var\(--violet-d\)/);
+  assert.match(css, /\.topnav-in\{max-width:1760px[^}]*padding:8px 16px/);
+  assert.match(css, /\.logo\{font-family:Pacifico,cursive;font-size:26px/);
+  assert.match(css, /\.navlinks button\{[^}]*font-size:12\.5px[^}]*text-transform:uppercase[^}]*padding:9px 8px/);
+  assert.match(css, /\.btn-discord\{background:#5865f2[^}]*border-radius:12px[^}]*padding:10px 18px[^}]*box-shadow:0 4px 0 #3b45b8/);
+});
+
+test("0.8.7 fiel ao protótipo: medidas, cores claras e artes exatas sem crop", async () => {
+  const html = await readFile(new URL("../index.html", import.meta.url), "utf8");
+  const css = await readFile(new URL("../styles.css", import.meta.url), "utf8");
+  // seções claras do protótipo, não o fundo escuro inventado na 0.8.6
+  assert.doesNotMatch(html, /ref-section|ref-card|ref-split/);
+  assert.match(css, /--paper:#fbfaff/);
+  assert.match(css, /section\.bloco\{max-width:1520px;margin:0 auto;padding:72px 40px 16px/);
+  assert.match(css, /\.bloco h2\{font-size:clamp\(30px,3\.2vw,52px\);color:var\(--violet-d\);text-align:center/);
+  assert.match(css, /\.hero-in\{[^}]*max-width:1680px[^}]*grid-template-columns:minmax\(420px,640px\) 1fr;gap:56px[^}]*padding:48px 40px 64px/);
+  assert.match(css, /\.feature\{display:grid;grid-template-columns:1fr 1fr;gap:64px;align-items:center;padding:48px 0/);
+  assert.match(css, /\.cmd-grid\{[^}]*repeat\(auto-fill,minmax\(min\(260px,100%\),1fr\)\);gap:14px/);
+  assert.match(css, /\.plan-grid\{[^}]*max-width:1080px/);
+  assert.match(css, /\.passo\{[^}]*width:300px/);
+  assert.match(css, /\.cta-box\{background:linear-gradient\(135deg,var\(--violet\),var\(--magenta\)\);border-radius:30px[^}]*padding:48px 24px/);
+  assert.match(css, /footer\{background:var\(--indigo\);color:#cfc6ff;text-align:center;padding:30px 20px/);
+  // artes exatas do protótipo (bytes originais) e object-fit:contain, sem crop
+  for (const [name, size] of [["sophia-hero.svg", 445042], ["sophia-noticias.svg", 360462], ["sophia-moderacao.svg", 305418]]) {
+    assert.ok((await stat(new URL(`../assets/${name}`, import.meta.url))).size > size, name);
+    assert.ok(html.includes(`assets/${name}`), name);
+  }
+  assert.doesNotMatch(html, /sophia-hero-referencia/);
+  assert.match(css, /\.hero-art img\{width:100%;height:auto;aspect-ratio:1\/1;object-fit:contain/);
+  assert.match(css, /\.f-art img\{[^}]*aspect-ratio:1;object-fit:contain/);
+  assert.doesNotMatch(css.slice(css.indexOf("0.8.7")), /object-fit:cover/);
+  // badges e onda do hero, ordem das seções do protótipo
+  for (const label of ["Bot para Discord", "★ Assistente da MAB Geek", 'class="wave"', 'class="doodles"']) assert.ok(html.includes(label), label);
+  const order = ["Transforme seu servidor", "Comandos para todo mundo", "Identidade visual da Sophia", "Premium para Servidores", "As telas e o fluxo", "Cards sugeridos para o Trello", "Bora deixar o servidor incrível?"];
+  let last = -1;
+  for (const label of order) { const at = html.indexOf(label); assert.ok(at > last, label); last = at; }
 });

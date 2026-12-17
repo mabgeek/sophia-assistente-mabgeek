@@ -8,17 +8,13 @@ Todas as mudanças relevantes deste projeto são registradas aqui, seguindo
 
 ### Corrigido
 
-- Front-end 0.8.5 (PATCH): página principal inteira igual à referência aprovada; login Discord cria sessão no DEV HTTP (cookie `Secure` só com redirect HTTPS, override explícito preservado) (PR nº 64).
+- Front-end 0.8.7 (PATCH): página principal fiel ao protótipo aprovado, seção a seção — topo violeta (menu maiúsculo 12,5px, ações 44px), hero índigo com rabiscos/onda/badges, seções claras `#fbfaff` (bloco 1120px, títulos Baloo 2 violeta), Notícias/Moderação, Comandos, Identidade, Premium, Fluxo, Trello, CTA e footer nas medidas/cores/fontes do protótipo (desktop e mobile, menu hambúrguer ≤900px). Artes exatas do protótipo (hero 1120×2240, notícias/moderação 1600×1600, bytes originais) em quadro quadrado com `object-fit:contain`, sem crop/faixa cortada. Testes 44/44.
 
-- Front-end 0.8.4 (PATCH): login Discord fail-closed sem `auth.configured` do back-end; modal amigável + demonstração sinalizada em vez de redirect com `client_id` placeholder ("Formato de formulário inválido"). Back-end Python sinaliza `auth.configured` no bootstrap/401.
+- Front-end 0.8.4 (PATCH): login Discord fail-closed sem `auth.configured` do back-end; modal amigável + demonstração sinalizada em vez de redirect com `client_id` placeholder ("Formato de formulário inválido").
 - Hero 0.8.3 igual à referência aprovada e demo sinalizada no DEV (`?demo=1`) (PR nº 55).
 - Front-end 0.8.1 (PATCH): tela do cliente sem dados internos; rodapé público enxuto `Sophia v0.8.1 · build sophia-assistente-alpha-build-0.8.1` (código injetado pela pipeline na meta `sophia-build`). Breadcrumb, patch notes e detalhes de pipeline ficam só nos documentos internos. Banner de demonstração removido da tela do cliente, com teste de regressão `frontend/tests/client-screen.test.mjs`.
 
 ### Adicionado
-- DEV com 2 aplicações (Dohko, 2026-12-16): front-end Node.js + TypeScript
-  (`frontend/src/server.ts`, `frontend/Dockerfile`, `docker-compose.dev.yml`)
-  separado do back-end Python, proxy same-origin `/api`+`/auth`, deploy
-  `frontend-*` sobe a aplicação Node; guia em `docs/2-aplicacoes-dev.md`.
 - DAS v2.3 (`docs/architecture.md` §1.1): as 3 peças da Sophia definidas
   pelo Sr. Cléo — client/bot Discord, server/SaaS e portal e-commerce —
   com mapa mental, diagramas UML (componentes, classes, sequência) e
