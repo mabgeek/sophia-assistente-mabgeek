@@ -1,0 +1,75 @@
+# DEV da Sophia: 2 aplicações (decisão do Dohko, 2026-12-16).
+#   frontend  Node.js + TypeScript  -> http://localhost:8082 (DEV)
+#   backend   Python (painel/API)   -> http://localhost:8101
+# Guia: docs/2-aplicacoes-dev.md — segredos só no .env (nunca no Git).
+# Uso: docker compose -f docker-compose.dev.yml up -d --build
+name: sophia-dev
+
+services:
+  frontend:
+    build: ./frontend
+    image: sophia-frontend:dev
+    restart: unless-stopped
+    environment:
+      PORT: "8080"
+      SOPHIA_BACKEND_URL: http://backend:8000
+    ports:
+      - "${SOPHIA_FRONTEND_DEV_PORT:-8082}:8080"
+    depends_on:
+      - backend
+
+  backend:
+    build: .
+    image: sophia-backend:dev
+    restart: unless-stopped
+    command: ["panel", "--host", "0.0.0.0", "--port", "8000"]
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      SOPHIA_STORAGE_BACKEND: ${SOPHIA_STORAGE_BACKEND:-hybrid}
+      SOPHIA_MONGODB_URI: ${SOPHIA_MONGODB_URI:-mongodb://sophia:troque-esta-senha@mongodb:27017/?authSource=admin}
+      SOPHIA_MONGODB_DATABASE: ${SOPHIA_MONGODB_DATABASE:-sophia}
+      SOPHIA_DATABASE_URL: ${SOPHIA_DATABASE_URL:-postgresql://sophia:troque-esta-senha@postgres:5432/sophia}
+    ports:
+      - "${SOPHIA_BACKEND_DEV_PORT:-8101}:8000"
+    depends_on:
+      mongodb:
+        condition: service_healthy
+      postgres:
+        condition: service_healthy
+
+  mongodb:
+    image: mongo:7
+    restart: unless-stopped
+    environment:
+      MONGO_INITDB_ROOT_USERNAME: ${MONGO_INITDB_ROOT_USERNAME:-sophia}
+      MONGO_INITDB_ROOT_PASSWORD: ${MONGO_INITDB_ROOT_PASSWORD:-troque-esta-senha}
+    volumes:
+      - sophia-dev-mongodb-data:/data/db
+    healthcheck:
+      test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping').ok"]
+      interval: 10s
+      timeout: 5s
+      start_period: 20s
+      retries: 5
+
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-sophia}
+      POSTGRES_USER: ${POSTGRES_USER:-sophia}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-troque-esta-senha}
+    volumes:
+      - sophia-dev-postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER:-sophia} -d $${POSTGRES_DB:-sophia}"]
+      interval: 10s
+      timeout: 5s
+      start_period: 10s
+      retries: 5
+
+volumes:
+  sophia-dev-mongodb-data:
+  sophia-dev-postgres-data:

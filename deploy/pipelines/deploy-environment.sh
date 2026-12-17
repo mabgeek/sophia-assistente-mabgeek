@@ -11,8 +11,9 @@
 # dev/tst/hml, decisão do Sr. Cléo em 2026-12-16; produção blue/green
 # segue geral (aplicação inteira), com o Paulo. O ambiente tst fica
 # preparado, mas a promoção atual é dev -> hml direto (sem QAs ainda).
-# Front-end: publica os arquivos estáticos de frontend/ (sem bot, sem
-# banco); quem serve é o Caddy do ambiente (bootstrap do Paulo).
+# Front-end: aplicação Node.js + TypeScript (frontend/Dockerfile),
+# sem bot e sem banco; proxy /api e /auth para o back-end Python do
+# mesmo estágio. DEV = 2 aplicações (Dohko, 2026-12-16).
 # Back-end: sobe a stack do painel (Compose), como antes.
 #
 # Contrato do servidor (docs/pipelines.md):
@@ -103,15 +104,23 @@ case "$environment" in
 esac
 
 if [ "${environment#frontend-}" != "$environment" ]; then
-  # Front-end separado: valida o estático publicado e registra a
-  # versão. Sem bot e sem banco; o Caddy do ambiente serve
-  # frontend/ e faz proxy da API para o back-end do mesmo estágio
-  # (bootstrap do Paulo, docs/pipelines.md).
-  if [ ! -f "$app_dir/frontend/index.html" ]; then
-    echo "::error::frontend/index.html não encontrado em ${app_dir}" >&2
+  # Front-end separado: aplicação Node.js + TypeScript. Sem bot e
+  # sem banco; proxy same-origin de /api e /auth para o back-end
+  # Python do mesmo estágio (docs/2-aplicacoes-dev.md).
+  if [ ! -f "$app_dir/frontend/Dockerfile" ]; then
+    echo "::error::frontend/Dockerfile não encontrado em ${app_dir}" >&2
     exit 1
   fi
-  echo "Deploy ${environment} @ ${git_sha} (estático frontend/, porta local ${SOPHIA_PANEL_HOST_PORT})"
+  case "$environment" in
+    frontend-development)   backend_port=8101 ;;
+    frontend-homologation)  backend_port=8102 ;;
+    frontend-test)          backend_port=8103 ;;
+  esac
+  export SOPHIA_BACKEND_URL="${SOPHIA_BACKEND_URL:-http://127.0.0.1:${backend_port}}"
+  echo "Deploy ${environment} @ ${git_sha} (aplicação Node+TS, porta local ${SOPHIA_PANEL_HOST_PORT}, backend ${SOPHIA_BACKEND_URL})"
+  docker compose -p "sophia-${environment}" \
+    -f deploy/pipelines/docker-compose.frontend.yml up -d --build frontend
+  deploy/pipelines/smoke-test.sh "http://127.0.0.1:${SOPHIA_PANEL_HOST_PORT}"
   {
     echo "environment=${environment}"
     echo "git_sha=${git_sha}"

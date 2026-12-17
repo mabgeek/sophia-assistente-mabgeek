@@ -1,0 +1,14 @@
+# Aplicação front-end Node.js + TypeScript por ambiente (dev/tst/hml).
+# Uso (deploy-environment.sh frontend-*): sobe só o front, na porta
+# local do ambiente; /api e /auth vão por proxy para o back-end Python
+# do mesmo estágio (SOPHIA_BACKEND_URL, padrão porta 8101 = DEV).
+name: sophia-frontend
+services:
+  frontend:
+    build: ../../frontend
+    image: sophia-frontend:local
+    restart: unless-stopped
+    environment:
+      PORT: "${SOPHIA_PANEL_HOST_PORT:-8111}"
+      SOPHIA_BACKEND_URL: ${SOPHIA_BACKEND_URL:-http://127.0.0.1:8101}
+    network_mode: host

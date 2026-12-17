@@ -86,6 +86,11 @@ cliente existente), testes em `tests/test_patch_notes.py`.
 
 ## Não lançado (`develop`)
 
+### 2026-12-16 — DEV com 2 aplicações: front Node+TS e back Python (Interno)
+
+- Front-end vira aplicação Node.js + TypeScript própria (imagem, porta e pipeline), separada do back-end Python; proxy same-origin de `/api` e `/auth`.
+- Impacto: DEV sobe e publica front e back de forma independente. Detalhe: `docs/2-aplicacoes-dev.md`.
+
 ### 2026-12-16 — Hero igual à referência aprovada, 0.8.3 (PR nº 55)
 
 - Topo/hero escuros roxos, mascote em card à esquerda e botões da referência; demo no DEV com `?demo=1`, sinalizada e sem dado real.

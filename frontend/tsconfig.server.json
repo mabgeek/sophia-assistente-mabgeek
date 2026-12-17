@@ -1,0 +1,13 @@
+{
+  "compilerOptions": {
+    "target": "ES2022",
+    "module": "commonjs",
+    "strict": true,
+    "skipLibCheck": true,
+    "declaration": false,
+    "outDir": "dist/server",
+    "rootDir": "src",
+    "types": []
+  },
+  "include": ["src/server.ts"]
+}

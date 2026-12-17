@@ -12,6 +12,10 @@ Todas as mudanças relevantes deste projeto são registradas aqui, seguindo
 - Front-end 0.8.1 (PATCH): tela do cliente sem dados internos; rodapé público enxuto `Sophia v0.8.1 · build sophia-assistente-alpha-build-0.8.1` (código injetado pela pipeline na meta `sophia-build`). Breadcrumb, patch notes e detalhes de pipeline ficam só nos documentos internos. Banner de demonstração removido da tela do cliente, com teste de regressão `frontend/tests/client-screen.test.mjs`.
 
 ### Adicionado
+- DEV com 2 aplicações (Dohko, 2026-12-16): front-end Node.js + TypeScript
+  (`frontend/src/server.ts`, `frontend/Dockerfile`, `docker-compose.dev.yml`)
+  separado do back-end Python, proxy same-origin `/api`+`/auth`, deploy
+  `frontend-*` sobe a aplicação Node; guia em `docs/2-aplicacoes-dev.md`.
 - DAS v2.3 (`docs/architecture.md` §1.1): as 3 peças da Sophia definidas
   pelo Sr. Cléo — client/bot Discord, server/SaaS e portal e-commerce —
   com mapa mental, diagramas UML (componentes, classes, sequência) e
