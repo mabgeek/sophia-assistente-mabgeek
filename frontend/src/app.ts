@@ -194,6 +194,7 @@ const state = {
   guildCommandsError: null as string | null,
   mentionChannels: [] as Array<{ id: string; name: string }>,
   mentionChannelsGuildId: null as string | null,
+  authConfig: null as { configured?: boolean; login_url?: string; scopes?: string[] } | null,
   demo: {
     loggedIn: false,
     roles: [
@@ -400,7 +401,7 @@ function refreshAuthChrome(): void {
 /* ---------------- Login, convite e escolha do servidor ---------------- */
 
 function login(): void {
-  const action = loginAction(state.mode, state.bootstrap?.auth);
+  const action = loginAction(state.mode, state.bootstrap?.auth ?? state.authConfig);
   if (action.kind === "wait") {
     if (state.mode === "auth") chooseServer();
     return;
@@ -409,10 +410,41 @@ function login(): void {
     openAuthModal(action.scopes);
     return;
   }
+  if (action.kind === "unavailable") {
+    openLoginUnavailableModal(action.scopes);
+    return;
+  }
   // Back-end presente: navega para a rota same-origin; o Discord mostra a
   // tela oficial de autorização (app, conta conectada, escopos, destino,
   // política/termos, Cancelar/Autorizar) e o callback abre a sessão.
   window.location.href = action.url || LOGIN_PATH;
+}
+
+/**
+ * OAuth ainda não configurado neste ambiente: mensagem amigável, sem
+ * redirecionar ao Discord (evita "Formato de formulário inválido" com
+ * client_id placeholder). Oferece a demonstração sinalizada.
+ */
+function openLoginUnavailableModal(scopes: readonly string[]): void {
+  $("#authBody").innerHTML = `
+    <h2 id="authTitle">🦉 ${t("Entrar com Discord em configuração")}</h2>
+    <article class="card">
+      <p>${t("O login com o Discord ainda está sendo configurado neste ambiente, então não vamos te redirecionar agora.")}</p>
+      <p><small>${t("Enquanto isso, você pode conhecer o Painel de controle na demonstração sinalizada, sem acesso real ao Discord e sem nenhum dado seu.")}</small></p>
+    </article>
+    <div class="onboarding-actions">
+      <button class="btn btn-ghost" id="authUnavailableClose">${t("Fechar")}</button>
+      <button class="btn btn-discord" id="authUnavailableDemo">${t("Abrir demonstração")}</button>
+    </div>`;
+  openModal("#authModal");
+  $("#authUnavailableClose").addEventListener("click", () => closeModal("#authModal"));
+  $("#authUnavailableDemo").addEventListener("click", () => {
+    state.mode = "demo";
+    state.guilds = DEMO_GUILDS;
+    state.readOnly = false;
+    refreshAuthChrome();
+    openAuthModal(scopes);
+  });
 }
 
 /**
@@ -3758,6 +3790,7 @@ async function init(): Promise<void> {
     const bootstrap = await api.bootstrap();
     state.mode = "auth";
     state.bootstrap = bootstrap;
+    state.authConfig = bootstrap.auth;
     state.guilds = bootstrap.guilds;
     state.favoriteGuildIds = normalizeFavoriteGuildIds(bootstrap.state.favorite_guild_ids);
     state.readOnly = false;
@@ -3771,6 +3804,10 @@ async function init(): Promise<void> {
   } catch (error) {
     if (error instanceof ApiError && error.status === 401) {
       // Back-end presente, sem sessão: página pública + login (não é demo).
+      // O corpo do 401 pode sinalizar auth.configured; sem sinal, o
+      // login fica fail-closed (modal amigável, sem redirect inválido).
+      const payload = error.payload as { auth?: typeof state.authConfig } | null;
+      state.authConfig = payload?.auth ?? null;
       state.mode = "public";
       state.readOnly = true;
       showHome();
