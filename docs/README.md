@@ -48,7 +48,7 @@ junto ao código.
    online e o painel aberto, passo a passo para iniciante.
 9. [CI/CD](ci-cd.md) — testes automáticos no GitHub e atualização
    automática da VM (timer + systemd), sem baixar zip.
-   [Pipelines e ambientes](pipelines.md) — esteiras de desenvolvimento,
+   [2 aplicações em DEV](2-aplicacoes-dev.md) — front-end Node+TS e back-end Python separados. [Pipelines e ambientes](pipelines.md) — esteiras de desenvolvimento,
    teste, homologação e produção blue/green, gates e GMUD.
 10. [Docker](docker.md) — bot + painel + MongoDB + PostgreSQL com um
     comando (`docker compose up -d`), sem terminais abertos.

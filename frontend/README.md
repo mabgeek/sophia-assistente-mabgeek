@@ -20,7 +20,7 @@ cd frontend
 npm ci
 npm run build        # tsc (tipos) + tsc -p tsconfig.app.json (app do navegador)
 npm test             # build + testes do cliente da API (node --test)
-python3 -m http.server 8080
+npm start            # aplicação Node+TS (PORT=8080, SOPHIA_BACKEND_URL=back Python)
 # abra http://localhost:8080
 ```
 
