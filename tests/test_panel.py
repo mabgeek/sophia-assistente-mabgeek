@@ -88,13 +88,13 @@ class FakeTransport:
         raise AssertionError(f"URL inesperada: {request.url} auth={auth[:6]}")
 
 
-def make_app(tmp_path):
+def make_app(tmp_path, config=CONFIG):
     transport = FakeTransport()
     guild_file = tmp_path / "guild_configs.json"
     roles_file = tmp_path / "button_roles.json"
-    sso = SsoService(CONFIG.sso, transport=transport)
+    sso = SsoService(config.sso, transport=transport)
     service = PanelService(
-        CONFIG,
+        config,
         oauth_client=sso.oauth,
         bot_client=DiscordClient(CONFIG.bot_token, transport=transport),
         guild_service=GuildConfigService(JsonFileGuildConfigRepository(guild_file)),
@@ -107,7 +107,7 @@ def make_app(tmp_path):
         session_store=PanelSessionStore(
             JsonPanelSessionRepository(registry_file),
             secret=CONFIG.sso.session_secret,
-            ttl_seconds=CONFIG.sso.session_ttl_seconds,
+            ttl_seconds=config.sso.session_ttl_seconds,
             user_repository=JsonDiscordUserRepository(registry_file),
         ),
     )
@@ -389,3 +389,74 @@ def test_in_memory_guild_repository_still_works():
     assert updated.prefix == "?" and updated.mention_message == "oi"
     with pytest.raises(ValueError):
         service.update(GUILD_OWNER, active=False)
+
+
+def test_login_host_alternativo_usa_redirect_do_mesmo_host(tmp_path):
+    """Regressão DEV: login nip.io HTTPS, callback não pode cair no ELB.
+
+    O cookie de state é host-only; authorize, callback e troca do code
+    precisam usar o redirect do host onde o login começou.
+    """
+    config = PanelConfig(
+        sso=SsoConfig(
+            client_id=CLIENT_ID,
+            client_secret="client-secret-de-teste",
+            redirect_uri=(
+                "http://sophia-gateway.example.elb.amazonaws.com:8082"
+                "/auth/discord/callback"
+            ),
+            redirect_uris=(
+                "https://dev.example.nip.io/auth/discord/callback",
+            ),
+            session_secret="session-secret-de-teste",
+        ),
+        bot_token="bot-token-de-teste",
+    )
+    app, transport, _guild_file, _roles_file = make_app(tmp_path, config)
+    headers = {
+        "Host": "dev.example.nip.io",
+        "X-Forwarded-Host": "dev.example.nip.io",
+        "X-Forwarded-Proto": "https",
+    }
+    start = app.handle("GET", "/auth/discord/login", headers)
+    assert start.status == 302
+    params = urllib.parse.parse_qs(
+        urllib.parse.urlparse(start.headers["Location"]).query
+    )
+    assert params["redirect_uri"] == [
+        "https://dev.example.nip.io/auth/discord/callback"
+    ]
+    assert "Secure" in start.set_cookies[0]
+    state = start.set_cookies[0].split("=", 1)[1].split(";")[0]
+    callback = app.handle(
+        "GET",
+        f"/auth/discord/callback?code=code-1&state={urllib.parse.quote(state)}",
+        {**headers, "Cookie": f"sophia_oauth_state={state}"},
+    )
+    assert callback.status == 302 and callback.headers["Location"] == "/"
+    assert "Secure" in callback.set_cookies[0]
+    token_req = next(
+        r for r in transport.requests if r.url.endswith("/oauth2/token")
+    )
+    form = urllib.parse.parse_qs(token_req.body.decode())
+    assert form["redirect_uri"] == [
+        "https://dev.example.nip.io/auth/discord/callback"
+    ]
+
+
+def test_login_host_fora_da_allowlist_vai_para_host_canonico(tmp_path):
+    """Sem redirect cadastrado p/ o host, login recomeça no host canônico.
+
+    É o comportamento que destrava o DEV atual (nip.io sem cadastro):
+    nenhum cookie de state é gravado no host errado.
+    """
+    app, _transport, _guild_file, _roles_file = make_app(tmp_path)
+    start = app.handle(
+        "GET", "/auth/discord/login",
+        {"Host": "dev.example.nip.io", "X-Forwarded-Proto": "https"},
+    )
+    assert start.status == 302
+    assert start.headers["Location"] == (
+        "http://localhost:8000/auth/discord/login"
+    )
+    assert start.set_cookies == ()

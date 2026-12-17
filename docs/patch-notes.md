@@ -86,6 +86,20 @@ cliente existente), testes em `tests/test_patch_notes.py`.
 
 ## Não lançado (`develop`)
 
+### 2026-12-17 — Login com Discord no mesmo host (SSO DEV nip.io × ELB)
+
+- Corrigido o erro *"State inválido no callback (possível CSRF)"* ao entrar
+  pelo DEV `https://dev.18.189.147.35.nip.io/` com o redirect apontando
+  para o gateway ELB: o cookie de state é host-only e não atravessa hosts.
+  Agora o back-end usa o redirect do próprio host (`DISCORD_REDIRECT_URIS`,
+  allowlist cadastrada no Developer Portal), cookies `Secure` no host
+  HTTPS e login em host não cadastrado recomeça no host canônico.
+- Impacto: jornada Entrar com Discord → autorizar → sessão → Escolha um
+  servidor volta a fechar no DEV, após Paulo/Dohko cadastrarem o redirect
+  do nip.io no Portal, setarem `DISCORD_REDIRECT_URIS` e redeployarem o
+  back-end DEV.
+- Detalhe técnico: `docs/sso-discord.md`, `docs/ambientes-urls.md`.
+
 ### 2026-12-17 — Visual do DEV corrigido (0.8.14)
 
 - Selo do hero sem esticar, painel não aparece mais na página pública, paleta de cores legível sem corte, mensagens em inglês/espanhol sem resíduo em português e demonstração só pelo link explícito `?demo=1`.

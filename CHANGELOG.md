@@ -8,6 +8,8 @@ Todas as mudanças relevantes deste projeto são registradas aqui, seguindo
 
 ### Corrigido
 
+- SSO Discord (back-end): login e callback no mesmo host — `DISCORD_REDIRECT_URIS` (allowlist de hosts alternativos do ambiente, cadastrados no Developer Portal), redirect escolhido pelo host da requisição e usado também na troca do `code`, cookies `Secure` conforme o esquema do host usado e login em host fora da allowlist recomeçando no host canônico sem gravar cookie. Corrige o "State inválido no callback (possível CSRF)" do DEV ao logar pelo nip.io HTTPS com redirect apontando para o gateway ELB HTTP (cookie de state host-only não atravessa hosts).
+
 - Front-end 0.8.14 (PATCH): divergências do DEV corrigidas — selo do hero sem esticar (regra antiga `.b2{top:16%}` somava com `bottom` e alongava o selo), `[hidden]` global para o painel não vazar na página pública (`#panelView{display:grid}` sobrescrevia o `hidden`), paleta de cores em coluna sem cortar nome/hex, demo só com `?demo=1` explícito (sem back-end vira público somente leitura, sem oferta de demo no login indisponível), resíduos EN/ES dos toasts/erros traduzidos e tema/idioma persistindo pelo contrato (`PUT /api/frontend/state` com sessão+CSRF; público não persiste, sem localStorage).
 
 - Front-end 0.8.13 (PATCH): botões quebrados corrigidos — Salvar alterações e toggles da Visão geral ligados à API por guild_id (welcome_enabled/reaction_roles_enabled; módulos sem endpoint desabilitados honestos), Registro de Auditoria real com busca/filtro/exportar ligados, switches de módulos pendentes desabilitados e teste de regressão `buttons.test.mjs` auditando todo controle `data-*` sem handler.

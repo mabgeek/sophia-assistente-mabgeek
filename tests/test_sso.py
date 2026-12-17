@@ -138,3 +138,84 @@ def test_handlers_login_callback_me_logout():
     assert me.status == 200 and json.loads(me.body)["user"]["username"] == "dohko"
     assert me_handler(service, cookie_header=None).status == 401
     assert "Max-Age=0" in logout_handler(service).set_cookies[0]
+
+
+def test_redirect_uri_por_host_mesmo_host_do_cookie_state():
+    """DEV nip.io HTTPS × gateway ELB HTTP: redirect do próprio host.
+
+    Regressão do "State inválido no callback": login em um host gravava o
+    cookie host-only e o Discord devolvia o callback em outro host, onde o
+    cookie não existe.
+    """
+    config = SsoConfig(
+        client_id="123456789012345678",
+        client_secret="client-secret-de-teste",
+        redirect_uri=(
+            "http://sophia-gateway.example.elb.amazonaws.com:8082"
+            "/auth/discord/callback"
+        ),
+        redirect_uris=(
+            "https://dev.example.nip.io/auth/discord/callback",
+        ),
+        session_secret="session-secret-de-teste",
+    )
+    assert config.redirect_uri_for_origin(
+        "https", "dev.example.nip.io"
+    ) == "https://dev.example.nip.io/auth/discord/callback"
+    assert config.redirect_uri_for_origin(
+        "http", "sophia-gateway.example.elb.amazonaws.com:8082"
+    ) == config.redirect_uri
+    # Host fora da allowlist nunca vira redirect (Host header arbitrário).
+    assert config.redirect_uri_for_origin("https", "evil.example") is None
+    assert config.redirect_uri_for_origin("http", "dev.example.nip.io") is None
+    # Secure acompanha o esquema do host usado, não o canônico HTTP.
+    assert config.cookie_secure_for(
+        "https://dev.example.nip.io/auth/discord/callback"
+    ) is True
+    assert config.cookie_secure_for(config.redirect_uri) is False
+
+    transport = FakeTransport()
+    service = SsoService(config, transport=transport)
+    login = begin_login_handler(
+        service, "https://dev.example.nip.io/auth/discord/callback"
+    )
+    params = urllib.parse.parse_qs(
+        urllib.parse.urlparse(login.headers["Location"]).query
+    )
+    assert params["redirect_uri"] == [
+        "https://dev.example.nip.io/auth/discord/callback"
+    ]
+    assert "Secure" in login.set_cookies[0]
+    state = login.set_cookies[0].split("=", 1)[1].split(";")[0]
+    callback = callback_handler(
+        service, code="code-1", state=state,
+        cookie_header=f"sophia_oauth_state={state}",
+        redirect_uri="https://dev.example.nip.io/auth/discord/callback",
+    )
+    assert callback.status == 302
+    assert "Secure" in callback.set_cookies[0]
+    form = urllib.parse.parse_qs(transport.requests[0].body.decode())
+    assert form["redirect_uri"] == [
+        "https://dev.example.nip.io/auth/discord/callback"
+    ]
+
+
+def test_config_from_env_redirect_uris_alternativos():
+    config = SsoConfig.from_env(
+        {
+            "DISCORD_CLIENT_ID": "123456789012345678",
+            "DISCORD_CLIENT_SECRET": "secret",
+            "DISCORD_REDIRECT_URI": "http://gateway.example:8082/auth/discord/callback",
+            "DISCORD_REDIRECT_URIS": (
+                "https://dev.example.nip.io/auth/discord/callback, "
+                "https://dash-dev.example/auth/discord/callback"
+            ),
+            "SOPHIA_SESSION_SECRET": "session",
+        }
+    )
+    assert config.allowed_redirect_uris == (
+        "http://gateway.example:8082/auth/discord/callback",
+        "https://dev.example.nip.io/auth/discord/callback",
+        "https://dash-dev.example/auth/discord/callback",
+    )
+    assert config.configured is True

@@ -65,3 +65,25 @@ que subir o ambiente — e avisa no canal `#sophia-assistente-mabgeek`:
    do Discord atualizado junto.
 5. Produção só muda de status com GMUD aprovado e aprovações de Michel (negócios) e Sr. Cléo (soluções) registradas; registrar a cor
    ativa (blue/green) aqui a cada troca.
+
+## DEV nip.io × gateway ELB — SSO no mesmo host (2026-12-17)
+
+O DEV passou a responder também em `https://dev.18.189.147.35.nip.io/`
+(Caddy redireciona o `http://` para HTTPS), mas o
+`DISCORD_REDIRECT_URI` continuava apontando para
+`http://sophia-gateway-2059247578.us-east-2.elb.amazonaws.com:8082/auth/discord/callback`.
+Como o cookie `sophia_oauth_state` é host-only, o login iniciado no
+nip.io falhava no callback do ELB com *"State inválido no callback
+(possível CSRF)"* (print da Rebeca, 2026-12-17 14:39).
+
+Correção (código + configuração, dono Paulo/Dohko):
+
+1. Cadastrar no Discord Developer Portal (OAuth2 → Redirects):
+   `https://dev.18.189.147.35.nip.io/auth/discord/callback` (manter o do
+   ELB enquanto ele for usado).
+2. No ambiente DEV: `DISCORD_REDIRECT_URIS=https://dev.18.189.147.35.nip.io/auth/discord/callback`
+   (ou promover o nip.io a `DISCORD_REDIRECT_URI` canônico).
+3. Redeploy do back-end DEV e validar a jornada inteira no nip.io:
+   Entrar com Discord → autorizar → sessão → Escolha um servidor → Painel.
+   Sem o passo 1–2, o login iniciado no nip.io recomeça no host canônico
+   (ELB) em vez de falhar no callback.

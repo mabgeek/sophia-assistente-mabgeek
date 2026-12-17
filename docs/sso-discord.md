@@ -51,11 +51,12 @@ Quem configura: o dono da aplicação da Sophia (Sr. Cléo) ou quem ele autoriza
 |---|---|---|
 | `DISCORD_CLIENT_ID` | sim | Client ID da aplicação (OAuth2 → General) |
 | `DISCORD_CLIENT_SECRET` | sim | Client Secret; só no back-end |
-| `DISCORD_REDIRECT_URI` | sim | URI cadastrada em OAuth2 → Redirects |
+| `DISCORD_REDIRECT_URI` | sim | URI canônica cadastrada em OAuth2 → Redirects |
+| `DISCORD_REDIRECT_URIS` | não | URIs alternativas do mesmo ambiente (vírgula/espaço), também cadastradas no Portal |
 | `SOPHIA_SESSION_SECRET` | sim | Segredo longo e aleatório que assina a sessão |
 | `DISCORD_OAUTH_SCOPES` | não | Padrão: `identify guilds` (painel força os dois) |
 | `SOPHIA_SESSION_TTL_SECONDS` | não | Janela rolante da sessão; padrão: 604800 (7 dias) |
-| `SOPHIA_COOKIE_SECURE` | não | Padrão: `true`; use `false` só em `http://localhost` |
+| `SOPHIA_COOKIE_SECURE` | não | Sem override: `Secure` só no host HTTPS usado; override explícito vence |
 
 Exemplo (valores fictícios):
 
@@ -97,6 +98,21 @@ Rotas sugeridas ao plugar no servidor do painel:
   rolando a validade por mais 7 dias. Reiniciar o painel não desloga.
 - `state` aleatório assinado + cookie próprio protege o callback contra
   CSRF; mutações exigem `X-CSRF-Token` da sessão.
+- **Login e callback no mesmo host (obrigatório):** o cookie
+  `sophia_oauth_state` é host-only (sem `Domain`). Se o login começa em um
+  host (ex.: `https://dev.<ip>.nip.io`) e o `DISCORD_REDIRECT_URI` aponta
+  para outro (ex.: gateway ELB `:8082`), o navegador não envia o cookie no
+  callback e o login sempre falha com *"State inválido no callback
+  (possível CSRF)"* — foi o erro do DEV em 2026-12-17. Correção: cadastrar
+  **todos** os hosts do ambiente em OAuth2 → Redirects e listar os
+  alternativos em `DISCORD_REDIRECT_URIS`; o back-end escolhe o redirect do
+  próprio host da requisição (allowlist, `Host` arbitrário nunca vira
+  redirect), usa o mesmo na troca do `code` e marca os cookies `Secure`
+  quando o host usado é HTTPS. Host fora da allowlist: o login recomeça no
+  host canônico antes de gravar qualquer cookie. Configuração do DEV:
+  `DISCORD_REDIRECT_URI=http://sophia-gateway-2059247578.us-east-2.elb.amazonaws.com:8082/auth/discord/callback`
+  e `DISCORD_REDIRECT_URIS=https://dev.18.189.147.35.nip.io/auth/discord/callback`
+  (ambos cadastrados no Portal), ou promover o nip.io a canônico.
 - Expirar/logout apaga só a sessão: configurações e estado/preferências
   do usuário (servidor/módulo/breadcrumb/tema/idioma) permanecem no
   servidor e são restaurados no próximo login. Dado **não salvo** é

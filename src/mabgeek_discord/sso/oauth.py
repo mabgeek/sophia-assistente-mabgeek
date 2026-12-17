@@ -50,22 +50,34 @@ class DiscordOAuthClient:
         self._transport = transport or _urllib_transport
         self._api_base = api_base.rstrip("/")
 
-    def authorize_url(self, state: str) -> str:
+    def _selected_redirect_uri(self, redirect_uri: str | None) -> str:
+        selected = (redirect_uri or self._config.redirect_uri).strip()
+        if selected not in self._config.allowed_redirect_uris:
+            raise OAuthError("Redirect URI fora da allowlist do SSO.")
+        return selected
+
+    def authorize_url(self, state: str, redirect_uri: str | None = None) -> str:
         """URL para onde o navegador é redirecionado para o login no Discord."""
         params = {
             "client_id": self._config.client_id,
-            "redirect_uri": self._config.redirect_uri,
+            "redirect_uri": self._selected_redirect_uri(redirect_uri),
             "response_type": "code",
             "scope": " ".join(self._config.scopes),
             "state": state,
         }
         return f"{AUTHORIZE_URL}?{urllib.parse.urlencode(params)}"
 
-    def exchange_code(self, code: str) -> OAuthTokens:
-        """Troca o authorization code por tokens (back-end, com secret)."""
+    def exchange_code(
+        self, code: str, redirect_uri: str | None = None
+    ) -> OAuthTokens:
+        """Troca o authorization code por tokens (back-end, com secret).
+
+        O ``redirect_uri`` precisa ser idêntico ao do authorize (mesmo host
+        do cookie de state); o Discord recusa a troca se divergir.
+        """
         return self._token_request(
             {"grant_type": "authorization_code", "code": code,
-             "redirect_uri": self._config.redirect_uri}
+             "redirect_uri": self._selected_redirect_uri(redirect_uri)}
         )
 
     def refresh_tokens(self, refresh_token: str) -> OAuthTokens:
