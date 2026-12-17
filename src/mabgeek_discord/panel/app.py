@@ -215,7 +215,7 @@ class PanelApp:
         if method == "GET" and path == "/metrics":
             return self._metrics_response(headers)
         if method == "GET" and path == "/auth/discord/login":
-            return self._with_security(begin_login_handler(self._sso))
+            return self._login(headers)
         if method == "GET" and path == "/auth/discord/callback":
             return self._callback(query, headers)
         if method == "GET" and path == "/auth/me":
@@ -752,20 +752,92 @@ class PanelApp:
         )
 
     # --- autenticação ------------------------------------------------------
+    def _request_origin(self, headers) -> tuple[str | None, str | None]:
+        """(scheme, host) públicos da requisição atrás do Caddy/gateway."""
+        host = (
+            (headers.get("x-forwarded-host") or headers.get("host") or "")
+            .split(",")[0].strip().lower()
+        ) or None
+        proto = (
+            (headers.get("x-forwarded-proto") or "").split(",")[0].strip().lower()
+        )
+        return (proto if proto in ("http", "https") else None), host
+
+    def _selected_redirect_uri(self, headers) -> str | None:
+        scheme, host = self._request_origin(headers)
+        return self._sso.config.redirect_uri_for_origin(scheme, host)
+
+    def _cookie_secure(self, headers, redirect_uri: str | None = None) -> bool:
+        config = self._sso.config
+        if redirect_uri:
+            return config.cookie_secure_for(redirect_uri)
+        scheme, _host = self._request_origin(headers)
+        if scheme:
+            return config.cookie_secure_for(f"{scheme}://placeholder")
+        return config.cookie_secure_for()
+
+    def _login(self, headers) -> HttpResponse:
+        """Inicia o SSO no mesmo host do callback (cookie de state host-only).
+
+        Se o login começa em host fora da allowlist de redirects (ex.: DEV
+        nip.io enquanto ``DISCORD_REDIRECT_URI`` aponta para o gateway ELB),
+        o cookie de state ficaria preso nesse host e o callback no outro
+        host sempre falharia com "State inválido". Nesse caso, manda o
+        navegador para o host canônico antes de gravar qualquer cookie;
+        com o host alternativo cadastrado em ``DISCORD_REDIRECT_URIS`` (e no
+        Developer Portal), o login segue no próprio host.
+        """
+        scheme, host = self._request_origin(headers)
+        selected = self._sso.config.redirect_uri_for_origin(scheme, host)
+        if host and selected is None and self._sso.config.canonical_origin:
+            return self._with_security(HttpResponse(
+                status=302,
+                headers={
+                    "Location": (
+                        f"{self._sso.config.canonical_origin}"
+                        "/auth/discord/login"
+                    )
+                },
+            ))
+        return self._with_security(
+            begin_login_handler(self._sso, selected)
+        )
+
     def _callback(self, query, headers) -> HttpResponse:
         expected_state = read_cookie(headers.get("cookie"), STATE_COOKIE_NAME)
         now = int(self._clock())
+        _scheme, host = self._request_origin(headers)
+        selected = self._selected_redirect_uri(headers)
+        secure = self._cookie_secure(headers, selected)
+        if host and selected is None:
+            # Callback em host não cadastrado: o cookie de state (host-only)
+            # não existe aqui. Falha fechado com a causa, sem trocar o code.
+            message = (
+                "Callback do Discord em host não configurado para o SSO; "
+                "cadastre este host em DISCORD_REDIRECT_URIS e no Developer "
+                "Portal, ou faça login pelo host canônico do ambiente."
+            )
+            self._panel.record_audit("auth.login_failed",
+                                     details={"error": message, "host": host})
+            return _json(
+                400, {"error": message},
+                (self._sso.codec.clear_state_cookie(secure=secure),),
+            )
         try:
             result = self._sso.complete_login(
                 code=(query.get("code") or [None])[0],
                 state=(query.get("state") or [None])[0],
                 expected_state=expected_state,
                 now=now,
+                redirect_uri=selected,
             )
         except OAuthError as exc:
             self._panel.record_audit("auth.login_failed",
                                      details={"error": str(exc)})
-            return _json(400, {"error": str(exc)}, (self._sso.codec.clear_state_cookie(),))
+            return _json(
+                400, {"error": str(exc)},
+                (self._sso.codec.clear_state_cookie(secure=secure),),
+            )
         # Novo login revoga a sessão anterior deste navegador (rotação).
         previous = self._cookie_session(headers, allow_expired=True)
         if previous is not None and previous.session_id != result.session.session_id:
@@ -806,8 +878,10 @@ class PanelApp:
             status=302,
             headers={"Location": "/", **_SECURITY_HEADERS},
             set_cookies=(
-                self._sso.codec.session_cookie(result.session_token),
-                self._sso.codec.clear_state_cookie(),
+                self._sso.codec.session_cookie(
+                    result.session_token, secure=secure
+                ),
+                self._sso.codec.clear_state_cookie(secure=secure),
             ),
         )
 
@@ -848,7 +922,8 @@ class PanelApp:
             )
             _RENEWED_COOKIE.set(
                 self._sso.codec.session_cookie(
-                    renewed, max_age=max(0, session.expires_at - now)
+                    renewed, max_age=max(0, session.expires_at - now),
+                    secure=self._cookie_secure(headers),
                 )
             )
         return session

@@ -3,12 +3,15 @@
 from __future__ import annotations
 
 import os
+import re
+import urllib.parse
 from collections.abc import Mapping
 from dataclasses import dataclass, field
 
 CLIENT_ID_ENV = "DISCORD_CLIENT_ID"
 CLIENT_SECRET_ENV = "DISCORD_CLIENT_SECRET"
 REDIRECT_URI_ENV = "DISCORD_REDIRECT_URI"
+REDIRECT_URIS_ENV = "DISCORD_REDIRECT_URIS"
 SESSION_SECRET_ENV = "SOPHIA_SESSION_SECRET"
 SCOPES_ENV = "DISCORD_OAUTH_SCOPES"
 SESSION_TTL_ENV = "SOPHIA_SESSION_TTL_SECONDS"
@@ -31,6 +34,7 @@ class SsoConfig:
     client_id: str
     client_secret: str = field(repr=False)
     redirect_uri: str = ""
+    redirect_uris: tuple[str, ...] = ()
     session_secret: str = field(default="", repr=False)
     scopes: tuple[str, ...] = DEFAULT_SCOPES
 
@@ -47,8 +51,75 @@ class SsoConfig:
                 "(com 'identify' obrigatório; 'bot' nunca no login)."
             )
         object.__setattr__(self, "scopes", scopes)
+        extras = tuple(dict.fromkeys(
+            uri.strip() for uri in self.redirect_uris if uri and uri.strip()
+        ))
+        for uri in extras:
+            if uri and not _valid_redirect_uri(uri):
+                raise ValueError(
+                    "Redirect URI do SSO deve ser http(s)://host/auth/discord/callback "
+                    "sem query/fragmento."
+                )
+        object.__setattr__(self, "redirect_uris", extras)
     session_ttl_seconds: int = DEFAULT_SESSION_TTL_SECONDS
     cookie_secure: bool = True
+    cookie_secure_override: bool | None = None
+
+    @property
+    def allowed_redirect_uris(self) -> tuple[str, ...]:
+        """Redirects cadastráveis no Discord (canônico + alternativos)."""
+        return tuple(dict.fromkeys(
+            uri.strip() for uri in (self.redirect_uri, *self.redirect_uris)
+            if uri and uri.strip()
+        ))
+
+    @property
+    def canonical_origin(self) -> str:
+        parsed = urllib.parse.urlparse(self.redirect_uri.strip())
+        return f"{parsed.scheme}://{parsed.netloc}" if parsed.netloc else ""
+
+    def redirect_uri_for_origin(
+        self, scheme: str | None, host: str | None
+    ) -> str | None:
+        """Redirect do mesmo host do login/callback, se estiver na allowlist.
+
+        O cookie ``sophia_oauth_state`` é host-only (sem ``Domain``): se o
+        login começa em um host e o Discord devolve o callback em outro, o
+        navegador não envia o cookie e o state sempre falha. Por isso o
+        redirect usado no authorize e na troca do code precisa ser o do
+        próprio host da requisição — e só hosts explicitamente configurados
+        (``DISCORD_REDIRECT_URI``/``DISCORD_REDIRECT_URIS``, cadastrados no
+        Developer Portal) são aceitos; ``Host`` arbitrário nunca vira redirect.
+        """
+        if not host:
+            return None
+        wanted_host = host.strip().lower()
+        wanted_scheme = (scheme or "").strip().lower()
+        host_matches = []
+        for uri in self.allowed_redirect_uris:
+            parsed = urllib.parse.urlparse(uri)
+            if parsed.netloc.lower() != wanted_host:
+                continue
+            if wanted_scheme in ("http", "https"):
+                if parsed.scheme.lower() == wanted_scheme:
+                    return uri
+            else:
+                host_matches.append(uri)
+        return host_matches[0] if len(host_matches) == 1 else None
+
+    def cookie_secure_for(self, redirect_uri: str | None = None) -> bool:
+        """``Secure`` conforme o esquema do redirect realmente usado.
+
+        Override explícito (``SOPHIA_COOKIE_SECURE``) vence; sem override,
+        cookie em host HTTPS é ``Secure`` mesmo se o redirect canônico do
+        ambiente ainda for HTTP (ex.: DEV nip.io HTTPS × gateway ELB HTTP).
+        """
+        if self.cookie_secure_override is not None:
+            return self.cookie_secure_override
+        if not self.cookie_secure:
+            return False
+        uri = redirect_uri or self.redirect_uri
+        return urllib.parse.urlparse(uri).scheme.lower() == "https"
 
     @property
     def configured(self) -> bool:
@@ -67,7 +138,9 @@ class SsoConfig:
             return False
         if not self.client_id.strip().isdigit():
             return False
-        return self.redirect_uri.strip().endswith("/auth/discord/callback")
+        return bool(self.allowed_redirect_uris) and all(
+            _valid_redirect_uri(uri) for uri in self.allowed_redirect_uris
+        )
 
     @classmethod
     def from_env(cls, env: Mapping[str, str] | None = None) -> SsoConfig:
@@ -87,14 +160,41 @@ class SsoConfig:
         # navegador, o state some e o callback nunca cria a sessão. Sem
         # override explícito, Secure só quando o redirect é HTTPS.
         secure_raw = (source.get(COOKIE_SECURE_ENV) or "").strip().lower()
+        cookie_secure_override = (
+            None if not secure_raw
+            else secure_raw not in ("0", "false", "no", "off")
+        )
         cookie_secure = (values[REDIRECT_URI_ENV].lower().startswith("https://")
-                         if not secure_raw else secure_raw not in ("0", "false", "no", "off"))
+                         if cookie_secure_override is None
+                         else cookie_secure_override)
+        # Hosts alternativos do mesmo ambiente (ex.: DEV atrás de nip.io
+        # HTTPS e gateway ELB HTTP): cada um precisa estar cadastrado em
+        # OAuth2 -> Redirects; o login usa o redirect do próprio host.
+        redirect_uris = tuple(
+            uri for uri in re.split(
+                r"[\s,]+", (source.get(REDIRECT_URIS_ENV) or "").strip()
+            ) if uri
+        )
         return cls(
             client_id=values[CLIENT_ID_ENV],
             client_secret=values[CLIENT_SECRET_ENV],
             redirect_uri=values[REDIRECT_URI_ENV],
             session_secret=values[SESSION_SECRET_ENV],
+            redirect_uris=redirect_uris,
             scopes=scopes or DEFAULT_SCOPES,
             session_ttl_seconds=int(ttl_raw) if ttl_raw else DEFAULT_SESSION_TTL_SECONDS,
             cookie_secure=cookie_secure,
+            cookie_secure_override=cookie_secure_override,
         )
+
+
+def _valid_redirect_uri(uri: str) -> bool:
+    parsed = urllib.parse.urlparse(uri.strip())
+    return (
+        parsed.scheme.lower() in ("http", "https")
+        and bool(parsed.netloc)
+        and parsed.path == "/auth/discord/callback"
+        and not parsed.query
+        and not parsed.fragment
+        and "@" not in parsed.netloc
+    )

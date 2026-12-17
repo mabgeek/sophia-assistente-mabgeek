@@ -115,24 +115,33 @@ class SessionCodec:
         return session
 
     # --- cookies -----------------------------------------------------------
-    def session_cookie(self, token: str, *, max_age: int | None = None) -> str:
+    def session_cookie(
+        self, token: str, *, max_age: int | None = None,
+        secure: bool | None = None,
+    ) -> str:
         return self._cookie(
             SESSION_COOKIE_NAME, token,
             self._config.session_ttl_seconds if max_age is None else max_age,
+            secure=secure,
         )
 
-    def state_cookie(self, state: str) -> str:
-        return self._cookie(STATE_COOKIE_NAME, state, 600)  # 10 min p/ concluir o login
+    def state_cookie(self, state: str, *, secure: bool | None = None) -> str:
+        return self._cookie(
+            STATE_COOKIE_NAME, state, 600, secure=secure
+        )  # 10 min p/ concluir o login
 
-    def clear_session_cookie(self) -> str:
-        return self._cookie(SESSION_COOKIE_NAME, "", 0)
+    def clear_session_cookie(self, *, secure: bool | None = None) -> str:
+        return self._cookie(SESSION_COOKIE_NAME, "", 0, secure=secure)
 
-    def clear_state_cookie(self) -> str:
-        return self._cookie(STATE_COOKIE_NAME, "", 0)
+    def clear_state_cookie(self, *, secure: bool | None = None) -> str:
+        return self._cookie(STATE_COOKIE_NAME, "", 0, secure=secure)
 
-    def _cookie(self, name: str, value: str, max_age: int) -> str:
+    def _cookie(
+        self, name: str, value: str, max_age: int,
+        *, secure: bool | None = None,
+    ) -> str:
         parts = [f"{name}={value}", "Path=/", f"Max-Age={max_age}", "HttpOnly", "SameSite=Lax"]
-        if self._config.cookie_secure:
+        if self._config.cookie_secure_for() if secure is None else secure:
             parts.append("Secure")
         return "; ".join(parts)
 

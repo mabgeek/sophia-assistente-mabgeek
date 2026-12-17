@@ -18,6 +18,8 @@ class LoginStart:
 
     authorize_url: str
     state: str
+    redirect_uri: str = ""
+    cookie_secure: bool = True
 
 
 @dataclass(frozen=True)
@@ -54,20 +56,26 @@ class SsoService:
     def from_env(cls, *, transport: Transport | None = None) -> SsoService:
         return cls(SsoConfig.from_env(), transport=transport)
 
-    def begin_login(self) -> LoginStart:
+    def begin_login(self, redirect_uri: str | None = None) -> LoginStart:
+        selected = (redirect_uri or self.config.redirect_uri).strip()
         state = self.codec.sign_state(secrets.token_urlsafe(32))
-        return LoginStart(authorize_url=self._oauth.authorize_url(state), state=state)
+        return LoginStart(
+            authorize_url=self._oauth.authorize_url(state, selected),
+            state=state,
+            redirect_uri=selected,
+            cookie_secure=self.config.cookie_secure_for(selected),
+        )
 
     def complete_login(
         self, *, code: str | None, state: str | None, expected_state: str | None,
-        now: int | None = None,
+        now: int | None = None, redirect_uri: str | None = None,
     ) -> LoginResult:
         """Valida o state, troca o code no back-end e abre a sessão."""
         if not code:
             raise OAuthError("Callback sem authorization code.")
         if not state or state != expected_state or not self.codec.verify_state(state):
             raise OAuthError("State inválido no callback (possível CSRF); refaça o login.")
-        tokens = self._oauth.exchange_code(code)
+        tokens = self._oauth.exchange_code(code, redirect_uri)
         user = self._oauth.current_user(tokens.access_token)
         token, session = self.codec.encode(user, now=now)
         return LoginResult(

@@ -37,12 +37,16 @@ def _json_response(status: int, payload: dict, cookies: tuple[str, ...] = ()) ->
     )
 
 
-def begin_login_handler(service: SsoService) -> HttpResponse:
-    start = service.begin_login()
+def begin_login_handler(
+    service: SsoService, redirect_uri: str | None = None
+) -> HttpResponse:
+    start = service.begin_login(redirect_uri)
     return HttpResponse(
         status=302,
         headers={"Location": start.authorize_url},
-        set_cookies=(service.codec.state_cookie(start.state),),
+        set_cookies=(
+            service.codec.state_cookie(start.state, secure=start.cookie_secure),
+        ),
     )
 
 
@@ -53,18 +57,26 @@ def callback_handler(
     state: str | None,
     cookie_header: str | None,
     success_redirect: str = "/",
+    redirect_uri: str | None = None,
 ) -> HttpResponse:
     expected_state = read_cookie(cookie_header, STATE_COOKIE_NAME)
+    secure = service.config.cookie_secure_for(redirect_uri)
     try:
-        result = service.complete_login(code=code, state=state, expected_state=expected_state)
+        result = service.complete_login(
+            code=code, state=state, expected_state=expected_state,
+            redirect_uri=redirect_uri,
+        )
     except OAuthError as exc:
-        return _json_response(400, {"error": str(exc)}, (service.codec.clear_state_cookie(),))
+        return _json_response(
+            400, {"error": str(exc)},
+            (service.codec.clear_state_cookie(secure=secure),),
+        )
     return HttpResponse(
         status=302,
         headers={"Location": success_redirect},
         set_cookies=(
-            service.codec.session_cookie(result.session_token),
-            service.codec.clear_state_cookie(),
+            service.codec.session_cookie(result.session_token, secure=secure),
+            service.codec.clear_state_cookie(secure=secure),
         ),
     )
 
