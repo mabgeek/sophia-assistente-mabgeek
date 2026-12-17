@@ -219,3 +219,16 @@ def test_config_from_env_redirect_uris_alternativos():
         "https://dash-dev.example/auth/discord/callback",
     )
     assert config.configured is True
+
+
+def test_callback_sem_code_e_cancelado_volta_para_login_amigavel():
+    service, transport = make_service()
+    for kwargs, reason in [
+        ({"code": None, "state": None}, "missing_code"),
+        ({"code": None, "state": "x", "error": "access_denied"}, "cancelled"),
+    ]:
+        callback = callback_handler(service, cookie_header=None, **kwargs)
+        assert callback.status == 302
+        assert callback.headers["Location"] == f"/?auth_error={reason}"
+        assert "Callback sem" not in callback.body
+    assert transport.requests == []

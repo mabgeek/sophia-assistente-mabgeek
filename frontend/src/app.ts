@@ -3826,6 +3826,23 @@ function bindChrome(): void {
   });
 }
 
+function showAuthErrorFromCallback(): void {
+  const params = new URLSearchParams(window.location.search);
+  const reason = params.get("auth_error");
+  if (!reason) return;
+  params.delete("auth_error");
+  const clean = `${window.location.pathname}${params.toString() ? `?${params}` : ""}${window.location.hash}`;
+  window.history.replaceState(null, "", clean);
+  const messages: Record<string, string> = {
+    cancelled: "Login cancelado. Quando quiser, toque em Entrar com Discord para tentar de novo.",
+    missing_code: "O login não foi concluído. Toque em Entrar com Discord para tentar de novo.",
+    login_failed: "Não consegui concluir seu login. Toque em Entrar com Discord para tentar de novo.",
+    host_not_configured: "O login ainda não está liberado neste endereço. Tente pelo endereço oficial do ambiente.",
+  };
+  toast(t(messages[reason] ?? messages.login_failed));
+  document.querySelector<HTMLElement>("#loginBtn, [data-login]")?.focus();
+}
+
 async function init(): Promise<void> {
   const build = document.querySelector<HTMLMetaElement>('meta[name="sophia-build"]')?.content.trim();
   const buildCode = document.querySelector<HTMLElement>("#buildCode");
@@ -3842,6 +3859,7 @@ async function init(): Promise<void> {
     state.guilds = DEMO_GUILDS;
     state.readOnly = false;
     showHome();
+    showAuthErrorFromCallback();
     return;
   }
   try {
@@ -3877,6 +3895,7 @@ async function init(): Promise<void> {
       state.mode = "public";
       state.readOnly = true;
       showHome();
+      showAuthErrorFromCallback();
       return;
     }
     // Sem back-end alcançável (404/rede): página pública somente leitura.
@@ -3885,6 +3904,7 @@ async function init(): Promise<void> {
     state.mode = "public";
     state.readOnly = true;
     showHome();
+    showAuthErrorFromCallback();
     toast(t("A Sophia está indisponível no momento. Tente de novo em instantes."));
   }
 }

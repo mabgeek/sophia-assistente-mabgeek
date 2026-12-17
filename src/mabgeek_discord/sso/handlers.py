@@ -50,6 +50,15 @@ def begin_login_handler(
     )
 
 
+def _auth_error_redirect(reason: str, secure: bool, service: SsoService) -> HttpResponse:
+    """Volta para a home (login) com motivo seguro, nunca JSON cru."""
+    return HttpResponse(
+        status=302,
+        headers={"Location": f"/?auth_error={reason}"},
+        set_cookies=(service.codec.clear_state_cookie(secure=secure),),
+    )
+
+
 def callback_handler(
     service: SsoService,
     *,
@@ -58,19 +67,20 @@ def callback_handler(
     cookie_header: str | None,
     success_redirect: str = "/",
     redirect_uri: str | None = None,
+    error: str | None = None,
 ) -> HttpResponse:
     expected_state = read_cookie(cookie_header, STATE_COOKIE_NAME)
     secure = service.config.cookie_secure_for(redirect_uri)
+    if error or not code:
+        reason = "cancelled" if error == "access_denied" else "missing_code"
+        return _auth_error_redirect(reason, secure, service)
     try:
         result = service.complete_login(
             code=code, state=state, expected_state=expected_state,
             redirect_uri=redirect_uri,
         )
-    except OAuthError as exc:
-        return _json_response(
-            400, {"error": str(exc)},
-            (service.codec.clear_state_cookie(secure=secure),),
-        )
+    except OAuthError:
+        return _auth_error_redirect("login_failed", secure, service)
     return HttpResponse(
         status=302,
         headers={"Location": success_redirect},

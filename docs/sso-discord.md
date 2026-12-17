@@ -137,3 +137,6 @@ PYTHONPATH=src python -m pytest tests/test_sso.py -q
   com refresh automático e revogação por logout/expiração/novo login.
   No fallback JSON, o arquivo precisa estar em disco persistente e ser o
   mesmo entre reinícios/réplicas.
+
+
+Callback sem `code`, com `error=access_denied` (cancelar) ou erro de OAuth: redirect 302 para `/?auth_error=cancelled|missing_code|login_failed|host_not_configured`, sem JSON cru no navegador; o front avisa de forma amigável e volta ao login.
