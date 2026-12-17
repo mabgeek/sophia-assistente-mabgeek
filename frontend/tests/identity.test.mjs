@@ -19,8 +19,8 @@ test("identidade aprovada usa artes versionadas, sem emoji coruja no hero/marca"
 test("rodapé público só com versão semântica e build da pipeline, sem dado interno", async () => {
   const html = await readFile(new URL("../index.html", import.meta.url), "utf8");
   const pkg = JSON.parse(await readFile(new URL("../package.json", import.meta.url), "utf8"));
-  assert.equal(pkg.version, "0.8.9");
-  assert.match(html, /Sophia v0\.8\.9/);
+  assert.equal(pkg.version, "0.8.10");
+  assert.match(html, /Sophia v0\.8\.10/);
   assert.match(html, /name="sophia-build"/);
   assert.doesNotMatch(html, /patch notes|run id|pipeline|develop|PR nº|gateway|homologa|dados internos/i);
 });
@@ -76,22 +76,22 @@ test("0.8.8 fiel ao protótipo: medidas, cores claras e artes exatas sem crop", 
   assert.match(css, /body\.dark \.wave path\{fill:#17102e\}/);
   assert.match(css, /section\.bloco\{max-width:1520px;margin:0 auto;padding:72px 40px 16px/);
   assert.match(css, /\.bloco h2\{font-size:clamp\(30px,3\.2vw,52px\);color:var\(--violet-d\);text-align:center/);
-  assert.match(css, /\.hero-in\{[^}]*max-width:1680px[^}]*grid-template-columns:minmax\(420px,640px\) 1fr;gap:56px[^}]*padding:48px 40px 64px/);
+  assert.match(css, /\.hero-in\{[^}]*max-width:1680px[^}]*grid-template-columns:minmax\(420px,480px\) 1fr;gap:56px[^}]*padding:48px 40px 64px/);
   assert.match(css, /\.feature\{display:grid;grid-template-columns:1fr 1fr;gap:64px;align-items:center;padding:48px 0/);
   assert.match(css, /\.cmd-grid\{[^}]*repeat\(auto-fill,minmax\(min\(340px,100%\),1fr\)\);gap:20px/);
   assert.match(css, /\.plan-grid\{[^}]*max-width:1080px/);
   assert.match(css, /\.passo\{[^}]*width:300px/);
   assert.match(css, /\.cta-box\{background:linear-gradient\(135deg,var\(--violet\),var\(--magenta\)\);border-radius:30px[^}]*padding:48px 24px/);
   assert.match(css, /footer\{background:var\(--indigo\);color:#cfc6ff;text-align:center;padding:30px 20px/);
-  // artes exatas do protótipo (bytes originais) e object-fit:contain, sem crop
-  for (const [name, size] of [["sophia-hero.svg", 445042], ["sophia-noticias.svg", 360462], ["sophia-moderacao.svg", 305418]]) {
-    assert.ok((await stat(new URL(`../assets/${name}`, import.meta.url))).size > size, name);
+  // artes exatas do protótipo (bytes originais); hero vertical 1120x2240 no card 23/38 do protótipo, notícias/moderação contain sem crop
+  for (const [name, size] of [["sophia-hero.svg", 593656], ["sophia-noticias.svg", 480889], ["sophia-moderacao.svg", 407495]]) {
+    assert.equal((await stat(new URL(`../assets/${name}`, import.meta.url))).size, size, name);
     assert.ok(html.includes(`assets/${name}`), name);
   }
   assert.doesNotMatch(html, /sophia-hero-referencia/);
-  assert.match(css, /\.hero-art img\{width:100%;height:auto;aspect-ratio:1\/1;object-fit:contain/);
+  assert.match(css, /\.hero-art img\{width:100%;height:auto;aspect-ratio:23\/38;object-fit:cover;object-position:center top/);
   assert.match(css, /\.f-art img\{[^}]*aspect-ratio:1;object-fit:contain/);
-  assert.doesNotMatch(css.slice(css.indexOf("0.8.8")), /object-fit:cover/);
+  assert.doesNotMatch(css.slice(css.indexOf(".f-art img")), /\.f-art img\{[^}]*object-fit:cover/);
   // badges e onda do hero, ordem das seções do protótipo
   for (const label of ["Bot para Discord", "★ Assistente da MAB Geek", 'class="wave"', 'class="doodles"']) assert.ok(html.includes(label), label);
   const order = ["Transforme seu servidor", "Comandos para todo mundo", "Identidade visual da Sophia", "Premium para Servidores", "As telas e o fluxo", "Cards sugeridos para o Trello", "Bora deixar o servidor incrível?"];

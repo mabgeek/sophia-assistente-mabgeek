@@ -86,6 +86,10 @@ cliente existente), testes em `tests/test_patch_notes.py`.
 
 ## Não lançado (`develop`)
 
+### 2026-12-17 — Card do hero no formato do protótipo (0.8.10)
+
+- Mascote do hero no card vertical do protótipo, sem encolher em quadro quadrado; teste confere os bytes exatos das artes.
+
 ### 2026-12-17 — Página principal traduzida, tema claro/escuro e hero/comandos na escala do protótipo (0.8.9)
 
 - Página principal inteira em PT-BR, inglês e espanhol, incluindo os cards de comandos.
