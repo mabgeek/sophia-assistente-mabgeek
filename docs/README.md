@@ -111,3 +111,8 @@ junto ao código.
 - Segredo nenhum em documento: token e URL de webhook só no cofre seguro.
 
 - [MVP somente leitura](mvp-readonly.md) — Discord → arquivo organizado/Dropbox.
+
+
+## Banco de dados: acesso por perfil
+
+- [Acesso ao banco por perfil](database-access-by-role.md) — matriz QA, arquitetos, Tech Leader (TL), sustentação e DBA por ambiente; infraestrutura provê o acesso aprovado; **sem credenciais** no Git/Wiki. Resumo na Wiki versionada: [wiki/Acesso-ao-banco-por-perfil.md](wiki/Acesso-ao-banco-por-perfil.md).
