@@ -59,3 +59,5 @@ Bem-vindo à wiki da **Sophia**, a assistente do Discord da MabGeek
 - Documentação muda **no mesmo PR** do código que ela descreve.
 - Tudo que o time faz ganha **card no Trello**; impedimento vai para a
   lista **Bloqueados**.
+
+- [Acesso ao banco por perfil](Acesso-ao-banco-por-perfil.md) — QA, arquitetos, TL, sustentação e DBA por ambiente; infra provê, sem credenciais.

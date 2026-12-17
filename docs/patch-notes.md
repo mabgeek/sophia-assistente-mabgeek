@@ -601,3 +601,9 @@ gerador de embeds via webhook.
 - CLI `python -m mabgeek_discord`, token só por variável de ambiente.
 - Front-end TypeScript com tipos espelhando a saída JSON.
 - Testes automatizados sem rede real e esteira de CI inicial.
+
+### 2026-12-17 — Acesso ao banco por perfil documentado (Interno)
+
+- **Interno:** Git e Wiki agora registram quem pode acessar o banco da Sophia por perfil — QA, arquitetos, Tech Leader (TL), sustentação e DBA — em cada ambiente, com aprovação, prazo, emergência e revogação.
+- Impacto: ninguém precisa pedir credencial em chat; a infraestrutura provê o acesso aprovado pelo canal seguro, e **nenhuma credencial** fica em documento.
+- Detalhe técnico: [database-access-by-role.md](database-access-by-role.md) e Wiki [Acesso-ao-banco-por-perfil](wiki/Acesso-ao-banco-por-perfil.md).
