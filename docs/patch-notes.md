@@ -86,6 +86,10 @@ cliente existente), testes em `tests/test_patch_notes.py`.
 
 ## Não lançado (`develop`)
 
+### 2026-12-16 — Front-end 0.8.4: login Discord fail-closed
+
+- Sem `auth.configured=true` do back-end (bootstrap/401), Entrar com Discord não redireciona: modal amigável + demonstração sinalizada. Evita `client_id=PENDENTE_CONFIGURAR` / “Formato de formulário inválido”. Back-end (Python) sinaliza `auth.configured` no bootstrap e no corpo do 401 (placeholder/client_id não numérico/redirect fora de `/auth/discord/callback` = `false`, sem expor segredo); falta configurar Client ID/redirect por ambiente (DEV :8082, tst :8080, hml :8081) com segredos só no cofre. Publicação DEV pelas pipelines separadas front Node/TS e back Python.
+
 ### 2026-12-16 — DEV com 2 aplicações: front Node+TS e back Python (Interno)
 
 - Front-end vira aplicação Node.js + TypeScript própria (imagem, porta e pipeline), separada do back-end Python; proxy same-origin de `/api` e `/auth`.

@@ -50,6 +50,25 @@ class SsoConfig:
     session_ttl_seconds: int = DEFAULT_SESSION_TTL_SECONDS
     cookie_secure: bool = True
 
+    @property
+    def configured(self) -> bool:
+        """OAuth pronto para redirecionar? (front fail-closed, 0.8.4)
+
+        Placeholder (ex.: ``PENDENTE_CONFIGURAR``), client_id não
+        numérico, segredo ausente ou redirect fora de
+        ``/auth/discord/callback`` => ``False`` e o front não
+        redireciona ao Discord. Nunca expõe segredo, só o booleano.
+        """
+        placeholders = {"pendente_configurar", "pendente", "changeme", "todo"}
+        values = (self.client_id, self.client_secret, self.redirect_uri,
+                  self.session_secret)
+        if any(not v.strip() or v.strip().lower() in placeholders
+               for v in values):
+            return False
+        if not self.client_id.strip().isdigit():
+            return False
+        return self.redirect_uri.strip().endswith("/auth/discord/callback")
+
     @classmethod
     def from_env(cls, env: Mapping[str, str] | None = None) -> SsoConfig:
         source = os.environ if env is None else env

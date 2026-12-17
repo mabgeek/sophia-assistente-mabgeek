@@ -15,13 +15,17 @@ def _get(app, path, cookie):
 
 def test_bootstrap_exige_login_e_devolve_guilds_e_modulos(tmp_path):
     app, *_ = make_app(tmp_path)
-    assert app.handle("GET", "/api/frontend/bootstrap").status == 401
+    unauthorized = app.handle("GET", "/api/frontend/bootstrap")
+    assert unauthorized.status == 401
+    # 0.8.4 fail-closed: 401 sinaliza auth.configured sem segredo.
+    assert json.loads(unauthorized.body)["auth"]["configured"] is True
     cookie, csrf = login(app)
     status, body = _get(app, "/api/frontend/bootstrap", cookie)
     assert status == 200
     assert body["demo"] is False
     assert body["user"]["username"] == "dohko"
     assert body["csrf_token"] == csrf
+    assert body["auth"]["configured"] is True
     assert body["auth"]["scopes"] == ["identify", "guilds"]
     assert "bot" not in body["auth"]["scopes"]
     guild_ids = {guild["id"] for guild in body["guilds"]}
@@ -86,3 +90,12 @@ def test_sso_recusa_escopo_bot_no_login():
     with pytest.raises(ValueError):
         SsoConfig(**base, scopes=("guilds",))  # identify é obrigatório
     assert SsoConfig(**base, scopes=("identify",)).scopes == ("identify",)
+
+
+def test_auth_configured_fail_closed_com_placeholder():
+    base = dict(client_secret="x", session_secret="y",
+                redirect_uri="http://localhost:8082/auth/discord/callback")
+    assert SsoConfig(client_id="123456789", **base).configured is True
+    assert SsoConfig(client_id="PENDENTE_CONFIGURAR", **base).configured is False
+    assert SsoConfig(client_id="123456789", **{
+        **base, "redirect_uri": "http://localhost:8081/outro"}).configured is False

@@ -207,6 +207,7 @@ export function contractScopes(scopes: readonly string[] | null | undefined): OA
 export type LoginAction =
   | { kind: "oauth"; url: string; scopes: OAuthScope[] }
   | { kind: "demo-authorize"; scopes: OAuthScope[] }
+  | { kind: "unavailable"; scopes: OAuthScope[] }
   | { kind: "wait" };
 
 /**
@@ -217,17 +218,20 @@ export type LoginAction =
  */
 export function loginAction(
   mode: "loading" | "public" | "demo" | "auth",
-  auth?: { login_url?: string; scopes?: string[] } | null,
+  auth?: { configured?: boolean; login_url?: string; scopes?: string[] } | null,
 ): LoginAction {
   if (mode === "loading" || mode === "auth") return { kind: "wait" };
   const scopes = contractScopes(auth?.scopes);
   if (mode === "demo") return { kind: "demo-authorize", scopes };
-  const url = auth?.login_url;
-  return {
-    kind: "oauth",
-    url: url === "/auth/discord/login" ? url : "/auth/discord/login",
-    scopes,
-  };
+  // Fail-closed: sem confirmação explícita do back-end de que o OAuth
+  // está configurado (Client ID/redirect válidos), nunca redirecionar.
+  // Evita cair no Discord com client_id placeholder ("Formato de
+  // formulário inválido"). O back-end sinaliza em auth.configured no
+  // bootstrap — inclusive no corpo do 401 sem sessão.
+  if (auth?.configured !== true || auth.login_url !== "/auth/discord/login") {
+    return { kind: "unavailable", scopes };
+  }
+  return { kind: "oauth", url: auth.login_url, scopes };
 }
 
 export interface GuildAccess {
