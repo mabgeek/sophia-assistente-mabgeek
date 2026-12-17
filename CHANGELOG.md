@@ -1,5 +1,7 @@
 # Changelog — Sophia — Assistente Mab Geek
 
+- Front-end 0.8.16 (PATCH): auditoria de todos os botões; chips do hero/features, cards de comandos, cores da paleta e meios de pagamento viraram controles funcionais; regressão impede botão sem handler.
+
 Todas as mudanças relevantes deste projeto são registradas aqui, seguindo
 [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e
 [Versionamento Semântico](https://semver.org/lang/pt-BR/) (MAJOR.MINOR.PATCH).
