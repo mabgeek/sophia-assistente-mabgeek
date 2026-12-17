@@ -324,6 +324,9 @@ export class SophiaApi {
       credentials: "same-origin",
       headers,
       body: init.body === undefined ? undefined : JSON.stringify(init.body),
+      // Sem timeout, um bootstrap pendurado deixava o topo "morto"
+      // (Entrar em wait para sempre). 8s e o front cai no fluxo público/demo.
+      signal: AbortSignal.timeout(8000),
     });
     const payload: unknown = await response.json().catch(() => null);
     if (!response.ok) {

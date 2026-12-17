@@ -142,7 +142,7 @@ export const EN: Record<string, string> = {
   "Mascote Corujinha": "Little Owl Mascot",
   // Módulos pendentes / genéricos
   "Escolha um servidor para continuar.": "Choose a server to continue.",
-  "Carregando dados do servidor…": "Loading server data…",
+  "Carregando dados do servidor…": "Loading server data…", "Carregando a Sophia… tente de novo em instantes.": "Loading Sophia… please try again in a moment.",
   "Em breve neste servidor.": "Coming soon to this server.",
   "Módulo em construção": "Module under construction",
   "Filtros": "Filters", "Filtro antispam": "Anti-spam filter",
@@ -897,7 +897,7 @@ export const ES: Record<string, string> = {
   "Luneta de Bolso": "Telescopio de Bolsillo", "Caneca da Casa": "Taza de la Casa",
   "Mascote Corujinha": "Mascota Lechucita",
   "Escolha um servidor para continuar.": "Elige un servidor para continuar.",
-  "Carregando dados do servidor…": "Cargando datos del servidor…",
+  "Carregando dados do servidor…": "Cargando datos del servidor…", "Carregando a Sophia… tente de novo em instantes.": "Cargando Sophia… inténtalo de nuevo en un momento.",
   "Em breve neste servidor.": "Pronto en este servidor.",
   "Módulo em construção": "Módulo en construcción",
   "Filtros": "Filtros", "Filtro antispam": "Filtro antispam",

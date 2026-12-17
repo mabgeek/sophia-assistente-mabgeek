@@ -75,6 +75,8 @@ function esc(value: unknown): string {
 
 let currentLocale: LocalePreference = "pt-BR";
 let currentDark = true; // padrão: tema escuro do protótipo aprovado
+const SUN_ICON = `<svg class="theme-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>`;
+const MOON_ICON = `<svg class="theme-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg>`;
 function t(text: string, vars: Record<string, string | number> = {}): string {
   return translate(currentLocale, text, vars);
 }
@@ -408,6 +410,7 @@ function login(): void {
   const action = loginAction(state.mode, state.bootstrap?.auth ?? state.authConfig);
   if (action.kind === "wait") {
     if (state.mode === "auth") chooseServer();
+    else toast(t("Carregando a Sophia… tente de novo em instantes."));
     return;
   }
   if (action.kind === "demo-authorize") {
@@ -786,7 +789,7 @@ function renderSideMenu(): void {
         ${avatarHtml(currentIdentity(), "side-avatar")}
         <span class="side-user-text"><strong>${esc(identityLabel(currentIdentity()))}</strong><small>${esc(currentIdentity().handle)}</small></span>
       </button>
-      <button class="side-theme" data-theme-toggle aria-pressed="${currentDark}" aria-label="${esc(t("Alternar tema claro/escuro"))}">${currentDark ? "☀️" : "🌙"} ${esc(t("Tema"))}</button>
+      <button class="side-theme" data-theme-toggle aria-pressed="${currentDark}" aria-label="${esc(t("Alternar tema claro/escuro"))}">${currentDark ? SUN_ICON : MOON_ICON} ${esc(t("Tema"))}</button>
     </div>`;
   $("#sideMenu").innerHTML = header + serverNav + extras + footer;
 }
@@ -3611,11 +3614,11 @@ function applyTheme(theme: ThemePreference): void {
   document.body.classList.toggle("light", !dark);
   document.documentElement.dataset.theme = dark ? "dark" : "light";
   const themeBtn = $("#themeBtn");
-  themeBtn.innerHTML = `<span aria-hidden="true">${dark ? "☀️" : "🌙"}</span> <span class="theme-label" data-i18n="Tema">${esc(t("Tema"))}</span>`;
+  themeBtn.innerHTML = `${dark ? SUN_ICON : MOON_ICON} <span class="theme-label" data-i18n="Tema">${esc(t("Tema"))}</span>`;
   themeBtn.setAttribute("aria-pressed", String(dark));
   themeBtn.setAttribute("aria-label", t("Alternar tema claro/escuro"));
   document.querySelectorAll<HTMLElement>("[data-theme-toggle]").forEach((btn) => {
-    btn.innerHTML = `${dark ? "☀️" : "🌙"} ${esc(t("Tema"))}`;
+    btn.innerHTML = `${dark ? SUN_ICON : MOON_ICON} ${esc(t("Tema"))}`;
     btn.setAttribute("aria-pressed", String(dark));
     btn.setAttribute("aria-label", t("Alternar tema claro/escuro"));
   });
@@ -3698,18 +3701,30 @@ async function logout(): Promise<void> {
 /* ---------------- Ligação dos controles e início ---------------- */
 
 function bindChrome(): void {
-  $<HTMLInputElement>("#commandSearch").addEventListener("input", (e) => {
-    renderCommands((e.target as HTMLInputElement).value);
-  });
+  // Topo primeiro: menu, idioma, tema e Entrar funcionam mesmo se algum
+  // controle secundário da página falhar ao ligar depois.
   document.querySelectorAll<HTMLElement>("[data-nav]").forEach((btn) => {
-    btn.addEventListener("click", () => {
+    btn.addEventListener("click", (e) => {
+      e.preventDefault();
       showHome();
       const target = btn.dataset.nav ?? "home";
       document.querySelectorAll<HTMLElement>(".navlinks button").forEach((x) =>
         x.classList.toggle("active", x.dataset.nav === target));
+      $("#navlinks").classList.remove("open");
+      $("#burgerBtn").setAttribute("aria-expanded", "false");
       if (target !== "home") document.getElementById(target)?.scrollIntoView({ behavior: "smooth" });
       else window.scrollTo({ top: 0, behavior: "smooth" });
     });
+  });
+  $("#themeBtn").addEventListener("click", toggleTheme);
+  $<HTMLSelectElement>("#langSelect").addEventListener("change", (e) => {
+    const locale = (e.target as HTMLSelectElement).value as LocalePreference;
+    applyLocale(locale);
+    void savePreferences({ locale });
+  });
+  $("#loginBtn").addEventListener("click", login);
+  $<HTMLInputElement>("#commandSearch").addEventListener("input", (e) => {
+    renderCommands((e.target as HTMLInputElement).value);
   });
   document.querySelector("#burgerBtn")?.addEventListener("click", (e) => {
     const nav = $("#navlinks"); const open = nav.classList.toggle("open");
@@ -3717,7 +3732,6 @@ function bindChrome(): void {
   });
   document.querySelectorAll<HTMLElement>("[data-plan]").forEach((btn) =>
     btn.addEventListener("click", openControlPanel));
-  $("#loginBtn").addEventListener("click", login);
   document.querySelector("#ctaLoginBtn")?.addEventListener("click", login);
   $("#panelBtn").addEventListener("click", openControlPanel);
   $("#userChip").addEventListener("click", openSessionModal);
@@ -3791,21 +3805,15 @@ function bindChrome(): void {
       void openModule("visao-geral");
     }
   });
-  $("#themeBtn").addEventListener("click", toggleTheme);
-  $<HTMLSelectElement>("#langSelect").addEventListener("change", (e) => {
-    const locale = (e.target as HTMLSelectElement).value as LocalePreference;
-    applyLocale(locale);
-    void savePreferences({ locale });
-  });
 }
 
 async function init(): Promise<void> {
   const build = document.querySelector<HTMLMetaElement>('meta[name="sophia-build"]')?.content.trim();
   const buildCode = document.querySelector<HTMLElement>("#buildCode");
   if (build && buildCode) { buildCode.textContent = `· build ${build}`; buildCode.hidden = false; }
+  bindChrome();
   renderHome();
   renderSideMenu();
-  bindChrome();
   applyTheme("dark"); // padrão escuro do protótipo, antes de qualquer preferência salva
   // Versão de referência (protótipo aprovado) navegável no DEV: ?demo=1
   // abre a demonstração sinalizada, só em memória, sem dado real e sem
