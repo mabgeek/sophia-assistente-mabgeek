@@ -45,7 +45,7 @@ promoção é **dev -> hml direto** e o tst fica preparado (manual).
 ## Portas locais (atrás do Caddy)
 
 - Back-end dev/hml/tst: `127.0.0.1:8101` / `8102` / `8103`
-- Front-end dev/hml/tst: `127.0.0.1:8111` / `8112` / `8113`
+- Front-end dev/hml/tst: `127.0.0.1:8114` / `8112` / `8113`
 - Produção blue: `127.0.0.1:8201`
 - Produção green: `127.0.0.1:8202`
 

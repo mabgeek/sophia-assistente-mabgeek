@@ -9,6 +9,13 @@ services:
     image: sophia-frontend:local
     restart: unless-stopped
     environment:
-      PORT: "${SOPHIA_PANEL_HOST_PORT:-8111}"
+      PORT: "${SOPHIA_PANEL_HOST_PORT:-8114}"
       SOPHIA_BACKEND_URL: ${SOPHIA_BACKEND_URL:-http://127.0.0.1:8101}
     network_mode: host
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:$${PORT:-8114}/healthz || exit 1"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 15s
+      
