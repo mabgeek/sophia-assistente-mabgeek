@@ -42,7 +42,7 @@ case "$environment" in
   backend-development)   default_port=8101 ;;
   backend-homologation)  default_port=8102 ;;
   backend-test)          default_port=8103 ;;
-  frontend-development)  default_port=8111 ;;
+  frontend-development)  default_port=8114 ;;
   frontend-homologation) default_port=8112 ;;
   frontend-test)         default_port=8113 ;;
   development)           default_port=8101 ;;
