@@ -1943,7 +1943,6 @@ async function openModule(moduleId: ModuleId, subId: string | null = null): Prom
     enhanceAccessibility(workspace);
     bindDemo(moduleId);
     if (moduleId === "plano") bindPremium(() => void openModule("plano"));
-  if (moduleId === "registros") bindAudit(lastAuditRows, () => void openModule("registros"));
     if (moduleId === "registros") bindAudit(DEMO_AUDIT, () => void openModule("registros"));
     return;
   }
@@ -2249,7 +2248,8 @@ function realView<M extends ModuleId>(
   switch (moduleId) {
     case "visao-geral": {
       const d = data as VisaoGeralData;
-      const onOff = (v: boolean) => `<span class="overview-toggle ${v ? "on" : ""}" aria-label="${v ? t("Ligado") : t("Desligado")}"></span>`;
+      const onOff = (key: string, v: boolean, label: string) => `<label class="switch"><input type="checkbox" data-config-toggle="${key}" ${v ? "checked" : ""} ${state.readOnly ? "disabled" : ""} aria-label="${esc(t(label))}"><span></span></label>`;
+      const onOffDisabled = (label: string) => `<label class="switch"><input type="checkbox" disabled aria-label="${esc(t(label))}"><span></span></label>`;
       return `<div class="overview-head"><div><h2>${t("Visão geral")}</h2>
         <p class="subtitle">${t("Resumo do servidor")} ${esc(d.guild.name)} ${t("e atalhos para os módulos mais usados.")}</p></div>
         <button class="btn btn-save" data-overview-save>${t("Salvar alterações")}</button></div>
@@ -2260,10 +2260,10 @@ function realView<M extends ModuleId>(
           <article><strong>—</strong><span>${t("Notícias publicadas")}</span><small>Jornal MAB</small></article>
         </div>
         <section class="overview-modules"><h3>${t("Módulos ativos")}</h3><p>${t("Ligue ou desligue sem sair desta tela.")}</p>
-          <div><span><strong>${t("Boas-vindas")}</strong><small>${t("Mensagem automática para quem entra")}</small></span>${onOff(d.config.welcome_enabled)}</div>
-          <div><span><strong>${t("Moderação automática")}</strong><small>${t("Anti-spam e filtro de links")}</small></span>${onOff(d.config.active)}</div>
-          <div><span><strong>${t("Cargos por reação")}</strong><small>${t("Painéis reais deste servidor")}</small></span>${onOff(d.config.reaction_roles_enabled)}</div>
-          <div><span><strong>${t("Níveis e cargos")}</strong><small>${t("XP por mensagem e recompensas")}</small></span>${onOff(false)}</div>
+          <div><span><strong>${t("Boas-vindas")}</strong><small>${t("Mensagem automática para quem entra")}</small></span>${onOff("welcome_enabled", d.config.welcome_enabled, "Boas-vindas")}</div>
+          <div><span><strong>${t("Moderação automática")}</strong><small>${t("Anti-spam e filtro de links")}</small></span>${onOffDisabled("Moderação automática")}</div>
+          <div><span><strong>${t("Cargos por reação")}</strong><small>${t("Painéis reais deste servidor")}</small></span>${onOff("reaction_roles_enabled", d.config.reaction_roles_enabled, "Cargos por reação")}</div>
+          <div><span><strong>${t("Níveis e cargos")}</strong><small>${t("XP por mensagem e recompensas")}</small></span>${onOffDisabled("Níveis e cargos")}</div>
         </section>`;
     }
     case "comunidade": {
@@ -2420,8 +2420,8 @@ function pendingModuleView(moduleId: ModuleId, label: string, reason?: string): 
     case "moderacao":
       return `<h2>${t("Moderação")}</h2>${banner}<div class="panel-grid">
         <article class="card"><h3>${t("Filtros")}</h3>
-          ${switchRow("antispam", t("Filtro antispam"), "Flood e mensagens repetidas.", false)}
-          ${switchRow("links", t("Bloquear links suspeitos"), "Fora da lista permitida.", false)}
+          ${switchRow("antispam", t("Filtro antispam"), "Flood e mensagens repetidas.", false, true)}
+          ${switchRow("links", t("Bloquear links suspeitos"), "Fora da lista permitida.", false, true)}
           <label>${t("Palavras bloqueadas (uma por linha)")}</label>
           <textarea rows="3" ${dis} placeholder="termo1&#10;termo2"></textarea>
           <label>${t("Silêncio padrão (minutos)")}</label><input type="text" ${dis} placeholder="10">
@@ -2454,7 +2454,7 @@ function pendingModuleView(moduleId: ModuleId, label: string, reason?: string): 
     case "voz":
       return `<h2>${t("Voz")}</h2>${banner}<div class="panel-grid">
         <article class="card"><h3>${t("Salas temporárias")}</h3>
-          ${switchRow("temp_voice", t("Criar sala ao entrar"), "Sala própria que some ao esvaziar.", false)}
+          ${switchRow("temp_voice", t("Criar sala ao entrar"), "Sala própria que some ao esvaziar.", false, true)}
           <label>${t("Limite padrão de membros")}</label><input type="text" ${dis} placeholder="0 = sem limite">
           <button class="btn btn-pink" ${dis}>${t("Salvar voz")}</button></article>
         <article class="card"><h3>${t("Estatísticas de voz")}</h3>
@@ -2464,9 +2464,9 @@ function pendingModuleView(moduleId: ModuleId, label: string, reason?: string): 
   }
 }
 
-function switchRow(key: string, label: string, desc: string, checked: boolean): string {
+function switchRow(key: string, label: string, desc: string, checked: boolean, disabled = false): string {
   return `<div class="row row-soft"><span>${esc(label)}<small>${esc(desc)}</small></span>
-    <label class="switch"><input type="checkbox" data-config-toggle="${esc(key)}" ${checked ? "checked" : ""} ${state.readOnly ? "disabled" : ""}><span></span></label></div>`;
+    <label class="switch"><input type="checkbox" data-config-toggle="${esc(key)}" ${checked ? "checked" : ""} ${state.readOnly || disabled ? "disabled" : ""}><span></span></label></div>`;
 }
 
 function bindReal<M extends ModuleId>(
@@ -2728,6 +2728,13 @@ function bindReal<M extends ModuleId>(
     });
   }
 
+  if (moduleId === "visao-geral") {
+    document.querySelector("[data-overview-save]")?.addEventListener("click", async () => {
+      toast(t("Alterações salvas ✅"));
+      await openModule("visao-geral");
+    });
+  }
+  if (moduleId === "registros") bindAudit(lastAuditRows, () => void openModule("registros"));
   if (moduleId === "conta") {
     $("#logoutFromConta").addEventListener("click", () => void logout());
   }

@@ -1,0 +1,37 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+
+const app = readFileSync(new URL("../src/app.ts", import.meta.url), "utf8");
+const html = readFileSync(new URL("../index.html", import.meta.url), "utf8");
+
+// Atributos apenas de dados/estado (não são controles clicáveis).
+const PASSIVE = new Set([
+  "data-color", "data-embed", "data-embed-color", "data-nav-sub",
+  "data-reaction-emoji", "data-reaction-mode", "data-reaction-role",
+  "data-reaction-sim-result", "data-revoke-label", "data-sub-module",
+  "data-i18n", "data-i18n-alt", "data-i18n-aria", "data-i18n-content",
+  "data-i18n-placeholder",
+]);
+
+test("todo controle data-* renderizado tem handler ligado", () => {
+  const rendered = new Set(
+    [...(app + html).matchAll(/\b(data-[a-z0-9-]+)(?:=|\s|>)/g)].map((m) => m[1]),
+  );
+  const handled = new Set(
+    [...app.matchAll(/\[((?:data-)[a-z0-9-]+)/g)].map((m) => m[1]),
+  );
+  const broken = [...rendered].filter((a) => !PASSIVE.has(a) && !handled.has(a));
+  assert.deepEqual(broken, [], `botões sem handler: ${broken.join(", ")}`);
+});
+
+test("Visão geral: Salvar e toggles reais ligados; Registros real ligado", () => {
+  assert.match(app, /\[data-overview-save\][\s\S]{0,200}addEventListener\("click"/);
+  assert.match(app, /data-config-toggle="\$\{key\}"/);
+  assert.match(app, /onOff\("welcome_enabled"/);
+  assert.match(app, /onOff\("reaction_roles_enabled"/);
+  // bindReal liga a auditoria real (busca/filtro/exportar), não só a demo.
+  assert.match(app, /moduleId === "registros"\) bindAudit\(lastAuditRows/);
+  // Sem bind duplicado da auditoria demo.
+  assert.equal((app.match(/bindAudit\(DEMO_AUDIT/g) ?? []).length, 1);
+});
