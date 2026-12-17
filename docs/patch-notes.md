@@ -86,6 +86,10 @@ cliente existente), testes em `tests/test_patch_notes.py`.
 
 ## Não lançado (`develop`)
 
+### 2026-12-16 — Front-end 0.8.4: login Discord fail-closed
+
+- Sem `auth.configured=true` do back-end (bootstrap/401), Entrar com Discord não redireciona: modal amigável + demonstração sinalizada. Evita `client_id=PENDENTE_CONFIGURAR` / “Formato de formulário inválido”. Back-end precisa configurar Client ID/redirect por ambiente (DEV :8082, tst :8080, hml :8081) com segredos só no cofre e sinalizar `auth.configured`. Back-end do PR nº 56 preservado.
+
 ### 2026-12-16 — Hero igual à referência aprovada, 0.8.3 (PR nº 55)
 
 - Topo/hero escuros roxos, mascote em card à esquerda e botões da referência; demo no DEV com `?demo=1`, sinalizada e sem dado real.
