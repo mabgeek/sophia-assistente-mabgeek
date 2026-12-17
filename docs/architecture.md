@@ -9,8 +9,8 @@ escalabilidade. Para o padrão de código e processo, veja
 
 | Item | Valor |
 |---|---|
-| Versão do documento | 2.2 (16/12/2026) |
-| Baseline descrita | `develop` de 16/12/2026 (sessão rolante, pipelines front/back, ambientes/URLs) + desenho gateway/tokens/comercial da §5.5 |
+| Versão do documento | 2.3 (16/12/2026) |
+| Baseline descrita | `develop` de 16/12/2026 até o PR nº 53 (v0.8.1) + desenho gateway/tokens/comercial da §5.5 + as 3 peças da §1.1 |
 | Stack | Python 3.12 (back-end) · TypeScript (tipos/front) · Discord API v10 (REST + Gateway) |
 | Persistência | MongoDB + relacional (PostgreSQL/SQLite), JSON como fallback local |
 | Implantação | AWS (decisão do Sr. Cléo: tudo na AWS); homologação em implantação, produção blue/green com gate/GMUD |
@@ -42,6 +42,150 @@ Objetivos arquiteturais, nesta ordem: **segurança** (segredos fora do código,
 permissões mínimas), **simplicidade operável** por uma equipe pequena,
 **evolução incremental** sem reescrita (novos módulos entram pelas bordas) e
 **testabilidade** sem rede nem token real.
+
+### 1.1 As 3 peças da Sophia (decisão do Sr. Cléo, 16/12/2026)
+
+A Sophia é composta de **3 peças**, com fronteiras claras. Nenhuma peça
+roda na máquina local do Sr. Cléo: tudo na AWS (decisão anterior), e o
+bot, em especial, fica **fora da máquina local**.
+
+| Peça | O que é | Responsabilidade | Estado honesto |
+|---|---|---|---|
+| **1. Client / bot Discord** | O bot Sophia no Discord (Gateway + comandos) | Presença, comandos prefixo/slash, menções, cargos por reação/botão, eventos de entrada/saída, embeds, automoderação | **Implementado** na `develop` (v0.8.1); tst/hml no gateway AWS; bot offline na noite de 16/12 aguardando republicação/validação |
+| **2. Server / SaaS** | Back-end Python + painel web (Dash.Sophia) multi-servidor | SSO Discord, sessão rolante de 7 dias, RBAC por `guild_id`, configuração por servidor, módulos do painel, API do front, persistência | **Implementado** na `develop`; DEV/tst/hml no gateway AWS; produção blue/green desligada até GMUD + Michel + Sr. Cléo |
+| **3. Portal e-commerce** | Loja/portal comercial da Sophia | Catálogo de planos (Premium Básico R$ 34,99 / Completo R$ 59,99), ordem de compra/OS, pagamento, token por OS/campanha, inadimplência | **Desenho/plano** (§5.5): landing e preços existem no front; checkout, provedor de pagamento e persistência comercial ainda não implementados |
+
+Regras de fronteira:
+
+- O **client/bot** não guarda regra comercial: consome configuração e
+  permissões do **server/SaaS**; sem token válido, o server revoga o
+  acesso ao painel (§5.5), sem apagar dados do cliente.
+- O **portal e-commerce** vende e emite; quem autoriza o uso é o
+  **server/SaaS** (gerenciador de tokens, §5.5). Pagamento confirmado no
+  portal vira assinatura/token no server; inadimplência revoga no server.
+- O **server/SaaS** é a fonte única de verdade de cliente, ID Discord,
+  ordem de compra/OS, campanha e confirmação de pagamento (§5.5).
+- Gateway AWS é a borda única entre client/portal e server (§5.5): TLS,
+  roteamento, rate limit e validação barata, sem regra de negócio.
+
+#### Mapa mental
+
+```mermaid
+mindmap
+  root((Sophia))
+    Client / bot Discord
+      Gateway e presença
+      Comandos prefixo e slash
+      Cargos por reação e botão
+      Entrada e saída de membros
+      Embeds e automoderação
+    Server / SaaS
+      Painel Dash.Sophia
+      SSO Discord e sessão 7 dias
+      RBAC por guild_id
+      Módulos do painel
+      API do front
+      Persistência Mongo e relacional
+    Portal e-commerce
+      Planos Premium
+      Ordem de compra e OS
+      Pagamento e confirmação
+      Token por OS e campanha
+      Inadimplência e revogação
+    Transversal
+      Gateway AWS
+      Tokens e revogação
+      Pipelines dev tst hml prd blue green
+      Observabilidade e auditoria
+```
+
+#### Diagrama de componentes (UML)
+
+```mermaid
+flowchart TB
+    subgraph CLIENT[Peça 1 - Client / bot Discord]
+        BOT[Bot Gateway]
+        CMD[Comandos e eventos]
+    end
+    subgraph SERVER[Peça 2 - Server / SaaS]
+        PAINEL[Painel Dash.Sophia]
+        API[API Python]
+        TOK[Gerenciador de tokens]
+        DB[(Persistência)]
+    end
+    subgraph PORTAL[Peça 3 - Portal e-commerce]
+        LOJA[Catálogo e checkout]
+        PAG[Pagamento e webhooks]
+    end
+    GW[Gateway AWS - borda]
+    DISCORD[(Discord)]
+    CLIENTE[Cliente / administrador]
+
+    CLIENTE --> LOJA
+    CLIENTE --> PAINEL
+    LOJA --> PAG
+    PAG -->|confirmação assinada| GW
+    BOT <--> DISCORD
+    BOT --> GW
+    PAINEL --> GW
+    GW --> API
+    API --> TOK
+    API --> DB
+    CMD --> BOT
+```
+
+#### Diagrama de classes (UML, conceitual)
+
+```mermaid
+classDiagram
+    class Cliente {
+        +id
+        +discord_user_id
+    }
+    class ServidorDiscord {
+        +guild_id
+    }
+    class Assinatura {
+        +plano
+        +status
+    }
+    class OrdemCompra {
+        +id
+        +status
+    }
+    class Token {
+        +hash
+        +expira_em
+        +revogado_em
+    }
+    class Campanha {
+        +id
+        +validade_dias
+    }
+    Cliente "1" --> "*" ServidorDiscord
+    Cliente "1" --> "*" Assinatura
+    Cliente "1" --> "*" OrdemCompra
+    Assinatura "1" --> "*" Token
+    OrdemCompra "1" --> "*" Token
+    Campanha "1" --> "*" Token
+```
+
+#### Sequência: compra até o uso
+
+```mermaid
+sequenceDiagram
+    participant C as Cliente
+    participant P as Portal e-commerce
+    participant S as Server / SaaS
+    participant B as Client / bot Discord
+    C->>P: escolhe plano e paga
+    P->>S: webhook de confirmação assinado
+    S->>S: cria assinatura e token
+    C->>S: login SSO Discord no painel
+    S-->>C: painel liberado por guild_id
+    B->>S: lê configuração do servidor
+    S-->>B: módulos e permissões vigentes
+```
 
 ## 2. Contexto do sistema
 
@@ -235,7 +379,6 @@ dependência manual e Value Objects (`EmojiRef`, `GuildConfig`).
 |---|---|---|
 | Cliente REST + CLI | `client.py`, `cli.py` | API v10 somente leitura, comandos com saída JSON, `invite-url`, `bot`, `panel`, `sync` |
 | Bot Gateway | `bot/adapter.py`, `bot/service.py`, `bot/domain.py` | Presença, `!ping`/`!status`/`!help`, menções, entrada/saída de guilds |
-| Módulos por servidor | `bot/guild_modules.py` | Moderação (automod + casos), Suporte (tickets), Conteúdo (anúncios) e Voz (configuração): entidades, validação de `settings` e repositories |
 | Config por servidor | `bot/guilds.py` | `GuildConfig`, prefixo, toggles, boas-vindas/despedida, serviço e repositories |
 | Button roles | `bot/roles.py` | Vínculos `sophia:role:<slug>`, toggle de cargo por clique |
 | Reaction roles | `bot/reaction_roles.py` | Painéis emoji → cargo, seis modos, eventos raw de reação |
@@ -345,40 +488,6 @@ servidor. O contrato expõe isso em `persistence`
 Contrato detalhado: [backend-frontend.md](backend-frontend.md),
 [api.md](api.md) §2 e [openapi.yaml](openapi.yaml). Testes:
 `tests/test_persistent_session.py`.
-
-#### Especificação — módulos vendáveis por servidor (MVP de janeiro)
-
-Moderação, Suporte, Conteúdo e Voz têm back-end real por `guild_id`
-(`bot/guild_modules.py` + rotas em `panel/`), com o RBAC do painel
-(dono/Administrador/Gerenciar servidor + Sophia presente) e CSRF nas
-escritas. Configuração de cada módulo (`enabled` + `settings` validadas
-por schema estrito, padrão desligado) persiste em
-`guild_module_configs`; tickets em `support_tickets`, anúncios em
-`announcements` e casos em `moderation_cases` — mesmo padrão
-JSON/MongoDB/relacional dos demais agregados, compartilhado entre painel
-e bot.
-
-- **Moderação:** automod básico no Gateway (palavra bloqueada, convite
-  de outro servidor, links, spam de menções; apagar ou advertir, sempre
-  com caso `automod_block` registrado) e ação manual pelo painel
-  (`warn`/`note` registrados; `timeout`/`kick`/`ban` executados via REST
-  do bot antes de registrar — sem permissão/hierarquia, `502` e nada é
-  dado como feito). Convite do bot pede Expulsar/Banir/Moderar membros,
-  nunca Administrator.
-- **Suporte:** fila de tickets do servidor (abrir, priorizar,
-  categorizar pelas categorias configuradas, atribuir, resolver/fechar).
-- **Conteúdo:** anúncios em rascunho/agendado persistido, aprovação
-  opcional por servidor e publicação manual como embed única da Sophia;
-  o executor automático no horário agendado é a etapa seguinte
-  (`scheduled_execution: "persisted_draft"` no contrato).
-- **Voz:** configuração persistida de canais temporários (lobby, nome
-  com `{user}`, limite, bitrate, apagar sala vazia); criação automática
-  de canais é a etapa seguinte (`temporary_channels: "config_only"`).
-
-Limites honestos no contrato (`capabilities`) em vez de dado fictício:
-o front mostra o que executa hoje e o que é configuração/rascunho.
-Contrato: [backend-frontend.md](backend-frontend.md). Testes:
-`tests/test_guild_modules.py`.
 
 ### 5.3 Gerador de embeds
 
