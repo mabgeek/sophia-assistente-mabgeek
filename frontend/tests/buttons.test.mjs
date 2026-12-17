@@ -36,9 +36,17 @@ test("Visão geral: Salvar e toggles reais ligados; Registros real ligado", () =
   assert.equal((app.match(/bindAudit\(DEMO_AUDIT/g) ?? []).length, 1);
 });
 
-test("0.8.16: nenhum botão da página sem id/data/disabled; chips/cards/cores/pagamento clicam",()=>{
+test("0.8.17: nenhum botão da página sem id/data/disabled; chips/cards/cores/pagamento clicam",()=>{
  const all=app+html; const bad=[...all.matchAll(/<button([^>]*)>/g)].filter(m=>!/id=|data-|disabled|\$\{attrs\}|\$\{dis\}/.test(m[1]));
  assert.deepEqual(bad.map(m=>m[0]),[]);
  for(const a of ["data-home-target","data-home-command","data-copy-color","data-payment"]) assert.match(app,new RegExp(`\\[${a}\\]`));
- assert.match(html,/Sophia v0\.8\.16/);
+ assert.match(html,/Sophia v0\.8\.17/);
 });
+
+test("0.8.17: seções originais de funcionalidades com chips funcionais",()=>{
+ for(const t of ["Diversão que mantém a galera por perto","Conversar rende experiência e cargos","Alertas para quem cria conteúdo","Do seu jeito, em cada servidor","Uma comunidade com a sua cara"]) assert.match(html,new RegExp(t));
+ assert.ok((html.match(/class="feature/g)??[]).length>=7);
+ assert.doesNotMatch(html,/Loritta/i);
+});
+
+test("0.8.17: sem seção/menu Identidade visual na página pública",()=>{assert.doesNotMatch(html,/id="identity"|data-nav="identity"/);});

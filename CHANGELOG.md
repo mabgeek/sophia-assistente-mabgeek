@@ -1,5 +1,6 @@
 # Changelog — Sophia — Assistente Mab Geek
 
+- Front-end 0.8.17 (PATCH): novas seções originais de funcionalidades (diversão, XP/cargos, alertas de criadores, customização e comunidade) na identidade da Sophia, com chips clicáveis e i18n PT/EN/ES; seção Identidade visual e item de menu removidos da página pública.
 - Front-end 0.8.16 (PATCH): auditoria de todos os botões; chips do hero/features, cards de comandos, cores da paleta e meios de pagamento viraram controles funcionais; regressão impede botão sem handler.
 
 Todas as mudanças relevantes deste projeto são registradas aqui, seguindo
