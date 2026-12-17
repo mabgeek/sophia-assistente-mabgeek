@@ -8,6 +8,8 @@ Todas as mudanças relevantes deste projeto são registradas aqui, seguindo
 
 ### Corrigido
 
+- Front-end 0.8.12 (PATCH): escala do index.html igual ao protótipo aprovado (topo/hero 1240px, seções/CTA 1120px, arte do hero rente à base sem borda inferior, nome Sophia clamp 118px, comandos compactos 240px), revertendo a ampliação 1520/1680px que divergia da referência. Testes 49/49.
+
 - Front-end 0.8.11 (PATCH): topo fiel ao protótipo (container 1024px/66px, sem pill no INÍCIO, PT-BR com chevron, Tema com sol em SVG branco, Sair oculto deslogado via `[hidden]`) e botões do topo ligados primeiro (menu/idioma/tema/Entrar), com timeout de 8s na API para o bootstrap não travar o login. Testes 49/49.
 
 - Front-end 0.8.10 (PATCH): teste do asset do hero corrigido para os bytes exatos das artes (hero 593656, notícias 480889, moderação 407495) e card do hero no formato vertical do protótipo (23/38, arte 1120×2240 ancorada no topo), sem o quadro quadrado que encolhia a mascote; notícias/moderação seguem `object-fit:contain` sem corte.
