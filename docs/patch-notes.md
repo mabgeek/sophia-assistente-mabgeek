@@ -88,7 +88,7 @@ cliente existente), testes em `tests/test_patch_notes.py`.
 
 ### 2026-12-17 — Hero do DEV corrigido (0.8.15)
 
-- Hero volta à largura do protótipo (sem coluna espremida nem título cortado), onda separadora no lugar certo, tema claro/escuro consistente e códigos hex da paleta legíveis.
+- Hero volta à largura do protótipo (sem coluna espremida nem título cortado), onda separadora no lugar certo, tema claro/escuro consistente e códigos hex da paleta legíveis. Saíram da página pública as seções internas de fluxo e cards do Trello, com os itens de menu correspondentes.
 
 ### 2026-12-17 — Login com Discord no mesmo host (SSO DEV nip.io × ELB)
 
