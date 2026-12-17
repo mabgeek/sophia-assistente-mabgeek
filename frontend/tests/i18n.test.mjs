@@ -65,7 +65,7 @@ test("tema padrão escuro do protótipo, toggle claro visível na página inteir
   const css = await readFile(new URL("../styles.css", import.meta.url), "utf8");
   const app = await readFile(new URL("../src/app.ts", import.meta.url), "utf8");
   assert.match(html, /<body class="dark">/);
-  assert.match(html, /id="themeBtn"[^>]*aria-pressed="true"><span aria-hidden="true">☀️<\/span>/);
+  assert.match(html, /id="themeBtn"[^>]*aria-pressed="true"><svg class="theme-icon"/);
   assert.match(app, /applyTheme\("dark"\)/);
   assert.match(app, /const dark = theme !== "light"/);
   assert.match(app, /classList\.toggle\("light", !dark\)/);
@@ -108,4 +108,20 @@ test("comandos na escala do protótipo: container, busca e cards grandes", async
   assert.match(css, /\.cmd-card code\{[^}]*font-size:19px/);
   assert.match(css, /\.cmd-card p\{[^}]*font-size:17px;line-height:1\.55/);
   assert.match(css, /\.cmd-cat\{font-size:13px/);
+});
+
+test("botões do topo ligados primeiro: menu, PT-BR, Tema e Entrar", async () => {
+  const { readFile } = await import("node:fs/promises");
+  const app = await readFile(new URL("../src/app.ts", import.meta.url), "utf8");
+  const api = await readFile(new URL("../src/api.ts", import.meta.url), "utf8");
+  const bind = app.slice(app.indexOf("function bindChrome"));
+  const order = ['"[data-nav]"', '"#themeBtn"', '"#langSelect"', '"#loginBtn"', '"#commandSearch"']
+    .map((x) => bind.indexOf(x));
+  assert.ok(order.every((x) => x >= 0), order.join(","));
+  assert.deepEqual(order, [...order].sort((a, b) => a - b), "topo antes dos controles secundários");
+  assert.equal((app.match(/\$\("#loginBtn"\)\.addEventListener/g) || []).length, 1);
+  assert.equal((app.match(/\$\("#themeBtn"\)\.addEventListener/g) || []).length, 1);
+  assert.match(app, /bindChrome\(\);\s+renderHome\(\);/);
+  assert.match(app, /Carregando a Sophia… tente de novo em instantes\./);
+  assert.match(api, /signal: AbortSignal\.timeout\(8000\)/);
 });
