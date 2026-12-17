@@ -8,6 +8,8 @@ Todas as mudanças relevantes deste projeto são registradas aqui, seguindo
 
 ### Corrigido
 
+- Front-end 0.8.9 (PATCH): página principal inteira traduzida PT-BR/EN/ES (toda chave `data-i18n*` do `index.html` e cards dinâmicos de comandos nos dicionários EN/ES), tema padrão escuro do protótipo com toggle claro visível na página inteira (home, cards, onda, painel, modal e formulários), hero desktop com Convidar/Saiba mais/Painel e chips na mesma linha (wrap só ≤1023px) e comandos na escala do protótipo (container 1680px, busca e cards grandes). Sem métricas fictícias no hero.
+
 - Front-end 0.8.8 (PATCH): fundo escuro fiel aos prints em todas as seções da página principal (padrão, sem depender do tema), comandos visíveis em cards escuros e artes exatas em quadro quadrado `object-fit:contain`.
 
 - Front-end 0.8.7 (PATCH): página principal fiel ao protótipo aprovado, seção a seção — topo violeta (menu maiúsculo 12,5px, ações 44px), hero índigo com rabiscos/onda/badges, seções claras `#fbfaff` (bloco 1120px, títulos Baloo 2 violeta), Notícias/Moderação, Comandos, Identidade, Premium, Fluxo, Trello, CTA e footer nas medidas/cores/fontes do protótipo (desktop e mobile, menu hambúrguer ≤900px). Artes exatas do protótipo (hero 1120×2240, notícias/moderação 1600×1600, bytes originais) em quadro quadrado com `object-fit:contain`, sem crop/faixa cortada. Testes 44/44.

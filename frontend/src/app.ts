@@ -74,6 +74,7 @@ function esc(value: unknown): string {
 }
 
 let currentLocale: LocalePreference = "pt-BR";
+let currentDark = true; // padrão: tema escuro do protótipo aprovado
 function t(text: string, vars: Record<string, string | number> = {}): string {
   return translate(currentLocale, text, vars);
 }
@@ -351,10 +352,10 @@ renderCommands("");
 
 function renderCommands(query: string): void {
   const list = COMMANDS.filter(([cmd, desc, cat, syn]) =>
-    `${cmd} ${desc} ${cat} ${syn}`.toLowerCase().includes(query.toLowerCase()),
+    `${cmd} ${desc} ${t(desc)} ${cat} ${t(cat)} ${syn}`.toLowerCase().includes(query.toLowerCase()),
   );
   $("#commandCards").innerHTML = list.length
-    ? list.map(([cmd, desc, cat, syn, pill]) => `<div class="cmd-card"><code>${esc(cmd)}</code><p>${esc(desc)}</p><span class="cmd-cat">Categoria: ${esc(cat)}</span><p class="cmd-home-syn"><b>Sinônimos:</b> ${esc(syn)}</p>${pill ? `<span class="cmd-home-seal">${esc(pill)}</span>` : ""}</div>`).join("")
+    ? list.map(([cmd, desc, cat, syn, pill]) => `<div class="cmd-card"><code>${esc(cmd)}</code><p>${esc(t(desc))}</p><span class="cmd-cat">${esc(t("Categoria"))}: ${esc(t(cat))}</span><p class="cmd-home-syn"><b>${esc(t("Sinônimos"))}:</b> ${esc(syn)}</p>${pill ? `<span class="cmd-home-seal">${esc(t(pill))}</span>` : ""}</div>`).join("")
     : `<p class="cmd-empty">${t("Nenhum comando encontrado com esse termo.")}</p>`;
 }
 
@@ -556,8 +557,8 @@ function invite(): void {
   }
   toast(
     state.mode === "demo"
-      ? "Convite do bot: fluxo separado do login (demonstração)."
-      : "Entre com o Discord para gerar o convite da Sophia — convidar é um fluxo separado do login.",
+      ? t("Convite do bot: fluxo separado do login (demonstração).")
+      : t("Entre com o Discord para gerar o convite da Sophia — convidar é um fluxo separado do login."),
   );
 }
 
@@ -785,7 +786,7 @@ function renderSideMenu(): void {
         ${avatarHtml(currentIdentity(), "side-avatar")}
         <span class="side-user-text"><strong>${esc(identityLabel(currentIdentity()))}</strong><small>${esc(currentIdentity().handle)}</small></span>
       </button>
-      <button class="side-theme" data-theme-toggle aria-label="${esc(t("Alternar tema claro/escuro"))}">${esc(t("Tema"))}</button>
+      <button class="side-theme" data-theme-toggle aria-pressed="${currentDark}" aria-label="${esc(t("Alternar tema claro/escuro"))}">${currentDark ? "☀️" : "🌙"} ${esc(t("Tema"))}</button>
     </div>`;
   $("#sideMenu").innerHTML = header + serverNav + extras + footer;
 }
@@ -3602,14 +3603,22 @@ function toggleTheme(): void {
 }
 
 function applyTheme(theme: ThemePreference): void {
-  const dark = theme === "dark"
-    || (theme === "system" && window.matchMedia("(prefers-color-scheme: dark)").matches);
+  // Padrão é o tema escuro do protótipo aprovado: sem preferência salva
+  // (ou "system") abre escuro; o claro só entra pelo toggle/preferência.
+  const dark = theme !== "light";
+  currentDark = dark;
   document.body.classList.toggle("dark", dark);
+  document.body.classList.toggle("light", !dark);
+  document.documentElement.dataset.theme = dark ? "dark" : "light";
   const themeBtn = $("#themeBtn");
-  themeBtn.textContent = `${dark ? "☀️" : "🌙"} ${t("Tema")}`;
+  themeBtn.innerHTML = `<span aria-hidden="true">${dark ? "☀️" : "🌙"}</span> <span class="theme-label" data-i18n="Tema">${esc(t("Tema"))}</span>`;
   themeBtn.setAttribute("aria-pressed", String(dark));
   themeBtn.setAttribute("aria-label", t("Alternar tema claro/escuro"));
-  document.querySelector("[data-theme-toggle]")?.setAttribute("aria-pressed", String(dark));
+  document.querySelectorAll<HTMLElement>("[data-theme-toggle]").forEach((btn) => {
+    btn.innerHTML = `${dark ? "☀️" : "🌙"} ${esc(t("Tema"))}`;
+    btn.setAttribute("aria-pressed", String(dark));
+    btn.setAttribute("aria-label", t("Alternar tema claro/escuro"));
+  });
 }
 
 function applyLocale(locale: LocalePreference): void {
@@ -3626,9 +3635,17 @@ function applyLocale(locale: LocalePreference): void {
     const key = el.dataset.i18nAria;
     if (key) el.setAttribute("aria-label", t(key));
   });
+  document.querySelectorAll<HTMLElement>("[data-i18n-alt]").forEach((el) => {
+    const key = el.dataset.i18nAlt;
+    if (key) el.setAttribute("alt", t(key));
+  });
+  document.querySelectorAll<HTMLElement>("[data-i18n-content]").forEach((el) => {
+    const key = el.dataset.i18nContent;
+    if (key) el.setAttribute("content", t(key));
+  });
   $<HTMLSelectElement>("#langSelect").value = locale;
   document.documentElement.lang = locale;
-  document.title = `Sophia — ${t("organizada com sabedoria!")}`;
+  document.title = t("Sophia — Sua comunidade no Discord, organizada com sabedoria!");
   renderHome();
   renderSideMenu();
   refreshAuthChrome();
@@ -3789,7 +3806,7 @@ async function init(): Promise<void> {
   renderHome();
   renderSideMenu();
   bindChrome();
-  applyTheme("system");
+  applyTheme("dark"); // padrão escuro do protótipo, antes de qualquer preferência salva
   // Versão de referência (protótipo aprovado) navegável no DEV: ?demo=1
   // abre a demonstração sinalizada, só em memória, sem dado real e sem
   // tocar na sessão. Sem o parâmetro, vale o fluxo real (401 = público).

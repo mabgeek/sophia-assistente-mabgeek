@@ -86,6 +86,16 @@ cliente existente), testes em `tests/test_patch_notes.py`.
 
 ## Não lançado (`develop`)
 
+### 2026-12-17 — Página principal traduzida, tema claro/escuro e hero/comandos na escala do protótipo (0.8.9)
+
+- Página principal inteira em PT-BR, inglês e espanhol, incluindo os cards de comandos.
+- Tema escuro do protótipo como padrão, com opção clara valendo para a página inteira.
+- Botões e selos do hero na mesma linha no desktop; seção de comandos maior, na escala do protótipo.
+
+### 2026-12-17 — Fundo escuro fiel aos prints em todas as seções (0.8.8, PR nº 68)
+
+- Fundo escuro do protótipo em todas as seções da página principal, comandos em cards escuros e artes inteiras sem corte.
+
 ### 2026-12-17 — Página principal igual ao protótipo aprovado (0.8.7)
 
 - Diagramação corrigida seção a seção (topo, hero, Transforme/Notícias/Moderação, Comandos, Identidade, Premium, Fluxo, CTA e footer), desktop e mobile.
