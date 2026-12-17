@@ -36,3 +36,76 @@ test("página principal não anuncia métricas fictícias (.hero-stats removido)
   assert.ok(!("Servidores ativos" in EN));
   assert.ok(!("Servidores ativos" in ES));
 });
+
+test("página inteira: toda chave data-i18n* do index.html existe em EN e ES", async () => {
+  const { readFile } = await import("node:fs/promises");
+  const html = await readFile(new URL("../index.html", import.meta.url), "utf8");
+  const keys = [...html.matchAll(/data-i18n(?:-aria|-placeholder|-alt|-content)?="([^"]+)"/g)]
+    .map((m) => m[1].replaceAll("&amp;", "&").replaceAll("&quot;", '"'));
+  assert.ok(keys.length > 140, `${keys.length} chaves no index`);
+  for (const key of new Set(keys)) {
+    assert.ok(key in EN, `EN sem: ${key}`);
+    assert.ok(key in ES, `ES sem: ${key}`);
+  }
+  // seções antes só em PT: funcionalidades, identidade, planos, fluxo, Trello, CTA, rodapé
+  assert.equal(translate("en-US", "Transforme seu servidor em um lugar fantástico"), "Turn your server into a fantastic place");
+  assert.equal(translate("es-ES", "Moderação sem dor de cabeça"), "Moderación sin dolores de cabeza");
+  assert.equal(translate("en-US", "Assinar no painel"), "Subscribe in the panel");
+  assert.equal(translate("es-ES", "Cards sugeridos para o Trello"), "Tarjetas sugeridas para Trello");
+  assert.equal(translate("en-US", "Bora deixar o servidor incrível?"), "Let's make the server amazing?");
+  assert.match(translate("es-ES", "Assistente geek da MAB Geek · Proposta de telas para discussão da equipe"), /Asistente geek/);
+  // cards de comandos dinâmicos da home também traduzem
+  assert.equal(translate("en-US", "Social"), "Social");
+  assert.match(translate("es-ES", "Lista todos os comandos disponíveis no servidor."), /Lista todos los comandos/);
+});
+
+test("tema padrão escuro do protótipo, toggle claro visível na página inteira", async () => {
+  const { readFile } = await import("node:fs/promises");
+  const html = await readFile(new URL("../index.html", import.meta.url), "utf8");
+  const css = await readFile(new URL("../styles.css", import.meta.url), "utf8");
+  const app = await readFile(new URL("../src/app.ts", import.meta.url), "utf8");
+  assert.match(html, /<body class="dark">/);
+  assert.match(html, /id="themeBtn"[^>]*aria-pressed="true"><span aria-hidden="true">☀️<\/span>/);
+  assert.match(app, /applyTheme\("dark"\)/);
+  assert.match(app, /const dark = theme !== "light"/);
+  assert.match(app, /classList\.toggle\("light", !dark\)/);
+  assert.match(app, /data-i18n-alt/); assert.match(app, /data-i18n-content/);
+  // escuro só via body.dark (nada de fundo escuro incondicional travando o claro)
+  assert.doesNotMatch(css, /^#homeView\{background:#17102e/m);
+  assert.doesNotMatch(css, /^body\{background:#17102e/m);
+  assert.match(css, /body\.dark #homeView\{background:#17102e/);
+  // claro completo: home, cards, onda, painel, modal e formulários
+  for (const rule of [/body\.light #homeView\{background:var\(--paper\)/,
+    /body\.light \.wave path\{fill:#fbfaff\}/,
+    /body\.light \.cmd-card,body\.light \.id-card,body\.light \.passo,body\.light \.tcard\{background:#fff/,
+    /body\.light #panelView\{background:var\(--paper\)/,
+    /body\.light \.card,body\.light \.modal-card\{background:#fff/,
+    /body\.light input\[type=text\]/]) assert.match(css, rule);
+});
+
+test("hero desktop: Convidar/Saiba/Painel e chips na mesma linha, botões funcionando", async () => {
+  const { readFile } = await import("node:fs/promises");
+  const css = await readFile(new URL("../styles.css", import.meta.url), "utf8");
+  const app = await readFile(new URL("../src/app.ts", import.meta.url), "utf8");
+  assert.match(css, /\.hero-ctas\{display:flex;flex-wrap:nowrap;gap:14px\}/);
+  assert.match(css, /\.hero-chips\{display:flex;flex-wrap:nowrap;gap:10px/);
+  assert.match(css, /\.hero-ctas \.btn\{white-space:nowrap/);
+  assert.match(css, /\.hero-chips span\{white-space:nowrap/);
+  assert.match(css, /@media\(max-width:1023px\)\{\s*\.hero-ctas,\.hero-chips\{flex-wrap:wrap\}/);
+  assert.match(app, /\$\("#addBtn"\)\.addEventListener\("click", invite\)/);
+  assert.match(app, /\$\("#panelBtn"\)\.addEventListener\("click", openControlPanel\)/);
+  assert.match(app, /\$\("#learnBtn"\)\.addEventListener\("click"/);
+  assert.match(app, /getElementById\("features"\)\?\.scrollIntoView/);
+});
+
+test("comandos na escala do protótipo: container, busca e cards grandes", async () => {
+  const { readFile } = await import("node:fs/promises");
+  const css = await readFile(new URL("../styles.css", import.meta.url), "utf8");
+  assert.match(css, /section#commands\{max-width:1680px\}/);
+  assert.match(css, /\.cmd-tools input\{[^}]*font-size:18px;padding:16px 22px[^}]*width:min\(640px,100%\)/);
+  assert.match(css, /\.cmd-grid\{[^}]*minmax\(min\(340px,100%\),1fr\)\);gap:20px/);
+  assert.match(css, /\.cmd-card\{[^}]*border-radius:22px;padding:24px 26px/);
+  assert.match(css, /\.cmd-card code\{[^}]*font-size:19px/);
+  assert.match(css, /\.cmd-card p\{[^}]*font-size:17px;line-height:1\.55/);
+  assert.match(css, /\.cmd-cat\{font-size:13px/);
+});
