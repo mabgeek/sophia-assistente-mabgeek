@@ -8,6 +8,8 @@ Todas as mudanças relevantes deste projeto são registradas aqui, seguindo
 
 ### Corrigido
 
+- Front-end 0.8.14 (PATCH): divergências do DEV corrigidas — selo do hero sem esticar (regra antiga `.b2{top:16%}` somava com `bottom` e alongava o selo), `[hidden]` global para o painel não vazar na página pública (`#panelView{display:grid}` sobrescrevia o `hidden`), paleta de cores em coluna sem cortar nome/hex, demo só com `?demo=1` explícito (sem back-end vira público somente leitura, sem oferta de demo no login indisponível), resíduos EN/ES dos toasts/erros traduzidos e tema/idioma persistindo pelo contrato (`PUT /api/frontend/state` com sessão+CSRF; público não persiste, sem localStorage).
+
 - Front-end 0.8.13 (PATCH): botões quebrados corrigidos — Salvar alterações e toggles da Visão geral ligados à API por guild_id (welcome_enabled/reaction_roles_enabled; módulos sem endpoint desabilitados honestos), Registro de Auditoria real com busca/filtro/exportar ligados, switches de módulos pendentes desabilitados e teste de regressão `buttons.test.mjs` auditando todo controle `data-*` sem handler.
 
 - Front-end 0.8.12 (PATCH): escala do index.html igual ao protótipo aprovado (topo/hero 1240px, seções/CTA 1120px, arte do hero rente à base sem borda inferior, nome Sophia clamp 118px, comandos compactos 240px), revertendo a ampliação 1520/1680px que divergia da referência. Testes 49/49.

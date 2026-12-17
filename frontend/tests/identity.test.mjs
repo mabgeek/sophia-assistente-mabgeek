@@ -19,8 +19,8 @@ test("identidade aprovada usa artes versionadas, sem emoji coruja no hero/marca"
 test("rodapé público só com versão semântica e build da pipeline, sem dado interno", async () => {
   const html = await readFile(new URL("../index.html", import.meta.url), "utf8");
   const pkg = JSON.parse(await readFile(new URL("../package.json", import.meta.url), "utf8"));
-  assert.equal(pkg.version, "0.8.13");
-  assert.match(html, /Sophia v0\.8\.13/);
+  assert.equal(pkg.version, "0.8.14");
+  assert.match(html, /Sophia v0\.8\.14/);
   assert.match(html, /name="sophia-build"/);
   assert.doesNotMatch(html, /patch notes|run id|pipeline|develop|PR nº|gateway|homologa|dados internos/i);
 });
@@ -103,4 +103,28 @@ test("0.8.8 fiel ao protótipo: medidas, cores claras e artes exatas sem crop", 
   const order = ["Transforme seu servidor", "Comandos para todo mundo", "Identidade visual da Sophia", "Premium para Servidores", "As telas e o fluxo", "Cards sugeridos para o Trello", "Bora deixar o servidor incrível?"];
   let last = -1;
   for (const label of order) { const at = html.indexOf(label); assert.ok(at > last, label); last = at; }
+});
+
+test("0.8.14: selo sem esticar, painel oculto no público, paleta legível, demo só explícita", async () => {
+  const css = await readFile(new URL("../styles.css", import.meta.url), "utf8");
+  const app = await readFile(new URL("../src/app.ts", import.meta.url), "utf8");
+  // [hidden] global vence #panelView{display:grid}: painel não vaza no público
+  assert.match(css, /\[hidden\]\{display:none!important\}/);
+  // selo b2 sem top+bottom simultâneos (regra antiga .b2{top:16%} esticava)
+  assert.match(css, /\.badge-float\.b2\{top:auto;bottom:28px;right:-16px\}/);
+  assert.match(css, /\.badge-float\.b1\{top:26px;bottom:auto;left:-14px\}/);
+  assert.match(css, /\.badge-float\{width:max-content;[^}]*white-space:nowrap/);
+  // paleta em coluna: nome sobre o hex, sem corte
+  assert.match(css, /\.swatch\{flex-direction:column;align-items:flex-start;justify-content:flex-end;[^}]*min-height:72px/);
+  assert.match(css, /\.swatches\{grid-template-columns:repeat\(3,minmax\(0,1fr\)\)\}/);
+  // sem back-end = público somente leitura; demo só com ?demo=1
+  assert.match(app, /Demonstração só com \?demo=1 explícito/);
+  assert.doesNotMatch(app, /protótipo estático\): demonstração sinalizada/);
+  assert.doesNotMatch(app, /authUnavailableDemo/);
+  // EN/ES: nenhum toast hardcoded em PT
+  assert.doesNotMatch(app, /toast\("/);
+  assert.match(app, /toast\(t\(fallback\)\)/);
+  // persistência tema/idioma: contrato com sessão+CSRF, sem localStorage
+  assert.match(app, /state\.mode !== "auth"\) return;/);
+  assert.doesNotMatch(app, /localStorage\.|sessionStorage\./);
 });
