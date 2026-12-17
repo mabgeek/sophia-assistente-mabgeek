@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title data-i18n="Sophia — Sua comunidade no Discord, organizada com sabedoria!">Sophia — Sua comunidade no Discord, organizada com sabedoria!</title>
 <meta name="description" data-i18n-content="Painel da Sophia: página principal, login via SSO do Discord e módulos de gestão de comunidades." content="Painel da Sophia: página principal, login via SSO do Discord e módulos de gestão de comunidades.">
-<meta name="sophia-build" content="sophia-assistente-alpha-build-0.8.14">
+<meta name="sophia-build" content="sophia-assistente-alpha-build-0.8.15">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;700;800&family=Pacifico&family=Nunito:wght@400;600;700;800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="styles.css">
@@ -23,8 +23,6 @@
       <button data-nav="commands" data-i18n="Comandos">Comandos</button>
       <button data-nav="plans" data-i18n="Premium">Premium</button>
       <button data-nav="identity" data-i18n="Identidade visual">Identidade visual</button>
-      <button data-nav="flow" data-i18n="Telas &amp; fluxo">Telas &amp; fluxo</button>
-      <button data-nav="trello-cards" data-i18n="Cards do Trello">Cards do Trello</button>
     </nav>
     <div class="nav-right">
       <select class="lang-select" id="langSelect" aria-label="Idioma" data-i18n-aria="Idioma"><option value="pt-BR">PT-BR</option><option value="en-US">EN</option><option value="es-ES">ES</option></select>
@@ -108,12 +106,12 @@
   <p class="sub" data-i18n="Chamativa e ilustrada, no espírito dos grandes bots brasileiros: mascote própria, fundo índigo com rabiscos, cores vibrantes e botões “fofinhos” com sombra dura.">Chamativa e ilustrada, no espírito dos grandes bots brasileiros: mascote própria, fundo índigo com rabiscos, cores vibrantes e botões “fofinhos” com sombra dura.</p>
   <div class="id-grid">
     <div class="id-card"><h3 data-i18n="Paleta de cores">Paleta de cores</h3><div class="swatches">
-      <div class="swatch" style="background:#24106e"><span data-i18n="Índigo">Índigo</span><br>#24106E</div>
-      <div class="swatch" style="background:#7c3aed"><span data-i18n="Violeta">Violeta</span><br>#7C3AED</div>
-      <div class="swatch" style="background:#ec2c8c"><span data-i18n="Magenta">Magenta</span><br>#EC2C8C</div>
-      <div class="swatch" style="background:#19c8e8"><span data-i18n="Ciano">Ciano</span><br>#19C8E8</div>
-      <div class="swatch" style="background:#ffc93c;color:#5b4300;text-shadow:none"><span data-i18n="Estrela">Estrela</span><br>#FFC93C</div>
-      <div class="swatch" style="background:#2fd66f;color:#07331a;text-shadow:none"><span data-i18n="Online">Online</span><br>#2FD66F</div>
+      <div class="swatch" style="background:#24106e"><span class="sw-name" data-i18n="Índigo">Índigo</span><span class="sw-hex">#24106E</span></div>
+      <div class="swatch" style="background:#7c3aed"><span class="sw-name" data-i18n="Violeta">Violeta</span><span class="sw-hex">#7C3AED</span></div>
+      <div class="swatch" style="background:#ec2c8c"><span class="sw-name" data-i18n="Magenta">Magenta</span><span class="sw-hex">#EC2C8C</span></div>
+      <div class="swatch" style="background:#19c8e8"><span class="sw-name" data-i18n="Ciano">Ciano</span><span class="sw-hex">#19C8E8</span></div>
+      <div class="swatch" style="background:#ffc93c;color:#5b4300;text-shadow:none"><span class="sw-name" data-i18n="Estrela">Estrela</span><span class="sw-hex">#FFC93C</span></div>
+      <div class="swatch" style="background:#2fd66f;color:#07331a;text-shadow:none"><span class="sw-name" data-i18n="Online">Online</span><span class="sw-hex">#2FD66F</span></div>
     </div></div>
     <div class="id-card"><h3 data-i18n="Tipografia">Tipografia</h3>
       <p class="tipo-ex"><small data-i18n="Nome / assinatura — Pacifico">Nome / assinatura — Pacifico</small><span style="font-family:Pacifico,cursive;font-size:34px;color:var(--magenta)">Sophia</span></p>
@@ -145,43 +143,6 @@
       <button class="btn-plan-buy green" data-plan="completo" data-i18n="Assinar no painel">Assinar no painel</button></div>
   </div>
   <div class="home-pay"><span class="home-pay-label" data-i18n="Nós aceitamos:">Nós aceitamos:</span><span>Pix</span><span data-i18n="Cartão de Crédito">Cartão de Crédito</span><span data-i18n="Cartão de Débito">Cartão de Débito</span><span data-i18n="Boleto">Boleto</span></div>
-</section>
-
-<section class="bloco" id="flow">
-  <h2 data-i18n="As telas e o fluxo do usuário">As telas e o fluxo do usuário</h2>
-  <p class="sub" data-i18n="Da página principal ao painel em quatro etapas — experimente o botão roxo “Painel de controle”: ele redireciona para a janela de escolha dos servidores do usuário autenticado (se você não estiver logado, autentica com o Discord antes), e só depois de escolher um servidor abre a janela do cliente. Convidar a Sophia é um fluxo separado, no botão rosa.">Da página principal ao painel em quatro etapas — experimente o botão roxo “Painel de controle”: ele redireciona para a janela de escolha dos servidores do usuário autenticado (se você não estiver logado, autentica com o Discord antes), e só depois de escolher um servidor abre a janela do cliente. Convidar a Sophia é um fluxo separado, no botão rosa.</p>
-  <div class="fluxo">
-    <div class="passo"><div class="num">1</div><b data-i18n="Página principal">Página principal</b><span data-i18n="Menu superior, mascote em destaque, funcionalidades e comandos.">Menu superior, mascote em destaque, funcionalidades e comandos.</span></div>
-    <div class="seta" aria-hidden="true">→</div>
-    <div class="passo"><div class="num">2</div><b data-i18n="Autorização no Discord">Autorização no Discord</b><span data-i18n="Tela real do Discord: nome/avatar, e-mail e servidores. Ao autorizar, nasce a sessão do portal com usuário, perfil e permissões.">Tela real do Discord: nome/avatar, e-mail e servidores. Ao autorizar, nasce a sessão do portal com usuário, perfil e permissões.</span></div>
-    <div class="seta" aria-hidden="true">→</div>
-    <div class="passo"><div class="num">3</div><b data-i18n="Escolher o servidor">Escolher o servidor</b><span data-i18n="Cards em duas colunas com ícone, papel, favorito e Configurar — e o banner da Casa da Sophia abre o onboarding da comunidade.">Cards em duas colunas com ícone, papel, favorito e Configurar — e o banner da Casa da Sophia abre o onboarding da comunidade.</span></div>
-    <div class="seta" aria-hidden="true">→</div>
-    <div class="passo"><div class="num">4</div><b data-i18n="Painel de controle">Painel de controle</b><span data-i18n="Só depois da escolha abre a janela do cliente: menu lateral do servidor (Visão geral, Comandos e Comunidade) e a funcionalidade à direita.">Só depois da escolha abre a janela do cliente: menu lateral do servidor (Visão geral, Comandos e Comunidade) e a funcionalidade à direita.</span></div>
-  </div>
-</section>
-
-<section class="bloco" id="trello-cards">
-  <h2 data-i18n="Cards sugeridos para o Trello">Cards sugeridos para o Trello</h2>
-  <p class="sub" data-i18n="Backlog inicial para desenvolver as telas — um card por tela/módulo, já com o escopo resumido.">Backlog inicial para desenvolver as telas — um card por tela/módulo, já com o escopo resumido.</p>
-  <div class="trello-cols">
-    <div class="tcol"><h3 data-i18n="🎨 Design / Identidade">🎨 Design / Identidade</h3>
-      <div class="tcard"><span class="tag design" data-i18n="Design">Design</span><br><span data-i18n="Identidade visual da Sophia">Identidade visual da Sophia</span><small data-i18n="Paleta, tipografia, mascote e poses por módulo">Paleta, tipografia, mascote e poses por módulo</small></div>
-      <div class="tcard"><span class="tag design" data-i18n="Design">Design</span><br><span data-i18n="Layout da página principal">Layout da página principal</span><small data-i18n="Hero ilustrado, menus, seções e responsivo">Hero ilustrado, menus, seções e responsivo</small></div>
-      <div class="tcard"><span class="tag design" data-i18n="Design">Design</span><br><span data-i18n="Layout do painel">Layout do painel</span><small data-i18n="Menu lateral esquerdo + área de conteúdo à direita">Menu lateral esquerdo + área de conteúdo à direita</small></div></div>
-    <div class="tcol"><h3 data-i18n="🖥️ Front-end">🖥️ Front-end</h3>
-      <div class="tcard"><span class="tag front" data-i18n="Front">Front</span><br><span data-i18n="Página principal com menus">Página principal com menus</span><small data-i18n="Hero, funcionalidades, comandos, rodapé">Hero, funcionalidades, comandos, rodapé</small></div>
-      <div class="tcard"><span class="tag front" data-i18n="Front">Front</span><br><span data-i18n="Tela de login / retorno do SSO">Tela de login / retorno do SSO</span><small data-i18n="Botão Discord, estados de erro e carregando">Botão Discord, estados de erro e carregando</small></div>
-      <div class="tcard"><span class="tag front" data-i18n="Front">Front</span><br><span data-i18n="Shell do painel">Shell do painel</span><small data-i18n="Sidebar, seletor de servidor, rotas por módulo">Sidebar, seletor de servidor, rotas por módulo</small></div>
-      <div class="tcard"><span class="tag front" data-i18n="Front">Front</span><br><span data-i18n="Onboarding da Casa da Sophia">Onboarding da Casa da Sophia</span><small data-i18n="Convite, conectar contas, preferências de notificação, regras e DM de boas-vindas">Convite, conectar contas, preferências de notificação, regras e DM de boas-vindas</small></div>
-      <div class="tcard"><span class="tag front" data-i18n="Front">Front</span><br><span data-i18n="Telas dos módulos">Telas dos módulos</span><small data-i18n="Visão geral, boas-vindas, moderação, notícias, comandos, níveis, automações, logs, configurações">Visão geral, boas-vindas, moderação, notícias, comandos, níveis, automações, logs, configurações</small></div>
-      <div class="tcard"><span class="tag front" data-i18n="Front">Front</span><br><span data-i18n="Premium para Servidores — valores atualizados">Premium para Servidores — valores atualizados</span><small data-i18n="Básico R$ 34,99/mês · Completo R$ 59,99/mês · anual -20% (12 × R$ 27,99 / 12 × R$ 47,99), no painel e na página principal">Básico R$ 34,99/mês · Completo R$ 59,99/mês · anual -20% (12 × R$ 27,99 / 12 × R$ 47,99), no painel e na página principal</small></div></div>
-    <div class="tcol"><h3 data-i18n="⚙️ Back-end / Bot">⚙️ Back-end / Bot</h3>
-      <div class="tcard"><span class="tag back" data-i18n="Back">Back</span><br><span data-i18n="Login SSO com Discord (OAuth2)">Login SSO com Discord (OAuth2)</span><small data-i18n="Scopes identify + guilds, sessão segura">Scopes identify + guilds, sessão segura</small></div>
-      <div class="tcard"><span class="tag back" data-i18n="Back">Back</span><br><span data-i18n="API de configurações por servidor">API de configurações por servidor</span><small data-i18n="CRUD dos módulos que o painel edita">CRUD dos módulos que o painel edita</small></div>
-      <div class="tcard"><span class="tag back" data-i18n="Back">Back</span><br><span data-i18n="Permissões e cargos">Permissões e cargos</span><small data-i18n="Só admins do servidor acessam o painel dele">Só admins do servidor acessam o painel dele</small></div>
-      <div class="tcard"><span class="tag back" data-i18n="Back">Back</span><br><span data-i18n="Integração Jornal MAB / redes">Integração Jornal MAB / redes</span><small data-i18n="Publicação automática de notícias no Discord">Publicação automática de notícias no Discord</small></div></div>
-  </div>
 </section>
 
 <div class="cta-final"><div class="cta-box">
@@ -217,7 +178,7 @@
 <div id="messageEditorModal" class="modal" hidden role="dialog" aria-modal="true" aria-labelledby="messageEditorTitle">
   <div class="modal-card modal-editor"><div id="messageEditorBody"></div></div>
 </div>
-<footer><span class="logo">Sophia<span class="star" aria-hidden="true">★</span></span><p data-i18n="Assistente geek da MAB Geek · Proposta de telas para discussão da equipe">Assistente geek da MAB Geek · Proposta de telas para discussão da equipe</p><p class="footer-build"><span>Sophia v0.8.14</span> <span id="buildCode">· build sophia-assistente-alpha-build-0.8.14</span></p></footer>
+<footer><span class="logo">Sophia<span class="star" aria-hidden="true">★</span></span><p data-i18n="Assistente geek da MAB Geek · Proposta de telas para discussão da equipe">Assistente geek da MAB Geek · Proposta de telas para discussão da equipe</p><p class="footer-build"><span>Sophia v0.8.15</span> <span id="buildCode">· build sophia-assistente-alpha-build-0.8.15</span></p></footer>
 <div id="toast" role="status" hidden></div>
 <script type="module" src="dist/app/app.js"></script>
 </body>

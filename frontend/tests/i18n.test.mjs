@@ -42,7 +42,7 @@ test("página inteira: toda chave data-i18n* do index.html existe em EN e ES", a
   const html = await readFile(new URL("../index.html", import.meta.url), "utf8");
   const keys = [...html.matchAll(/data-i18n(?:-aria|-placeholder|-alt|-content)?="([^"]+)"/g)]
     .map((m) => m[1].replaceAll("&amp;", "&").replaceAll("&quot;", '"'));
-  assert.ok(keys.length > 140, `${keys.length} chaves no index`);
+  assert.ok(keys.length > 90, `${keys.length} chaves no index`);
   for (const key of new Set(keys)) {
     assert.ok(key in EN, `EN sem: ${key}`);
     assert.ok(key in ES, `ES sem: ${key}`);
@@ -51,7 +51,6 @@ test("página inteira: toda chave data-i18n* do index.html existe em EN e ES", a
   assert.equal(translate("en-US", "Transforme seu servidor em um lugar fantástico"), "Turn your server into a fantastic place");
   assert.equal(translate("es-ES", "Moderação sem dor de cabeça"), "Moderación sin dolores de cabeza");
   assert.equal(translate("en-US", "Assinar no painel"), "Subscribe in the panel");
-  assert.equal(translate("es-ES", "Cards sugeridos para o Trello"), "Tarjetas sugeridas para Trello");
   assert.equal(translate("en-US", "Bora deixar o servidor incrível?"), "Let's make the server amazing?");
   assert.match(translate("es-ES", "Assistente geek da MAB Geek · Proposta de telas para discussão da equipe"), /Asistente geek/);
   // cards de comandos dinâmicos da home também traduzem
