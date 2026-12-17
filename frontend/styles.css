@@ -247,16 +247,32 @@ body.dark .editor-error{color:#fca5a5}
 
 /* Hero de referência aprovado (imagem da Rebeca, 2026-12-16): topo e hero
    escuros roxos, mascote em card à esquerda, nome em script ciano. */
-.topbar{background:linear-gradient(90deg,#17063d,#24075c 55%,#1b0648);box-shadow:none;padding:10px 4vw;gap:18px}
-.brand-name{font-family:Pacifico,"Baloo 2",cursive;font-size:30px;font-weight:400;background:none;color:#fff;-webkit-text-fill-color:#fff}
-.brand-star{color:#ffb020;font-size:14px;margin-left:-6px;align-self:flex-start}
-.topmenu{gap:2px;flex-wrap:wrap;justify-content:center}
-.topmenu button{color:#fff;text-transform:uppercase;font-size:13px;letter-spacing:.04em;padding:8px 10px;border-radius:8px}
-.topmenu button.active,.topmenu button:hover{background:rgba(255,255,255,.14);color:#fff}
-.top-actions select{background:transparent;color:#fff;border:1px solid rgba(255,255,255,.45);border-radius:10px;padding:9px 10px;font:inherit;font-weight:800}
+/* Topo exato do print da Rebeca (1874×71): conteúdo de 1340px centrado,
+   marca script branca + estrela, menu maiúsculo e ações à direita. */
+.topbar{height:71px;min-height:71px;background:#170642;box-shadow:none;backdrop-filter:none;
+ padding:0 max(24px,calc((100vw - 1340px)/2));gap:34px;flex-wrap:nowrap}
+.brand{gap:3px;flex:none;line-height:1}
+.brand-name{font-family:Pacifico,"Baloo 2",cursive;font-size:31px;font-weight:400;background:none;color:#fff;-webkit-text-fill-color:#fff}
+.brand-star{color:#ffc93c;font-size:15px;margin-left:1px;align-self:flex-start;margin-top:2px}
+.topmenu{gap:18px;flex-wrap:nowrap;justify-content:flex-start;margin-left:0}
+.topmenu button{color:#fff;text-transform:uppercase;font-family:"Baloo 2",Nunito,sans-serif;
+ font-size:14.5px;font-weight:700;letter-spacing:.01em;padding:6px 0;border-radius:0;white-space:nowrap}
+.topmenu button.active,.topmenu button:hover{background:none;color:#fff}
+.top-actions{gap:8px;margin-left:auto;flex:none}
+.top-actions select{appearance:none;-webkit-appearance:none;height:44px;background-color:rgba(255,255,255,.06);color:#fff;
+ border:1px solid rgba(255,255,255,.28);border-radius:10px;padding:0 34px 0 16px;font:inherit;font-size:14px;font-weight:800;
+ background-image:linear-gradient(45deg,transparent 50%,#fff 50%),linear-gradient(135deg,#fff 50%,transparent 50%);
+ background-position:calc(100% - 19px) 19px,calc(100% - 14px) 19px;background-size:5px 5px;background-repeat:no-repeat}
 .top-actions select option{color:#241047}
-#themeBtn{background:transparent;color:#fff;border:1px solid rgba(255,255,255,.45);border-radius:10px;box-shadow:none}
-#loginBtn{background:#5865f2;color:#fff;border-radius:10px;box-shadow:none}
+#themeBtn{height:44px;display:inline-flex;align-items:center;gap:8px;background:rgba(255,255,255,.06);color:#fff;
+ border:1px solid rgba(255,255,255,.28);border-radius:10px;box-shadow:none;padding:0 16px;font-size:14px}
+.theme-icon{font-size:18px;line-height:1}
+#loginBtn{height:44px;display:inline-flex;align-items:center;gap:9px;background:#5865f2;color:#fff;border-radius:10px;
+ box-shadow:0 4px 0 #3c45b8;padding:0 20px;font-size:15px;white-space:nowrap}
+.discord-icon{width:22px;height:22px;flex:none}
+#logoutBtn{height:44px;border-radius:10px}
+@media(max-width:1400px){.topbar{gap:22px}.topmenu{gap:13px}.topmenu button{font-size:13.5px}}
+@media(max-width:1180px){.topmenu{display:none}.topbar{padding:0 20px}}
 .hero{grid-template-columns:minmax(300px,460px) 1fr;gap:4vw;padding:44px 9vw 64px;color:#fff;border-radius:0;background:
  radial-gradient(560px 380px at 88% 8%,rgba(255,66,170,.5),transparent 65%),
  radial-gradient(520px 420px at 4% 96%,rgba(0,180,255,.4),transparent 65%),
