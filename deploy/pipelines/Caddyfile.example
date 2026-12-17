@@ -23,3 +23,62 @@ dash.sophia.com.br {
 # homologacao.sophia.com.br {
 # 	reverse_proxy 127.0.0.1:8102
 # }
+
+# Gateway atual por portas (ALB sophia-gateway -> Caddy na EC2), sem dominio:
+#   desenvolvimento :8082 (local :8111) -> front estatico + painel 127.0.0.1:8101
+#   homologacao     :8081 e :80 (local :8112) -> front estatico + painel 127.0.0.1:8102
+#   teste           :8080 (local :8113) -> front estatico + painel 127.0.0.1:8103
+# O front e servido pelo Caddy (root /opt/sophia/frontend-<ambiente>/frontend);
+# /api/*, /auth/* e /healthz vao para o painel do ambiente. E o /auth/* na
+# mesma porta do front que recebe o callback OAuth do Discord (ex.: em DEV,
+# DISCORD_REDIRECT_URI=http://<gateway>:8082/auth/discord/callback).
+# Blocos de referencia do gateway (descomentar so no Caddyfile do gateway,
+# nunca no de producao sem autenticacao/allowlist):
+# :8082, :8111 {
+#     root * /opt/sophia/frontend-development/frontend
+#     encode gzip
+#     @api path /api/* /auth/* /healthz
+#     handle @api {
+#         reverse_proxy 127.0.0.1:8101
+#     }
+#     @asset path /dist/* /assets/* *.js *.css *.png *.jpg *.jpeg *.gif *.svg *.ico *.webp *.woff *.woff2 *.map
+#     handle @asset {
+#         file_server
+#     }
+#     handle {
+#         try_files {path} /index.html
+#         file_server
+#     }
+# }
+# :80, :8081, :8112 {
+#     root * /opt/sophia/frontend-homologation/frontend
+#     encode gzip
+#     @api path /api/* /auth/* /healthz
+#     handle @api {
+#         reverse_proxy 127.0.0.1:8102
+#     }
+#     @asset path /dist/* /assets/* *.js *.css *.png *.jpg *.jpeg *.gif *.svg *.ico *.webp *.woff *.woff2 *.map
+#     handle @asset {
+#         file_server
+#     }
+#     handle {
+#         try_files {path} /index.html
+#         file_server
+#     }
+# }
+# :8080, :8113 {
+#     root * /opt/sophia/frontend-test/frontend
+#     encode gzip
+#     @api path /api/* /auth/* /healthz
+#     handle @api {
+#         reverse_proxy 127.0.0.1:8103
+#     }
+#     @asset path /dist/* /assets/* *.js *.css *.png *.jpg *.jpeg *.gif *.svg *.ico *.webp *.woff *.woff2 *.map
+#     handle @asset {
+#         file_server
+#     }
+#     handle {
+#         try_files {path} /index.html
+#         file_server
+#     }
+# }
