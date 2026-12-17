@@ -101,10 +101,10 @@ test("hero desktop: Convidar/Saiba/Painel e chips na mesma linha, botões funcio
 test("comandos na escala do protótipo: container, busca e cards grandes", async () => {
   const { readFile } = await import("node:fs/promises");
   const css = await readFile(new URL("../styles.css", import.meta.url), "utf8");
-  assert.match(css, /section#commands\{max-width:1680px\}/);
+  assert.match(css, /section#commands\{max-width:1120px\}/);
   assert.match(css, /\.cmd-tools input\{[^}]*font-size:18px;padding:16px 22px[^}]*width:min\(640px,100%\)/);
-  assert.match(css, /\.cmd-grid\{[^}]*minmax\(min\(340px,100%\),1fr\)\);gap:20px/);
-  assert.match(css, /\.cmd-card\{[^}]*border-radius:22px;padding:24px 26px/);
+  assert.match(css, /\.cmd-grid\{[^}]*minmax\(min\(240px,100%\),1fr\)\);gap:14px/);
+  assert.match(css, /\.cmd-card\{[^}]*border-radius:18px;padding:16px 18px/);
   assert.match(css, /\.cmd-card code\{[^}]*font-size:19px/);
   assert.match(css, /\.cmd-card p\{[^}]*font-size:17px;line-height:1\.55/);
   assert.match(css, /\.cmd-cat\{font-size:13px/);

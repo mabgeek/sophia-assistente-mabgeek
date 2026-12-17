@@ -19,8 +19,8 @@ test("identidade aprovada usa artes versionadas, sem emoji coruja no hero/marca"
 test("rodapé público só com versão semântica e build da pipeline, sem dado interno", async () => {
   const html = await readFile(new URL("../index.html", import.meta.url), "utf8");
   const pkg = JSON.parse(await readFile(new URL("../package.json", import.meta.url), "utf8"));
-  assert.equal(pkg.version, "0.8.11");
-  assert.match(html, /Sophia v0\.8\.11/);
+  assert.equal(pkg.version, "0.8.12");
+  assert.match(html, /Sophia v0\.8\.12/);
   assert.match(html, /name="sophia-build"/);
   assert.doesNotMatch(html, /patch notes|run id|pipeline|develop|PR nº|gateway|homologa|dados internos/i);
 });
@@ -60,7 +60,7 @@ test("topo igual ao protótipo: marca, menu, ações e espaçamento", async () =
   assert.ok(html.indexOf('data-i18n="Entrar com Discord"') > html.indexOf('data-i18n="Tema"'));
   assert.match(html, /viewBox="0 0 24 18"/); assert.doesNotMatch(html, /💬 <span data-i18n="Entrar/);
   assert.match(css, /\.topnav\{position:sticky;top:0;z-index:40;background:#1b0f4a/);
-  assert.match(css, /\.topnav-in\{width:min\(1024px,100%\);min-height:66px[^}]*padding:0 8px;flex-wrap:nowrap/);
+  assert.match(css, /\.topnav-in\{width:min\(1240px,100%\);min-height:66px[^}]*padding:0 8px;flex-wrap:nowrap/);
   assert.match(css, /\.logo\{font-family:Pacifico,cursive;font-size:23px/);
   assert.match(css, /\.navlinks button\{[^}]*font-size:11\.5px[^}]*text-transform:uppercase[^}]*padding:8px 6px/);
   // sem pill no INÍCIO, PT-BR com chevron, Sair escondido deslogado
@@ -80,11 +80,11 @@ test("0.8.8 fiel ao protótipo: medidas, cores claras e artes exatas sem crop", 
   assert.match(css, /body\.dark #homeView\{background:#17102e;color:#f3efff\}/);
   assert.match(css, /body\.dark \.cmd-card,body\.dark \.id-card,body\.dark \.passo,body\.dark \.tcard\{background:#241a4d;border-color:#3d2f73/);
   assert.match(css, /body\.dark \.wave path\{fill:#17102e\}/);
-  assert.match(css, /section\.bloco\{max-width:1520px;margin:0 auto;padding:72px 40px 16px/);
-  assert.match(css, /\.bloco h2\{font-size:clamp\(30px,3\.2vw,52px\);color:var\(--violet-d\);text-align:center/);
-  assert.match(css, /\.hero-in\{[^}]*max-width:1680px[^}]*grid-template-columns:minmax\(420px,480px\) 1fr;gap:56px[^}]*padding:48px 40px 64px/);
-  assert.match(css, /\.feature\{display:grid;grid-template-columns:1fr 1fr;gap:64px;align-items:center;padding:48px 0/);
-  assert.match(css, /\.cmd-grid\{[^}]*repeat\(auto-fill,minmax\(min\(340px,100%\),1fr\)\);gap:20px/);
+  assert.match(css, /section\.bloco\{max-width:1120px;margin:0 auto;padding:56px 20px 10px/);
+  assert.match(css, /\.bloco h2\{font-size:clamp\(30px,4\.4vw,44px\);color:var\(--violet-d\);text-align:center/);
+  assert.match(css, /\.hero-in\{[^}]*max-width:1240px[^}]*grid-template-columns:minmax\(300px,460px\) 1fr;gap:24px[^}]*padding:34px 20px 0/);
+  assert.match(css, /\.feature\{display:grid;grid-template-columns:1fr 1fr;gap:36px;align-items:center;padding:38px 0/);
+  assert.match(css, /\.cmd-grid\{[^}]*repeat\(auto-fill,minmax\(min\(240px,100%\),1fr\)\);gap:14px/);
   assert.match(css, /\.plan-grid\{[^}]*max-width:1080px/);
   assert.match(css, /\.passo\{[^}]*width:300px/);
   assert.match(css, /\.cta-box\{background:linear-gradient\(135deg,var\(--violet\),var\(--magenta\)\);border-radius:30px[^}]*padding:48px 24px/);
@@ -95,7 +95,7 @@ test("0.8.8 fiel ao protótipo: medidas, cores claras e artes exatas sem crop", 
     assert.ok(html.includes(`assets/${name}`), name);
   }
   assert.doesNotMatch(html, /sophia-hero-referencia/);
-  assert.match(css, /\.hero-art img\{width:100%;height:auto;aspect-ratio:23\/38;object-fit:cover;object-position:center top/);
+  assert.match(css, /\.hero-art img\{width:100%;height:min\(640px,78vh\);object-fit:cover;object-position:center top;border-radius:28px 28px 0 0/);
   assert.match(css, /\.f-art img\{[^}]*aspect-ratio:1;object-fit:contain/);
   assert.doesNotMatch(css.slice(css.indexOf(".f-art img")), /\.f-art img\{[^}]*object-fit:cover/);
   // badges e onda do hero, ordem das seções do protótipo

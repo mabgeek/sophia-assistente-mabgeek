@@ -86,6 +86,10 @@ cliente existente), testes em `tests/test_patch_notes.py`.
 
 ## Não lançado (`develop`)
 
+### 2026-12-17 — Index na escala do protótipo (0.8.12)
+
+- Topo/hero 1240px, seções 1120px, arte do hero rente à base e comandos compactos, como no protótipo aprovado.
+
 ### 2026-12-17 — Topo fiel ao protótipo e botões funcionando (0.8.11)
 
 - Topo na escala do protótipo, sem pill no INÍCIO, PT-BR com chevron, Tema com sol e sem Sair deslogado; menu, idioma, tema e Entrar respondem ao clique.
