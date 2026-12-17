@@ -86,6 +86,10 @@ cliente existente), testes em `tests/test_patch_notes.py`.
 
 ## Não lançado (`develop`)
 
+### 2026-12-17 — Visual do DEV corrigido (0.8.14)
+
+- Selo do hero sem esticar, painel não aparece mais na página pública, paleta de cores legível sem corte, mensagens em inglês/espanhol sem resíduo em português e demonstração só pelo link explícito `?demo=1`.
+
 ### 2026-12-17 — Botões do painel corrigidos (0.8.13)
 
 - Salvar alterações e toggles da Visão geral funcionando, auditoria real com busca/filtro/exportar e controles sem back-end desabilitados com motivo, sem botão morto.

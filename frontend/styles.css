@@ -514,3 +514,21 @@ body.light .demo-banner{background:var(--violet-d);color:#fff}
 @media(max-width:1100px){.topnav-in{width:100%}}
 @media(max-width:900px){
  .topnav-in{flex-wrap:wrap;padding-block:6px}.overview-stats{grid-template-columns:1fr 1fr}}
+/* ===== 0.8.14: divergências do DEV (selo, painel, paleta) =====
+   [hidden] global: #panelView{display:grid} e .user-chip{display:inline-flex}
+   sobrescreviam o hidden e vazavam o painel na página pública.
+   Selo do hero: a regra antiga .b2{top:16%} somava com bottom:28px e
+   esticava o selo na vertical; b1/b2 agora têm um lado só.
+   Paleta: .swatch era flex em linha (nome, <br> e hex lado a lado) e
+   cortava o texto; agora coluna com nome sobre o hex. */
+[hidden]{display:none!important}
+.badge-float{width:max-content;max-width:calc(100% - 16px);white-space:nowrap;line-height:1}
+.badge-float.b1{top:26px;bottom:auto;left:-14px}
+.badge-float.b2{top:auto;bottom:28px;right:-16px}
+.dot-live{flex:0 0 auto}
+.swatches{grid-template-columns:repeat(3,minmax(0,1fr))}
+.swatch{flex-direction:column;align-items:flex-start;justify-content:flex-end;min-width:0;min-height:72px;height:auto;line-height:1.3;overflow-wrap:anywhere}
+@media(max-width:900px){
+ .badge-float.b1{left:6px}
+ .badge-float.b2{right:6px;bottom:20px}
+}

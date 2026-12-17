@@ -9,9 +9,9 @@
  *
  * Integração real pelo contrato de docs/backend-frontend.md (bootstrap,
  * módulos por guild_id, estado/breadcrumb no servidor, CSRF nas escritas).
- * Sem back-end alcançável (hospedagem estática do protótipo), entra em
- * modo demonstração sinalizado, com dados de exemplo só em memória —
- * nada de sessão/estado/formulário em localStorage/sessionStorage.
+ * Sem back-end alcançável, página pública somente leitura; demonstração
+ * só com ?demo=1 explícito, dados de exemplo só em memória — nada de
+ * sessão/estado/formulário em armazenamento local do navegador.
  */
 
 import {
@@ -437,21 +437,13 @@ function openLoginUnavailableModal(scopes: readonly string[]): void {
     <h2 id="authTitle">🦉 ${t("Entrar com Discord em configuração")}</h2>
     <article class="card">
       <p>${t("O login com o Discord ainda está sendo configurado neste ambiente, então não vamos te redirecionar agora.")}</p>
-      <p><small>${t("Enquanto isso, você pode conhecer o Painel de controle na demonstração sinalizada, sem acesso real ao Discord e sem nenhum dado seu.")}</small></p>
+      <p><small>${t("Tente novamente em instantes; nenhum dado seu foi acessado.")}</small></p>
     </article>
     <div class="onboarding-actions">
       <button class="btn btn-ghost" id="authUnavailableClose">${t("Fechar")}</button>
-      <button class="btn btn-discord" id="authUnavailableDemo">${t("Abrir demonstração")}</button>
     </div>`;
   openModal("#authModal");
   $("#authUnavailableClose").addEventListener("click", () => closeModal("#authModal"));
-  $("#authUnavailableDemo").addEventListener("click", () => {
-    state.mode = "demo";
-    state.guilds = DEMO_GUILDS;
-    state.readOnly = false;
-    refreshAuthChrome();
-    openAuthModal(scopes);
-  });
 }
 
 /**
@@ -644,7 +636,7 @@ async function toggleFavorite(guildId: string): Promise<void> {
 async function enterGuild(guildId: string): Promise<void> {
   const guild = state.guilds.find((g) => g.id === guildId);
   if (!guild?.sophia_present) {
-    toast("A Sophia ainda não está neste servidor — convide-a primeiro.");
+    toast(t("A Sophia ainda não está neste servidor — convide-a primeiro."));
     return;
   }
   state.selectedGuildId = guildId;
@@ -688,14 +680,14 @@ function handleApiError(error: unknown, fallback: string): void {
     if (error.status === 401) {
       // Sessão perdida: limpar perfil/permissões/CSRF e exigir a jornada.
       clearSession("public");
-      toast("Sessão encerrada. Alterações não salvas foram descartadas; entre de novo com o Discord.");
+      toast(t("Sessão encerrada. Alterações não salvas foram descartadas; entre de novo com o Discord."));
       return;
     }
     if (error.status === 403) state.readOnly = true;
     toast(error.message);
     return;
   }
-  toast(fallback);
+  toast(t(fallback));
 }
 
 /* ---------------- Painel: menu lateral + módulo à direita ---------------- */
@@ -1318,10 +1310,10 @@ function bindExtra(id: string): void {
   }));
   document.querySelectorAll<HTMLElement>("[data-suggestion-status]").forEach((b)=>b.addEventListener("click",()=>{
     const x=state.demo.suggestions[Number(b.dataset.suggestionStatus)]; if(x) x.status="Aprovada";
-    toast("Sugestão aprovada (demonstração) 💡"); openExtra(id, EXTRA_LABELS[id] ?? id);
+    toast(t("Sugestão aprovada (demonstração) 💡")); openExtra(id, EXTRA_LABELS[id] ?? id);
   }));
   document.querySelector("#createSuggestion")?.addEventListener("click",()=>{
-    const title=$<HTMLInputElement>("#suggestionTitle").value.trim(); if(!title){toast("Escreva a sugestão.");return;}
+    const title=$<HTMLInputElement>("#suggestionTitle").value.trim(); if(!title){toast(t("Escreva a sugestão."));return;}
     state.demo.suggestions.unshift({title,author:currentIdentity().handle,votes:0,voted:false,status:"Em análise"});
     openExtra(id, EXTRA_LABELS[id] ?? id);
   });
@@ -1333,14 +1325,14 @@ function bindExtra(id: string): void {
   document.querySelector("#createPoll")?.addEventListener("click",()=>{
     const q=$<HTMLInputElement>("#pollQuestion").value.trim();
     const opts=$<HTMLTextAreaElement>("#pollOptions").value.split("\n").map(x=>x.trim()).filter(Boolean);
-    if(!q||opts.length<2){toast("Pergunta e ao menos 2 opções.");return;}
+    if(!q||opts.length<2){toast(t("Pergunta e ao menos 2 opções."));return;}
     state.demo.polls=[{question:q,ends:$<HTMLSelectElement>("#pollEnds").value,voted:null,options:opts.map(label=>({label,votes:0}))}];
     openExtra(id, EXTRA_LABELS[id] ?? id);
   });
   document.querySelector("#createReminder")?.addEventListener("click",()=>{
     const title=$<HTMLInputElement>("#reminderTitle").value.trim();
     const when=$<HTMLInputElement>("#reminderWhen").value.trim();
-    if(!validReminder(title,when)){toast("Título e data AAAA-MM-DD HH:MM.");return;}
+    if(!validReminder(title,when)){toast(t("Título e data AAAA-MM-DD HH:MM."));return;}
     state.demo.reminders.push({title,when,channel:$<HTMLSelectElement>("#reminderChannel").value,kind:$<HTMLSelectElement>("#reminderKind").value});
     openExtra(id, EXTRA_LABELS[id] ?? id);
   });
@@ -1389,14 +1381,14 @@ function bindExtra(id: string): void {
     if (id === "layout-perfil") state.demo.profile.layout = value;
     if (id === "background-perfil") state.demo.profile.background = value;
     if (id === "predefinicoes-perfil") state.demo.profile.preset = value;
-    toast("Perfil atualizado (demonstração) ✅");
+    toast(t("Perfil atualizado (demonstração) ✅"));
     openExtra(id, EXTRA_LABELS[id] ?? id);
   });
   document.querySelector("#shipCalc")?.addEventListener("click", () => {
     const a = $<HTMLInputElement>("#shipA").value.trim();
     const b = $<HTMLInputElement>("#shipB").value.trim();
     const raw = $<HTMLInputElement>("#shipValue").value.trim();
-    if (!a || !b) { toast("Informe as duas pessoas."); return; }
+    if (!a || !b) { toast(t("Informe as duas pessoas.")); return; }
     const key = [a.toLowerCase(), b.toLowerCase()].sort().join("+");
     if (raw) state.demo.shipOverrides[key] = Number(raw);
     $("#shipResult").textContent = `${shipScore(a, b, state.demo.shipOverrides)}% 💞`;
@@ -1411,7 +1403,7 @@ function bindExtra(id: string): void {
   document.querySelector("#apiKeyCreate")?.addEventListener("click", () => {
     const name = $<HTMLInputElement>("#apiKeyName").value.trim() || "minha-chave";
     state.demo.apiKeys.push({ name, masked: "sophia_demo_••••••••" });
-    toast("Chave de demonstração gerada 🔑");
+    toast(t("Chave de demonstração gerada 🔑"));
     openExtra(id, EXTRA_LABELS[id] ?? id);
   });
   document.querySelector("#cmdSearch")?.addEventListener("input", (e) => {
@@ -1506,7 +1498,7 @@ function bindExtra(id: string): void {
   document.querySelectorAll<HTMLElement>("[data-custom-delete]").forEach((btn) => {
     btn.addEventListener("click", () => {
       state.demo.customCommands.splice(Number(btn.dataset.customDelete), 1);
-      toast("Comando excluído (demonstração) 🗑️");
+      toast(t("Comando excluído (demonstração) 🗑️"));
       openExtra(id, EXTRA_LABELS[id] ?? id);
     });
   });
@@ -1517,7 +1509,7 @@ function bindExtra(id: string): void {
       $<HTMLInputElement>("#customName").value = cmd.name;
       $<HTMLTextAreaElement>("#customReply").value = cmd.reply;
       state.demo.customCommands.splice(Number(btn.dataset.customEdit), 1);
-      toast("Editando comando: salve para aplicar (demonstração).");
+      toast(t("Editando comando: salve para aplicar (demonstração)."));
     });
   });
   document.querySelector("#levelMessage")?.addEventListener("input", (e) => {
@@ -1527,7 +1519,7 @@ function bindExtra(id: string): void {
   });
   document.querySelector("#saveLevelMessage")?.addEventListener("click", () => {
     state.demo.levelMessage = $<HTMLInputElement>("#levelMessage").value;
-    toast("Mensagem de nível salva (demonstração) ✅");
+    toast(t("Mensagem de nível salva (demonstração) ✅"));
   });
   document.querySelector("#xpResetConfirm")?.addEventListener("input", (e) => {
     $<HTMLButtonElement>("#xpReset").disabled =
@@ -1535,7 +1527,7 @@ function bindExtra(id: string): void {
   });
   document.querySelector("#xpReset")?.addEventListener("click", () => {
     state.demo.xpResetDone = true;
-    toast("XP resetado (demonstração) 🌟");
+    toast(t("XP resetado (demonstração) 🌟"));
     openExtra(id, EXTRA_LABELS[id] ?? id);
   });
   const socialPreview = () => {
@@ -1557,7 +1549,7 @@ function bindExtra(id: string): void {
   });
   document.querySelector("#addSocial")?.addEventListener("click", () => {
     const account = $<HTMLInputElement>("#socialAccount").value.trim();
-    if (!account) { toast("Informe a conta."); return; }
+    if (!account) { toast(t("Informe a conta.")); return; }
     state.demo.socialAlerts.push({
       platform: $<HTMLSelectElement>("#socialPlatform").value,
       account,
@@ -1565,14 +1557,14 @@ function bindExtra(id: string): void {
       message: $<HTMLInputElement>("#socialMessage").value,
       on: true,
     });
-    toast("Conta adicionada (demonstração) 📣");
+    toast(t("Conta adicionada (demonstração) 📣"));
     openExtra(id, EXTRA_LABELS[id] ?? id);
   });
   document.querySelectorAll<HTMLElement>("[data-trinket]").forEach((btn) => {
     btn.addEventListener("click", () => {
       const item = state.demo.trinkets[Number(btn.dataset.trinket)];
       if (!item || item.owned) return;
-      if (state.demo.dreams < item.price) { toast("Sonhos insuficientes 💭"); return; }
+      if (state.demo.dreams < item.price) { toast(t("Sonhos insuficientes 💭")); return; }
       state.demo.dreams -= item.price;
       item.owned = true;
       toast(`${item.name} comprado com Sonhos (demonstração) 🧸`);
@@ -1583,25 +1575,25 @@ function bindExtra(id: string): void {
     if (state.demo.lootClaimed) return;
     state.demo.lootClaimed = true;
     state.demo.stars += 150;
-    toast("+150 Estrelas do baú ⭐ (demonstração)");
+    toast(t("+150 Estrelas do baú ⭐ (demonstração)"));
     openExtra(id, EXTRA_LABELS[id] ?? id);
   });
   document.querySelector("#savePrefix")?.addEventListener("click", () => {
     const value = $<HTMLInputElement>("#prefixInput").value.trim();
-    if (!value) { toast("Informe um prefixo."); return; }
+    if (!value) { toast(t("Informe um prefixo.")); return; }
     state.demo.prefix = value;
-    toast("Prefixo salvo (demonstração) ✅");
+    toast(t("Prefixo salvo (demonstração) ✅"));
     openExtra(id, EXTRA_LABELS[id] ?? id);
   });
   document.querySelector("#createCustom")?.addEventListener("click", () => {
     const name = $<HTMLInputElement>("#customName").value.trim().replace(/^\//, "");
     const reply = $<HTMLTextAreaElement>("#customReply").value.trim();
-    if (!name || !reply) { toast("Informe nome e resposta do comando."); return; }
+    if (!name || !reply) { toast(t("Informe nome e resposta do comando.")); return; }
     if (!withinPlanLimit(state.demo.customCommands.length, PLAN_LIMITS.gratis.customCommands)) {
-      toast("Limite do plano Grátis atingido."); return;
+      toast(t("Limite do plano Grátis atingido.")); return;
     }
     state.demo.customCommands.unshift({ name, reply });
-    toast("Comando criado (demonstração) ✅");
+    toast(t("Comando criado (demonstração) ✅"));
     openExtra(id, EXTRA_LABELS[id] ?? id);
   });
   document.querySelector("#saveCounter")?.addEventListener("click", () => {
@@ -1609,7 +1601,7 @@ function bindExtra(id: string): void {
       channel: $<HTMLInputElement>("#counterChannel").value.trim() || "#contador",
       template: $<HTMLInputElement>("#counterTemplate").value.trim() || "👥 Somos {total} membros!",
     };
-    toast("Contador salvo (demonstração) ✅");
+    toast(t("Contador salvo (demonstração) ✅"));
     openExtra(id, EXTRA_LABELS[id] ?? id);
   });
 }
@@ -2064,11 +2056,11 @@ function bindPremium(rerender: () => void): void {
   });
   $("#activateKey")?.addEventListener("click", () => {
     const key = $<HTMLInputElement>("#premiumKey").value.trim();
-    if (!key) { toast("Informe a chave Premium."); return; }
+    if (!key) { toast(t("Informe a chave Premium.")); return; }
     const until = new Date(Date.now() + 30 * 86400000).toLocaleDateString(currentLocale);
     const el = $("#keyStatus");
     if (el) el.innerHTML = `✅ ${t("Premium Completo ativo até")} <strong>${esc(until)}</strong> (${t("demonstração")})`;
-    toast("Chave ativada (demonstração) 🔑");
+    toast(t("Chave ativada (demonstração) 🔑"));
   });
   $("#badgeText")?.addEventListener("input", (e) => {
     const el = $("#badgePreview");
@@ -3437,14 +3429,14 @@ function demoView(moduleId: ModuleId): string {
 function bindDemo(moduleId: ModuleId): void {
   document.querySelector("#applyPunishment")?.addEventListener("click", () => {
     const member = $<HTMLInputElement>("#punishMember").value.trim();
-    if (!member) { toast("Informe o membro."); return; }
+    if (!member) { toast(t("Informe o membro.")); return; }
     state.demo.punishments.unshift({
       member,
       type: $<HTMLSelectElement>("#punishType").value,
       reason: $<HTMLSelectElement>("#punishReason").value,
       when: "agora",
     });
-    toast("Punição registrada (demonstração) ⚠️");
+    toast(t("Punição registrada (demonstração) ⚠️"));
     void openModule("moderacao");
   });
   document.querySelector("#addReason")?.addEventListener("click", () => {
@@ -3588,10 +3580,10 @@ function bindDemo(moduleId: ModuleId): void {
   if (moduleId === "suporte") {
     $("#addTicket").addEventListener("click", () => {
       const title = $<HTMLInputElement>("#ticketTitle").value.trim();
-      if (!title) { toast("Escreva o assunto do ticket."); return; }
+      if (!title) { toast(t("Escreva o assunto do ticket.")); return; }
       state.demo.tickets.unshift({ title, status: "Aberto" });
       void openModule("suporte");
-      toast("Ticket aberto 🎟️");
+      toast(t("Ticket aberto 🎟️"));
     });
   }
   if (moduleId === "conteudo") {
@@ -3676,9 +3668,13 @@ function applyLocale(locale: LocalePreference): void {
 }
 
 async function savePreferences(update: { theme?: ThemePreference; locale?: LocalePreference }): Promise<void> {
+  // Contrato: preferências persistem em PUT /api/frontend/state, que exige
+  // sessão + CSRF. Público/demo não persistem (nada em localStorage, regra
+  // do Dohko); logado, o bootstrap reaplica tema/idioma salvos.
   if (state.mode !== "auth") return;
   try {
-    await api.saveState(update);
+    const saved = await api.saveState(update);
+    if (state.bootstrap) state.bootstrap.preferences = saved.preferences;
   } catch (error) {
     handleApiError(error, "Não foi possível salvar a preferência.");
   }
@@ -3855,24 +3851,25 @@ async function init(): Promise<void> {
       // Back-end presente, sem sessão: página pública + login (não é demo).
       // O corpo do 401 pode sinalizar auth.configured; sem sinal, o
       // login fica fail-closed (modal amigável, sem redirect inválido).
-      const payload = error.payload as { auth?: typeof state.authConfig } | null;
+      const payload = error.payload as {
+        auth?: typeof state.authConfig;
+        preferences?: { theme?: ThemePreference; locale?: LocalePreference };
+      } | null;
       state.authConfig = payload?.auth ?? null;
+      if (payload?.preferences?.theme) applyTheme(payload.preferences.theme);
+      if (payload?.preferences?.locale) applyLocale(payload.preferences.locale);
       state.mode = "public";
       state.readOnly = true;
       showHome();
       return;
     }
-    if (error instanceof ApiError && error.status !== 404) {
-      state.mode = "public";
-      state.readOnly = true;
-      showHome();
-      toast("A Sophia está indisponível no momento. Tente de novo em instantes.");
-      return;
-    }
-    // Sem back-end alcançável (protótipo estático): demonstração sinalizada.
-    state.mode = "demo";
-    state.guilds = DEMO_GUILDS;
+    // Sem back-end alcançável (404/rede): página pública somente leitura.
+    // Demonstração só com ?demo=1 explícito — nunca vazar painel demo
+    // para o público por falha/ausência da API.
+    state.mode = "public";
+    state.readOnly = true;
     showHome();
+    toast(t("A Sophia está indisponível no momento. Tente de novo em instantes."));
   }
 }
 
