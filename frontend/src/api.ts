@@ -124,6 +124,8 @@ export interface FrontendBootstrap {
   user: SsoUser;
   csrf_token: string;
   auth: {
+    /** Back-end confirma OAuth configurado; sem isso o front não redireciona. */
+    configured?: boolean;
     login_url: string;
     logout_url: string;
     scopes: string[];
@@ -268,11 +270,14 @@ export function modulePath(guildId: string, moduleId: ModuleId): string {
 /** Erro HTTP da API (`{ "error": "<mensagem pt-BR>" }`). */
 export class ApiError extends Error {
   readonly status: number;
+  /** Corpo JSON do erro (ex.: auth.configured no 401 do bootstrap). */
+  readonly payload: unknown;
 
-  constructor(status: number, message: string) {
+  constructor(status: number, message: string, payload: unknown = null) {
     super(message);
     this.name = "ApiError";
     this.status = status;
+    this.payload = payload;
   }
 
   /** 401/403: sem sessão ou sem permissão — front somente leitura. */
@@ -330,7 +335,7 @@ export class SophiaApi {
           ? (payload as { error: string }).error
           : `Erro ${response.status} ao falar com a Sophia.`;
       if (response.status === 401) this.csrfToken = null;
-      throw new ApiError(response.status, message);
+      throw new ApiError(response.status, message, payload);
     }
     return payload as T;
   }
