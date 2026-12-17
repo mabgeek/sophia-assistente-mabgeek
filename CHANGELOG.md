@@ -1,5 +1,7 @@
 # Changelog — Sophia — Assistente Mab Geek
 
+- Front-end 0.8.18 (PATCH): chip “Painel de controle” da seção de customização abre o Painel de controle (SSO do Discord se deslogado → escolha de servidor) em vez de buscar o termo nos comandos e cair em resultado vazio; rodapé público sem texto interno de proposta, com o slogan da Sophia.
+
 - Front-end 0.8.17 (PATCH): novas seções originais de funcionalidades (diversão, XP/cargos, alertas de criadores, customização e comunidade) na identidade da Sophia, com chips clicáveis e i18n PT/EN/ES; seção Identidade visual e item de menu removidos da página pública.
 - Front-end 0.8.16 (PATCH): auditoria de todos os botões; chips do hero/features, cards de comandos, cores da paleta e meios de pagamento viraram controles funcionais; regressão impede botão sem handler.
 
