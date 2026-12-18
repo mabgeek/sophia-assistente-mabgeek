@@ -1,3 +1,7 @@
+### 2026-12-18 — Me adiciona hihi! (0.8.28)
+
+O botão do bloco “Bora deixar o servidor incrível?” agora diz “Me adiciona hihi!” (EN: “Add me, hehe!”; ES: “¡Añádeme, jiji!”). O clique segue abrindo a tela oficial do Discord para adicionar a Sophia Bot ao servidor.
+
 ### 2026-12-18 — Menu, idioma e Tema (0.8.26)
 
 O menu do topo ficou como no protótipo e cada item leva à sua seção da página. O idioma escolhido troca os textos das telas e o Tema alterna entre claro e escuro; os dois continuam valendo ao recarregar. Entrar com Discord autentica e abre a escolha de servidores; se o login falhar, volta à página inicial com aviso.
