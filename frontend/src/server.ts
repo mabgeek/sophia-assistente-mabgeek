@@ -80,7 +80,7 @@ function serveStatic(req: any, res: any, pathname: string): void {
     res.writeHead(200, {
       "content-type": MIME[path.extname(file)] || "application/octet-stream",
       "x-content-type-options": "nosniff",
-      "cache-control": rel === "index.html" ? "no-cache" : "public, max-age=300",
+      "cache-control": rel === "index.html" || rel.endsWith(".css") || rel.endsWith(".js") ? "no-cache" : "public, max-age=300",
     });
     res.end(req.method === "HEAD" ? undefined : data);
   });
