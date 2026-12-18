@@ -1,6 +1,7 @@
 # Changelog — Sophia — Assistente Mab Geek
+- Front-end 0.8.21 (PATCH): artes das seções refeitas no estilo da Sophia do megafone — mesma personagem, poses e objetos únicos por contexto (Diversão dados/coração/enquete/sorteio; XP degraus de estrelas/troféu/medalhas; Alertas sino/vídeo/live; Customização painéis/cores/pincel; Comunidade festa com amigos/bolo/calendário), sem repetir Notícias/Identidade.
+- Front-end 0.8.20 (PATCH): artes originais próprias para Diversão, XP, Alertas e Customização; Comunidade com arte própria, sem repetir imagens entre seções.
 
-- Front-end 0.8.19 + SSO (PATCH): callback do Discord sem `code` (cancelar no Discord ou abrir/atualizar o callback direto) não devolve mais JSON cru `{"error":"Callback sem authorization code."}`; back-end redireciona para `/?auth_error=cancelled|missing_code|login_failed|host_not_configured`, limpa cookie de state e o front mostra aviso amigável PT/EN/ES, limpa a URL e foca Entrar com Discord.
 
 - Front-end 0.8.18 (PATCH): chip “Painel de controle” da seção de customização abre o Painel de controle (SSO do Discord se deslogado → escolha de servidor) em vez de buscar o termo nos comandos e cair em resultado vazio; rodapé público sem texto interno de proposta, com o slogan da Sophia.
 

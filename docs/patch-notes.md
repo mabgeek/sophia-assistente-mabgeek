@@ -1,8 +1,12 @@
+### 2026-12-18 — Imagens únicas por seção (0.8.21)
+
+Diversão, XP, Alertas, Customização e Comunidade ganharam artes novas da Sophia, no mesmo estilo da imagem de Notícias, cada uma com pose e objetos do seu contexto, sem repetições.
+
+### 2026-12-18 — Imagens das seções (0.8.20)
+
+Cada seção de funcionalidades ganhou imagem própria da Sophia, sem repetições.
+
 # Patch notes — Sophia
-
-### 2026-12-17 — Login cancelado sem erro cru (0.8.19)
-
-Cancelar a autorização no Discord (ou cair no callback sem código) agora volta para a página inicial com aviso amigável e o botão Entrar com Discord em foco, em vez da tela preta com JSON de erro.
 
 ### 2026-12-17 — Chip do Painel e rodapé (0.8.18)
 
