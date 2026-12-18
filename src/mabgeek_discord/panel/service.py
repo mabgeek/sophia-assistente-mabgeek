@@ -160,6 +160,20 @@ class PanelService:
         """Link público para adicionar a Sophia a outro servidor (sem segredo)."""
         return create_invite_link(self._config.sso.client_id).url
 
+    def public_invite_url(self) -> str | None:
+        """Convite público fail-closed: sem Client ID válido, nenhum link.
+
+        O CTA da página principal convida a Sophia Bot sem exigir login no
+        portal; a URL só carrega o Client ID público, escopos
+        ``bot applications.commands`` e permissões mínimas (nunca
+        Administrator). Placeholder/inválido devolve ``None`` para o front
+        não mandar o usuário a um formulário inválido do Discord.
+        """
+        try:
+            return self.invite_url()
+        except ValueError:
+            return None
+
     # --- leitura -----------------------------------------------------------
     def _bot_guild_ids(self) -> set[int]:
         now = self._clock()
@@ -551,6 +565,7 @@ class PanelService:
             "revoke_all_sessions_url": "/api/frontend/sessions/revoke-all",
             "state_url": "/api/frontend/state",
             "bootstrap_url": "/api/frontend/bootstrap",
+            "invite_url": self.public_invite_url(),
         }
 
     def frontend_bootstrap(
