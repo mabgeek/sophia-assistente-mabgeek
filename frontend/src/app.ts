@@ -3836,7 +3836,9 @@ function bindChrome(): void {
 }
 
 function showAuthError(message: string | null): void {
-  if (message) toast(t(message));
+  if (!message) return;
+  toast(t(message));
+  $("#loginBtn").focus();
 }
 
 async function init(): Promise<void> {
