@@ -2,7 +2,9 @@
 
 Domínio puro (sem rede, sem token): monta a URL oficial
 ``https://discord.com/oauth2/authorize`` com os escopos ``bot`` +
-``applications.commands`` e **permissões mínimas** — nunca ``Administrator``.
+``applications.commands`` e **permissões completas** (``Administrator``,
+decisão da Rebeca em 2026-12-18: “PERMITIR TUDO”), para a Sophia funcionar
+em todos os módulos sem travar por falta de permissão no servidor.
 Quem convida precisa ter a permissão *Gerenciar servidor* no servidor de
 destino, e o Discord mostra exatamente o que está sendo pedido.
 
@@ -24,6 +26,7 @@ INVITE_SCOPES = ("bot", "applications.commands")
 class BotPermission(IntFlag):
     """Bits oficiais de permissão do Discord usados pela Sophia."""
 
+    ADMINISTRATOR = 1 << 3
     KICK_MEMBERS = 1 << 1
     BAN_MEMBERS = 1 << 2
     ADD_REACTIONS = 1 << 6
@@ -37,26 +40,21 @@ class BotPermission(IntFlag):
     MODERATE_MEMBERS = 1 << 40  # timeout do módulo Moderação
 
 
-#: Permissão de administrador — deliberadamente FORA do convite padrão.
-ADMINISTRATOR = 1 << 3
+#: Permissão de administrador: no Discord, concede TODAS as permissões
+#: (inclusive futuras) e ignora overwrites de canal.
+ADMINISTRATOR = int(BotPermission.ADMINISTRATOR)
 
-#: Conjunto mínimo para as funcionalidades atuais (comandos, menções,
-#: button roles, cargos por reação) + comandos de barra futuros.
-DEFAULT_PERMISSIONS = (
-    BotPermission.KICK_MEMBERS
-    | BotPermission.BAN_MEMBERS
-    | BotPermission.MODERATE_MEMBERS
-    | BotPermission.ADD_REACTIONS
-    | BotPermission.VIEW_CHANNEL
-    | BotPermission.SEND_MESSAGES
-    | BotPermission.MANAGE_MESSAGES
-    | BotPermission.EMBED_LINKS
-    | BotPermission.READ_MESSAGE_HISTORY
-    | BotPermission.MANAGE_ROLES
-    | BotPermission.USE_APPLICATION_COMMANDS
-)
+#: Convite padrão com permissões completas (Administrator = permitir tudo),
+#: autorizado pela Rebeca em 2026-12-18. Quem convida revisa e confirma na
+#: tela oficial do Discord antes de a Sophia entrar no servidor.
+DEFAULT_PERMISSIONS = BotPermission.ADMINISTRATOR
 
 _PERMISSION_REASONS_PT_BR: dict[BotPermission, str] = {
+    BotPermission.ADMINISTRATOR: (
+        "permissões completas para todos os módulos da Sophia "
+        "(moderação, cargos, canais, mensagens e voz) sem travar por falta "
+        "de permissão — permitir tudo, autorizado pela Rebeca"
+    ),
     BotPermission.KICK_MEMBERS: "remover membro na ação de moderação do painel",
     BotPermission.BAN_MEMBERS: "banir membro na ação de moderação do painel",
     BotPermission.MODERATE_MEMBERS: "silenciar membro (timeout) pelo módulo Moderação",
@@ -120,8 +118,6 @@ def build_invite_url(
     scopes: tuple[str, ...] = INVITE_SCOPES,
 ) -> str:
     """Monta o link de convite para adicionar a Sophia a qualquer servidor."""
-    if int(permissions) & ADMINISTRATOR:
-        raise ValueError("O convite da Sophia nunca pede Administrator (permissões mínimas).")
     query = urlencode(
         {
             "client_id": validate_client_id(client_id),

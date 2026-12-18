@@ -237,8 +237,9 @@ export function loginAction(
 /**
  * Valida a URL de convite do bot vinda do back-end (bootstrap, inclusive
  * no 401 público): só o authorize oficial do Discord, com escopo `bot` +
- * `applications.commands`, Client ID numérico e permissões sem
- * Administrator. Qualquer outra URL é recusada (fail-closed).
+ * `applications.commands`, Client ID numérico e permissões completas
+ * (Administrator — permitir tudo, autorizado pela Rebeca). URL sem o bit
+ * de Administrator é recusada (fail-closed): convite parcial não abre.
  */
 export function inviteUrl(raw: string | null | undefined): string | null {
   if (!raw) return null;
@@ -250,7 +251,7 @@ export function inviteUrl(raw: string | null | undefined): string | null {
     const scopes = new Set((url.searchParams.get("scope") ?? "").split(/\s+/));
     const permissions = BigInt(url.searchParams.get("permissions") ?? "0");
     if (!/^\d{17,20}$/.test(clientId) || !scopes.has("bot") ||
-        !scopes.has("applications.commands") || (permissions & 8n) !== 0n) {
+        !scopes.has("applications.commands") || (permissions & 8n) === 0n) {
       return null;
     }
     return url.toString();

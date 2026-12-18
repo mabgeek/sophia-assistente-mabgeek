@@ -547,7 +547,7 @@ function clearSession(nextMode: Mode): void {
 /**
  * Convite da Sophia Bot (hero, CTA final e servidor sem a Sophia): abre o
  * authorize oficial do Discord (escopos bot + applications.commands,
- * permissões mínimas) para o usuário escolher o servidor dele e adicionar
+ * permissões completas — Administrator, permitir tudo) para o usuário escolher o servidor dele e adicionar
  * a Sophia — sem exigir login no portal. A URL vem do back-end (bootstrap
  * autenticado ou 401 público) e é validada fail-closed; sem URL válida,
  * avisa em vez de mandar a um formulário inválido. Login SSO continua só
