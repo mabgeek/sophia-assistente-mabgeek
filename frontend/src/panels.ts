@@ -260,6 +260,23 @@ export function inviteUrl(raw: string | null | undefined): string | null {
   }
 }
 
+/**
+ * Mensagem amigável do retorno do callback OAuth: o back-end redireciona
+ * falhas para /?auth_error=<motivo> (nunca JSON cru). Motivo desconhecido
+ * cai na mensagem genérica; sem parâmetro, null (nada a mostrar).
+ */
+export function authErrorMessage(search: string): string | null {
+  const reason = new URLSearchParams(search).get("auth_error");
+  if (!reason) return null;
+  if (reason === "cancelled") {
+    return "Login cancelado no Discord. Quando quiser, toque em Entrar com Discord para tentar de novo.";
+  }
+  if (reason === "missing_code") {
+    return "O Discord não concluiu o login. Toque em Entrar com Discord para tentar de novo.";
+  }
+  return "Não foi possível concluir o login com o Discord. Tente de novo em instantes.";
+}
+
 export interface GuildAccess {
   profile: "Dono" | "Administrador" | "Gerenciar servidor" | "Membro";
   canManage: boolean;

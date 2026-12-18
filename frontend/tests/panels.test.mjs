@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 import {
-  buyItem, claimDaily, nextOnboardingStep, normalizeFavoriteGuildIds,
+  authErrorMessage, buyItem, claimDaily, nextOnboardingStep, normalizeFavoriteGuildIds,
   onboardingCanFinish, shipScore, sortFavoritesFirst,
   MVP_FEATURES, pollPercent, toggleFavoriteGuildId, userIdentity, validReminder,
   visibleModuleIds, voteSuggestion,
@@ -477,4 +477,13 @@ test("convite do bot: só authorize oficial bot+commands, permissões completas 
   assert.equal(inviteUrl("https://discord.com/oauth2/authorize?client_id=123456789012345678&permissions=0&scope=identify%20guilds"), null);
   assert.equal(inviteUrl(null), null);
   assert.equal(inviteUrl(undefined), null);
+});
+
+test("callback auth_error: aviso amigável por motivo, sem JSON cru", () => {
+  assert.match(authErrorMessage("?auth_error=cancelled"), /cancelado/);
+  assert.match(authErrorMessage("?auth_error=missing_code"), /não concluiu/);
+  assert.match(authErrorMessage("?auth_error=login_failed"), /Não foi possível/);
+  assert.match(authErrorMessage("?auth_error=qualquer"), /Não foi possível/);
+  assert.equal(authErrorMessage(""), null);
+  assert.equal(authErrorMessage("?demo=1"), null);
 });

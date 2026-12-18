@@ -36,7 +36,7 @@ import {
 import type { PanelGuild, ReactionRoleMode } from "./index.js";
 import {
   DAILY_REWARD, NOTIFICATION_OPTIONS, OAUTH_SCOPE_LABELS, SHOP_ITEMS,
-  buyItem, claimDaily, guildAccess, inviteUrl, loginAction, nextOnboardingStep,
+  authErrorMessage, buyItem, claimDaily, guildAccess, inviteUrl, loginAction, nextOnboardingStep,
   normalizeFavoriteGuildIds, onboardingCanFinish, shipScore,
   COMMAND_CATEGORIES, MODERATION_PANELS, PAYMENT_METHODS, PERMISSION_MATRIX,
   commandSynonymsWithPrefix, commandToggleAccess, commandToggleKey,
@@ -3835,7 +3835,19 @@ function bindChrome(): void {
   });
 }
 
+function showAuthError(message: string | null): void {
+  if (message) toast(t(message));
+}
+
 async function init(): Promise<void> {
+  // Retorno de falha do callback OAuth (/?auth_error=...): aviso amigável
+  // e URL limpa, sem JSON cru nem parâmetro preso no histórico.
+  const authError = authErrorMessage(window.location.search);
+  if (authError) {
+    const url = new URL(window.location.href);
+    url.searchParams.delete("auth_error");
+    window.history.replaceState(null, "", url.toString());
+  }
   const build = document.querySelector<HTMLMetaElement>('meta[name="sophia-build"]')?.content.trim();
   const buildCode = document.querySelector<HTMLElement>("#buildCode");
   if (build && buildCode) { buildCode.textContent = `· build ${build}`; buildCode.hidden = false; }
@@ -3890,6 +3902,7 @@ async function init(): Promise<void> {
       state.mode = "public";
       state.readOnly = true;
       showHome();
+      showAuthError(authError);
       return;
     }
     // Sem back-end alcançável (404/rede): página pública somente leitura.
@@ -3898,7 +3911,7 @@ async function init(): Promise<void> {
     state.mode = "public";
     state.readOnly = true;
     showHome();
-    toast(t("A Sophia está indisponível no momento. Tente de novo em instantes."));
+    showAuthError(authError ?? "A Sophia está indisponível no momento. Tente de novo em instantes.");
   }
 }
 
