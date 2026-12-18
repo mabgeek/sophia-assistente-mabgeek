@@ -5,10 +5,10 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title data-i18n="Sophia — Sua comunidade no Discord, organizada com sabedoria!">Sophia — Sua comunidade no Discord, organizada com sabedoria!</title>
 <meta name="description" data-i18n-content="Painel da Sophia: página principal, login via SSO do Discord e módulos de gestão de comunidades." content="Painel da Sophia: página principal, login via SSO do Discord e módulos de gestão de comunidades.">
-<meta name="sophia-build" content="sophia-assistente-alpha-build-0.8.28">
+<meta name="sophia-build" content="sophia-assistente-alpha-build-0.8.29">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;700;800&family=Pacifico&family=Nunito:wght@400;600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="styles.css?v=0.8.28">
+<link rel="stylesheet" href="styles.css?v=0.8.29">
 </head>
 <body class="dark">
 <a class="skip-link" href="#homeView" data-i18n="Pular para o conteúdo">Pular para o conteúdo</a>
@@ -18,10 +18,15 @@
     <a class="logo" href="#inicio" data-nav="inicio">Sophia<span class="star" aria-hidden="true">★</span></a>
     <button class="burger" id="burgerBtn" aria-label="Abrir menu" data-i18n-aria="Abrir menu" aria-expanded="false">☰</button>
     <nav class="navlinks" id="navlinks" aria-label="Menu principal" data-i18n-aria="Menu principal">
-      <a href="#inicio" data-nav="inicio" data-i18n="Início">Início</a>
-      <a href="#features" data-nav="features" data-i18n="Funcionalidades">Funcionalidades</a>
-      <a href="#commands" data-nav="commands" data-i18n="Comandos">Comandos</a>
-      <a href="#plans" data-nav="plans" data-i18n="Premium">Premium</a>
+      <a href="#support" data-nav="support"><span class="nav-icon" aria-hidden="true">🎧</span><span data-i18n="Suporte">Suporte</span></a>
+      <a href="#commands" data-nav="commands"><span class="nav-icon" aria-hidden="true">&gt;_</span><span data-i18n="Comandos">Comandos</span></a>
+      <a href="#daily" data-nav="daily"><span class="nav-icon" aria-hidden="true">🎁</span><span data-i18n="Daily">Daily</span></a>
+      <a href="#plans" data-nav="plans"><span class="nav-icon" aria-hidden="true">✦</span><span data-i18n="Premium">Premium</span></a>
+      <a href="#wiki" data-nav="wiki"><span class="nav-icon" aria-hidden="true">📖</span><span data-i18n="Wiki">Wiki</span></a>
+      <a href="#team" data-nav="team"><span class="nav-icon" aria-hidden="true">🚀</span><span data-i18n="Equipe">Equipe</span></a>
+      <a href="#fan-arts" data-nav="fan-arts"><span class="nav-icon" aria-hidden="true">🖌</span><span data-i18n="Fan Arts">Fan Arts</span></a>
+      <a href="#sponsors" data-nav="sponsors"><span class="nav-icon" aria-hidden="true">♥</span><span data-i18n="Patrocinadores">Patrocinadores</span></a>
+      <a href="#dream-shop" data-nav="dream-shop"><span class="nav-icon" aria-hidden="true">🛒</span><span data-i18n="Lojinha de Sonhos">Lojinha de Sonhos</span></a>
     </nav>
     <div class="nav-right">
       <select class="lang-select" id="langSelect" aria-label="Idioma" data-i18n-aria="Idioma"><option value="pt-BR">PT-BR</option><option value="en-US">EN</option><option value="es-ES">ES</option></select>
@@ -133,11 +138,23 @@
   </div>
 </section>
 
+<section class="bloco menu-section" id="support">
+  <h2 data-i18n="Suporte para a sua comunidade">Suporte para a sua comunidade</h2>
+  <p class="sub" data-i18n="Tickets organizados para a equipe responder sem perder nenhuma conversa.">Tickets organizados para a equipe responder sem perder nenhuma conversa.</p>
+  <div class="chiprow"><button type="button" class="chip" data-home-panel data-i18n="Abrir ticket">Abrir ticket</button><button type="button" class="chip" data-home-panel data-i18n="Painel de controle">Painel de controle</button></div>
+</section>
+
 <section class="bloco" id="commands">
   <h2 data-i18n="Comandos para todo mundo">Comandos para todo mundo</h2>
   <p class="sub" data-i18n="Busque um comando para ver como ele aparece para os membros do servidor.">Busque um comando para ver como ele aparece para os membros do servidor.</p>
   <div class="cmd-tools"><input id="commandSearch" type="search" aria-label="Buscar comando" data-i18n-aria="Buscar comando" placeholder="Buscar comando… ex.: nível, notícia, cargo" data-i18n-placeholder="Buscar comando… ex.: nível, notícia, cargo"></div>
   <div class="cmd-grid" id="commandCards"></div>
+</section>
+
+<section class="bloco menu-section" id="daily">
+  <h2 data-i18n="Daily: recompensa todo dia">Daily: recompensa todo dia</h2>
+  <p class="sub" data-i18n="Volte todos os dias, resgate suas Estrelas da Sophia e mantenha sua sequência.">Volte todos os dias, resgate suas Estrelas da Sophia e mantenha sua sequência.</p>
+  <div class="chiprow"><button type="button" class="chip" data-home-panel data-i18n="Recompensa diária">Recompensa diária</button><button type="button" class="chip" data-home-panel data-i18n="Estrelas da Sophia">Estrelas da Sophia</button></div>
 </section>
 
 <section class="bloco" id="plans">
@@ -154,6 +171,36 @@
       <button class="btn-plan-buy green" data-plan="completo" data-i18n="Assinar no painel">Assinar no painel</button></div>
   </div>
   <div class="home-pay"><span class="home-pay-label" data-i18n="Nós aceitamos:">Nós aceitamos:</span><button type="button" data-payment="Pix">Pix</button><button type="button" data-payment="Cartão de Crédito" data-i18n="Cartão de Crédito">Cartão de Crédito</button><button type="button" data-payment="Cartão de Débito" data-i18n="Cartão de Débito">Cartão de Débito</button><button type="button" data-payment="Boleto" data-i18n="Boleto">Boleto</button></div>
+</section>
+
+<section class="bloco menu-section" id="wiki">
+  <h2 data-i18n="Wiki da Sophia">Wiki da Sophia</h2>
+  <p class="sub" data-i18n="Guias rápidos para configurar comandos, cargos, boas-vindas e moderação.">Guias rápidos para configurar comandos, cargos, boas-vindas e moderação.</p>
+  <div class="chiprow"><button type="button" class="chip" data-home-panel data-i18n="Guia de comandos">Guia de comandos</button><button type="button" class="chip" data-home-panel data-i18n="Painel de controle">Painel de controle</button></div>
+</section>
+
+<section class="bloco menu-section" id="team">
+  <h2 data-i18n="Equipe MAB Geek">Equipe MAB Geek</h2>
+  <p class="sub" data-i18n="Quem constrói a Sophia e cuida da comunidade com carinho.">Quem constrói a Sophia e cuida da comunidade com carinho.</p>
+  <div class="chiprow"><button type="button" class="chip" data-home-panel data-i18n="Conhecer a equipe">Conhecer a equipe</button><button type="button" class="chip" data-home-panel data-i18n="Jornal MAB">Jornal MAB</button></div>
+</section>
+
+<section class="bloco menu-section" id="fan-arts">
+  <h2 data-i18n="Fan Arts da comunidade">Fan Arts da comunidade</h2>
+  <p class="sub" data-i18n="Um cantinho para celebrar as artes feitas por quem ama a Sophia.">Um cantinho para celebrar as artes feitas por quem ama a Sophia.</p>
+  <div class="chiprow"><button type="button" class="chip" data-home-panel data-i18n="Enviar fan art">Enviar fan art</button><button type="button" class="chip" data-home-panel data-i18n="Ver destaques">Ver destaques</button></div>
+</section>
+
+<section class="bloco menu-section" id="sponsors">
+  <h2 data-i18n="Patrocinadores">Patrocinadores</h2>
+  <p class="sub" data-i18n="Quem apoia a MAB Geek ajuda a Sophia a crescer para todo mundo.">Quem apoia a MAB Geek ajuda a Sophia a crescer para todo mundo.</p>
+  <div class="chiprow"><button type="button" class="chip" data-home-panel data-i18n="Apoiar a Sophia">Apoiar a Sophia</button><button type="button" class="chip" data-home-panel data-i18n="Premium para Servidores">Premium para Servidores</button></div>
+</section>
+
+<section class="bloco menu-section" id="dream-shop">
+  <h2 data-i18n="Lojinha de Sonhos">Lojinha de Sonhos</h2>
+  <p class="sub" data-i18n="Troque suas Estrelas por itens, mascotes e mimos para o seu perfil.">Troque suas Estrelas por itens, mascotes e mimos para o seu perfil.</p>
+  <div class="chiprow"><button type="button" class="chip" data-home-panel data-i18n="Lojinha de itens">Lojinha de itens</button><button type="button" class="chip" data-home-panel data-i18n="Mascotes da Sophia">Mascotes da Sophia</button></div>
 </section>
 
 <div class="cta-final"><div class="cta-box">
@@ -189,8 +236,8 @@
 <div id="messageEditorModal" class="modal" hidden role="dialog" aria-modal="true" aria-labelledby="messageEditorTitle">
   <div class="modal-card modal-editor"><div id="messageEditorBody"></div></div>
 </div>
-<footer><span class="logo">Sophia<span class="star" aria-hidden="true">★</span></span><p data-i18n="Assistente geek da MAB Geek · Sua comunidade no Discord, organizada com sabedoria!">Assistente geek da MAB Geek · Sua comunidade no Discord, organizada com sabedoria!</p><p class="footer-build"><span>Sophia v0.8.28</span> <span id="buildCode">· build sophia-assistente-alpha-build-0.8.28</span></p></footer>
+<footer><span class="logo">Sophia<span class="star" aria-hidden="true">★</span></span><p data-i18n="Assistente geek da MAB Geek · Sua comunidade no Discord, organizada com sabedoria!">Assistente geek da MAB Geek · Sua comunidade no Discord, organizada com sabedoria!</p><p class="footer-build"><span>Sophia v0.8.29</span> <span id="buildCode">· build sophia-assistente-alpha-build-0.8.29</span></p></footer>
 <div id="toast" role="status" hidden></div>
-<script type="module" src="dist/app/app.js?v=0.8.28"></script>
+<script type="module" src="dist/app/app.js?v=0.8.29"></script>
 </body>
 </html>

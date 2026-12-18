@@ -264,13 +264,13 @@ html{scroll-behavior:smooth}
 body{background:var(--paper);color:var(--ink);overflow-x:hidden}
 h1,h2,h3{line-height:1.08;margin:0}
 img{max-width:100%;display:block}
-.topnav{position:sticky;top:0;z-index:40;background:#1b0f4a;color:#fff;box-shadow:inset 0 -3px 0 #7c3aed,0 4px 18px rgba(36,16,110,.35)}
+.topnav{position:sticky;top:0;z-index:40;background:linear-gradient(90deg,#1597e5,#2563eb 55%,#7c3aed);color:#fff;box-shadow:inset 0 -3px 0 #7c3aed,0 4px 18px rgba(36,16,110,.35)}
 .topnav [hidden]{display:none!important}
-.topnav-in{width:min(1360px,100%);min-height:66px;margin:0 auto;display:grid;grid-template-columns:minmax(150px,1fr) auto minmax(330px,1fr);align-items:center;gap:18px;padding:0 18px;flex-wrap:nowrap}
+.topnav-in{width:100%;min-height:66px;margin:0 auto;display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:14px;padding:0 18px;flex-wrap:nowrap}
 .logo{font-family:Pacifico,cursive;font-size:23px;color:#fff;text-decoration:none;padding:4px 8px 4px 0;white-space:nowrap}
 .logo .star{color:var(--yellow);font-family:Nunito,sans-serif;font-size:15px;vertical-align:top}
-.topnav .navlinks{display:flex;gap:30px;flex-wrap:nowrap;margin:0;justify-content:center;align-items:center}
-.topnav .navlinks a{color:#fff;background:none;border:0;font:inherit;font-weight:800;font-size:13px;letter-spacing:.04em;text-transform:uppercase;text-decoration:none;padding:8px 2px;border-radius:8px;min-height:34px;display:inline-flex;align-items:center;cursor:pointer;white-space:nowrap}
+.topnav .navlinks{display:flex;gap:18px;flex-wrap:nowrap;margin:0;justify-content:center;align-items:center}
+.topnav .navlinks a{color:#fff;background:none;border:0;font:inherit;font-weight:800;font-size:12px;letter-spacing:.03em;gap:6px;text-transform:uppercase;text-decoration:none;padding:8px 2px;border-radius:8px;min-height:34px;display:inline-flex;align-items:center;cursor:pointer;white-space:nowrap}
 .topnav .navlinks a:hover{color:#e9d5ff;text-decoration:none}.topnav .navlinks a.active{background:none;color:#fff;text-decoration:none;box-shadow:inset 0 -3px 0 var(--yellow)}
 .burger{display:none;background:rgba(255,255,255,.15);border:0;color:#fff;border-radius:10px;width:40px;height:40px;font-size:20px;cursor:pointer}
 .nav-right{margin-left:auto;display:flex;align-items:center;gap:8px;flex-wrap:nowrap;justify-content:flex-end}
@@ -387,7 +387,7 @@ footer p{margin:8px 0 0}
    as seções claras do protótipo (papel #fbfaff, cards brancos). */
 body.dark{--surface:#241a4d;--text:#f3efff;color-scheme:dark;background:#17102e;color:#f3efff}
 body.dark #homeView{background:#17102e;color:#f3efff}
-body.dark .topnav{background:#1b0f4a}
+body.dark .topnav{background:linear-gradient(90deg,#1597e5,#2563eb 55%,#7c3aed)}
 body.dark .wave path{fill:#17102e}
 body.dark .bloco h2{color:#c4b5fd}
 body.dark .bloco .sub,body.dark .feature p,body.dark .cmd-card p,body.dark .id-card ul,body.dark .passo span,body.dark .tcard small,body.dark .tipo-ex small{color:#c9c2e8}
@@ -410,7 +410,7 @@ body.dark .workspace,body.dark .workspace-wrap{background:#17102e;color:#f3efff}
 /* tema claro completo: home, painel, modais e formulários */
 body.light{--surface:#fff;--text:#241243;color-scheme:light;background:var(--paper);color:var(--ink)}
 body.light #homeView{background:var(--paper);color:var(--ink)}
-body.light .topnav{background:#1b0f4a}
+body.light .topnav{background:linear-gradient(90deg,#1597e5,#2563eb 55%,#7c3aed)}
 body.light .wave path{fill:#fbfaff}
 body.light .bloco h2{color:var(--violet-d)}
 body.light .bloco .sub,body.light .feature p,body.light .cmd-card p,body.light .id-card ul,body.light .passo span,body.light .tcard small,body.light .tipo-ex small{color:var(--muted)}
@@ -591,3 +591,6 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible{ou
 @media (max-width:760px){#features .feature{padding:30px 0;gap:18px}#features .f-art img{max-height:360px}.hero-ctas,.hero-chips{flex-wrap:wrap}}
 
 .hero{scroll-margin-top:66px}
+
+.nav-icon{font-size:15px;line-height:1}.menu-section{scroll-margin-top:82px}.menu-section .chiprow{justify-content:center}
+@media(max-width:1240px){.topnav-in{grid-template-columns:auto 1fr auto}.burger{display:block;justify-self:end}.topnav .navlinks{display:none;position:absolute;top:100%;left:0;right:0;background:#2563eb;flex-direction:column;align-items:stretch;padding:10px 16px 16px}.topnav .navlinks.open{display:flex}.nav-right{grid-column:1/-1;justify-content:flex-end;padding-bottom:10px}}
