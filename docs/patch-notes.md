@@ -1,3 +1,7 @@
+### 2026-12-18 — Menu, idioma e Tema (0.8.26)
+
+O menu do topo ficou como no protótipo e cada item leva à sua seção da página. O idioma escolhido troca os textos das telas e o Tema alterna entre claro e escuro; os dois continuam valendo ao recarregar. Entrar com Discord autentica e abre a escolha de servidores; se o login falhar, volta à página inicial com aviso.
+
 ### 2026-12-18 — Login cancelado sem tela crua (0.8.25)
 
 Se o login com Discord for cancelado ou não concluir, a Sophia volta para a página inicial com um aviso amigável e o caminho para tentar de novo — sem tela de erro crua.

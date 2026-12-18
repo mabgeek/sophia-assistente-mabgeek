@@ -277,6 +277,44 @@ export function authErrorMessage(search: string): string | null {
   return "Não foi possível concluir o login com o Discord. Tente de novo em instantes.";
 }
 
+export interface UiPreferences {
+  theme: "light" | "dark";
+  locale: "pt-BR" | "en-US" | "es-ES";
+}
+
+export const UI_PREFERENCES_COOKIE = "sophia_ui_preferences";
+
+/**
+ * Preferências visuais públicas (tema/idioma) em cookie first-party.
+ * Não é sessão nem estado do painel: só apresentação, para o Tema claro
+ * e o idioma escolhido sobreviverem ao recarregar também deslogado,
+ * sem armazenamento local/de sessão.
+ */
+export function parseUiPreferencesCookie(cookie: string): UiPreferences | null {
+  const prefix = `${UI_PREFERENCES_COOKIE}=`;
+  const raw = cookie.split(";").map((part) => part.trim())
+    .find((part) => part.startsWith(prefix))?.slice(prefix.length);
+  if (!raw) return null;
+  try {
+    const value = JSON.parse(decodeURIComponent(raw)) as Partial<UiPreferences>;
+    if ((value.theme !== "light" && value.theme !== "dark") ||
+        (value.locale !== "pt-BR" && value.locale !== "en-US" && value.locale !== "es-ES")) {
+      return null;
+    }
+    return { theme: value.theme, locale: value.locale };
+  } catch {
+    return null;
+  }
+}
+
+export function uiPreferencesCookie(
+  preferences: UiPreferences,
+  secure: boolean,
+): string {
+  const value = encodeURIComponent(JSON.stringify(preferences));
+  return `${UI_PREFERENCES_COOKIE}=${value}; Path=/; Max-Age=31536000; SameSite=Lax${secure ? "; Secure" : ""}`;
+}
+
 export interface GuildAccess {
   profile: "Dono" | "Administrador" | "Gerenciar servidor" | "Membro";
   canManage: boolean;
