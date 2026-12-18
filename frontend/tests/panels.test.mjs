@@ -3,6 +3,7 @@ import test from "node:test";
 
 import {
   authErrorMessage, buyItem, claimDaily, nextOnboardingStep, normalizeFavoriteGuildIds,
+  parseUiPreferencesCookie, uiPreferencesCookie,
   onboardingCanFinish, shipScore, sortFavoritesFirst,
   MVP_FEATURES, pollPercent, toggleFavoriteGuildId, userIdentity, validReminder,
   visibleModuleIds, voteSuggestion,
@@ -486,4 +487,16 @@ test("callback auth_error: aviso amigável por motivo, sem JSON cru", () => {
   assert.match(authErrorMessage("?auth_error=qualquer"), /Não foi possível/);
   assert.equal(authErrorMessage(""), null);
   assert.equal(authErrorMessage("?demo=1"), null);
+});
+
+
+test("tema/idioma persistem em cookie first-party, sem sessão/localStorage", () => {
+  const cookie = uiPreferencesCookie({ theme: "light", locale: "es-ES" }, true);
+  assert.match(cookie, /^sophia_ui_preferences=/);
+  assert.match(cookie, /Path=\/; Max-Age=31536000; SameSite=Lax; Secure/);
+  assert.deepEqual(parseUiPreferencesCookie(`outro=1; ${cookie}`), {
+    theme: "light", locale: "es-ES",
+  });
+  assert.equal(parseUiPreferencesCookie("sophia_ui_preferences=%7Bquebrado"), null);
+  assert.equal(parseUiPreferencesCookie(""), null);
 });

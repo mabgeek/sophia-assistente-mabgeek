@@ -65,7 +65,7 @@ test("tema padrão escuro do protótipo, toggle claro visível na página inteir
   const app = await readFile(new URL("../src/app.ts", import.meta.url), "utf8");
   assert.match(html, /<body class="dark">/);
   assert.match(html, /id="themeBtn"[^>]*aria-pressed="true"><svg class="theme-icon"/);
-  assert.match(app, /applyTheme\("dark"\)/);
+  assert.match(app, /applyTheme\(cookiePreferences\?\.theme \?\? "dark"\)/);
   assert.match(app, /const dark = theme !== "light"/);
   assert.match(app, /classList\.toggle\("light", !dark\)/);
   assert.match(app, /data-i18n-alt/); assert.match(app, /data-i18n-content/);
@@ -123,4 +123,26 @@ test("botões do topo ligados primeiro: menu, PT-BR, Tema e Entrar", async () =>
   assert.match(app, /bindChrome\(\);\s+renderHome\(\);/);
   assert.match(app, /Carregando a Sophia… tente de novo em instantes\./);
   assert.match(api, /signal: AbortSignal\.timeout\(8000\)/);
+});
+
+
+test("todas as páginas: toda chave t() e data-i18n* existe em EN e ES", async () => {
+  const { readFile } = await import("node:fs/promises");
+  const sources = await Promise.all([
+    "../src/app.ts", "../src/panels.ts", "../index.html",
+  ].map((path) => readFile(new URL(path, import.meta.url), "utf8")));
+  const keys = new Set();
+  for (const source of sources) {
+    for (const m of source.matchAll(/\bt\("((?:\\.|[^"\\])*)"\)/g)) {
+      keys.add(JSON.parse(`"${m[1]}"`));
+    }
+    for (const m of source.matchAll(/data-i18n(?:-[a-z]+)?="([^"]+)"/g)) {
+      keys.add(m[1].replaceAll("&amp;", "&"));
+    }
+  }
+  assert.ok(keys.size > 650, `${keys.size} chaves`);
+  for (const key of keys) {
+    assert.ok(key in EN, `EN sem: ${key}`);
+    assert.ok(key in ES, `ES sem: ${key}`);
+  }
 });

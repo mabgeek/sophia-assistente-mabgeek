@@ -19,8 +19,8 @@ test("identidade aprovada usa artes versionadas, sem emoji coruja no hero/marca"
 test("rodapé público só com versão semântica e build da pipeline, sem dado interno", async () => {
   const html = await readFile(new URL("../index.html", import.meta.url), "utf8");
   const pkg = JSON.parse(await readFile(new URL("../package.json", import.meta.url), "utf8"));
-  assert.equal(pkg.version, "0.8.25");
-  assert.match(html, /Sophia v0\.8\.25/);
+  assert.equal(pkg.version, "0.8.26");
+  assert.match(html, /Sophia v0\.8\.26/);
   assert.match(html, /name="sophia-build"/);
   assert.doesNotMatch(html, /patch notes|run id|pipeline|develop|PR nº|gateway|homologa|dados internos/i);
 });
@@ -59,12 +59,14 @@ test("topo igual ao protótipo: marca, menu, ações e espaçamento", async () =
   assert.ok(html.indexOf('data-i18n="Entrar com Discord"') > html.indexOf('data-i18n="Tema"'));
   assert.match(html, /viewBox="0 0 24 18"/); assert.doesNotMatch(html, /💬 <span data-i18n="Entrar/);
   assert.match(css, /\.topnav\{position:sticky;top:0;z-index:40;background:#1b0f4a/);
-  assert.match(css, /\.topnav-in\{width:min\(1240px,100%\);min-height:66px[^}]*padding:0 8px;flex-wrap:nowrap/);
+  assert.match(css, /\.topnav-in\{width:min\(1360px,100%\);min-height:66px[^}]*display:grid;grid-template-columns:minmax\(150px,1fr\) auto minmax\(330px,1fr\)/);
   assert.match(css, /\.logo\{font-family:Pacifico,cursive;font-size:23px/);
-  assert.match(css, /\.navlinks button\{[^}]*font-size:11\.5px[^}]*text-transform:uppercase[^}]*padding:8px 6px/);
+  assert.match(css, /\.navlinks\{display:flex;gap:22px[^}]*justify-content:center\}/);
+  assert.match(css, /\.navlinks a\{[^}]*font-size:13px[^}]*text-transform:uppercase[^}]*text-decoration:none/);
+  for (const href of ["#inicio","#features","#commands","#plans"]) assert.ok(html.includes(`href="${href}"`), href);
   // sem pill no INÍCIO, PT-BR com chevron, Sair escondido deslogado
-  assert.match(css, /\.navlinks button\.active\{background:none\}/);
-  assert.doesNotMatch(html, /data-nav="home" class="active"/);
+  assert.match(css, /\.navlinks a\.active\{background:none/);
+  assert.doesNotMatch(html, /data-nav="inicio" class="active"/);
   assert.match(css, /\.lang-select\{[^}]*background-image:url\("data:image\/svg\+xml/);
   assert.match(css, /\.topnav \[hidden\]\{display:none!important\}/);
   assert.match(html, /id="logoutBtn"[^>]*hidden/);
@@ -148,7 +150,7 @@ test("0.8.15: hero sem grid antigo, onda sobreposta, tema e paleta hex", async (
   assert.doesNotMatch(html, /id="identity"|data-nav="identity"|class="sw-hex"/);
 });
 
-test("0.8.25: cada seção com arte única no estilo megafone, sem repetir identidade/noticias", async () => {
+test("0.8.26: cada seção com arte única no estilo megafone, sem repetir identidade/noticias", async () => {
   const html = await readFile(new URL("../index.html", import.meta.url), "utf8");
   const arts = [...html.matchAll(/class="f-art"><img src="assets\/(sophia-[^"]+\.svg)"/g)].map(m=>m[1]);
   assert.deepEqual(arts, ["sophia-noticias.svg","sophia-moderacao.svg","sophia-diversao.svg","sophia-xp.svg","sophia-alertas.svg","sophia-customizacao.svg","sophia-comunidade.svg"]);
