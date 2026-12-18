@@ -19,8 +19,8 @@ test("identidade aprovada usa artes versionadas, sem emoji coruja no hero/marca"
 test("rodapé público só com versão semântica e build da pipeline, sem dado interno", async () => {
   const html = await readFile(new URL("../index.html", import.meta.url), "utf8");
   const pkg = JSON.parse(await readFile(new URL("../package.json", import.meta.url), "utf8"));
-  assert.equal(pkg.version, "0.8.28");
-  assert.match(html, /Sophia v0\.8\.28/);
+  assert.equal(pkg.version, "0.8.29");
+  assert.match(html, /Sophia v0\.8\.29/);
   assert.match(html, /name="sophia-build"/);
   assert.doesNotMatch(html, /patch notes|run id|pipeline|develop|PR nº|gateway|homologa|dados internos/i);
 });
@@ -50,21 +50,21 @@ test("página principal inteira igual aos 9 prints", async () => {
 test("topo igual ao protótipo: marca, menu, ações e espaçamento", async () => {
   const html = await readFile(new URL("../index.html", import.meta.url), "utf8");
   const css = await readFile(new URL("../styles.css", import.meta.url), "utf8");
-  const labels = ["Início","Funcionalidades","Comandos","Premium"]; assert.doesNotMatch(html,/data-nav="identity"/);
+  const labels = ["Suporte","Comandos","Daily","Premium","Wiki","Equipe","Fan Arts","Patrocinadores","Lojinha de Sonhos"]; assert.doesNotMatch(html,/data-nav="identity"/);
   let last = html.indexOf('class="logo"');
   assert.ok(last >= 0 && html.includes('class="star"'));
-  for (const label of labels) { const at = html.indexOf(`>${label}<`); assert.ok(at > last, label); last = at; }
+  for (const label of labels) { const at = html.indexOf(`data-i18n="${label}"`); assert.ok(at > last, label); last = at; }
   assert.ok(html.indexOf('value="pt-BR">PT-BR') > last);
   assert.ok(html.indexOf('data-i18n="Tema"') > html.indexOf('value="pt-BR">PT-BR'));
   assert.ok(html.indexOf('data-i18n="Entrar com Discord"') > html.indexOf('data-i18n="Tema"'));
   assert.match(html, /viewBox="0 0 24 18"/); assert.doesNotMatch(html, /💬 <span data-i18n="Entrar/);
-  assert.match(css, /\.topnav\{position:sticky;top:0;z-index:40;background:#1b0f4a/);
-  assert.match(css, /\.topnav-in\{width:min\(1360px,100%\);min-height:66px[^}]*display:grid;grid-template-columns:minmax\(150px,1fr\) auto minmax\(330px,1fr\)/);
+  assert.match(css, /\.topnav\{position:sticky;top:0;z-index:40;background:linear-gradient\(90deg,#1597e5/);
+  assert.match(css, /\.topnav-in\{width:100%;min-height:66px[^}]*display:grid;grid-template-columns:auto 1fr auto/);
   assert.match(css, /\.logo\{font-family:Pacifico,cursive;font-size:23px/);
-  assert.match(css, /\.topnav \.navlinks\{display:flex;gap:30px[^}]*justify-content:center[^}]*align-items:center\}/);
-  assert.match(css, /\.topnav \.navlinks a\{[^}]*font-size:13px[^}]*text-transform:uppercase[^}]*text-decoration:none/);
-  assert.match(html, /styles\.css\?v=0\.8\.28/);
-  for (const href of ["#inicio","#features","#commands","#plans"]) assert.ok(html.includes(`href="${href}"`), href);
+  assert.match(css, /\.topnav \.navlinks\{display:flex;gap:18px[^}]*justify-content:center[^}]*align-items:center\}/);
+  assert.match(css, /\.topnav \.navlinks a\{[^}]*font-size:12px[^}]*text-transform:uppercase[^}]*text-decoration:none/);
+  assert.match(html, /styles\.css\?v=0\.8\.29/);
+  for (const href of ["#support","#commands","#daily","#plans","#wiki","#team","#fan-arts","#sponsors","#dream-shop"]) assert.ok(html.includes(`href="${href}"`), href);
   // sem pill no INÍCIO, PT-BR com chevron, Sair escondido deslogado
   assert.match(css, /\.topnav \.navlinks a\.active\{background:none[^}]*text-decoration:none/);
   assert.doesNotMatch(html, /data-nav="inicio" class="active"/);

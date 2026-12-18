@@ -40,7 +40,7 @@ test("0.8.17: nenhum botão da página sem id/data/disabled; chips/cards/cores/p
  const all=app+html; const bad=[...all.matchAll(/<button([^>]*)>/g)].filter(m=>!/id=|data-|disabled|\$\{attrs\}|\$\{dis\}/.test(m[1]));
  assert.deepEqual(bad.map(m=>m[0]),[]);
  for(const a of ["data-home-target","data-home-command","data-copy-color","data-payment"]) assert.match(app,new RegExp(`\\[${a}\\]`));
- assert.match(html,/Sophia v0\.8\.28/);
+ assert.match(html,/Sophia v0\.8\.29/);
 });
 
 test("0.8.17: seções originais de funcionalidades com chips funcionais",()=>{
@@ -59,7 +59,7 @@ test("0.8.23: chip Painel de controle abre o painel, nao busca comando; rodape s
  assert.match(html,/organizada com sabedoria/);
 });
 
-test("0.8.28: CTA final convida a Sophia Bot, nao faz login SSO",()=>{
+test("0.8.29: CTA final convida a Sophia Bot, nao faz login SSO",()=>{
  assert.match(html,/id="ctaInviteBtn"[^>]*data-i18n="Me adiciona hihi!/);
  assert.doesNotMatch(html,/ctaLoginBtn/);
  assert.match(app,/#ctaInviteBtn[\s\S]{0,80}addEventListener\("click", invite\)/);

@@ -1,3 +1,7 @@
+### 2026-12-18 — Menu completo (0.8.29)
+
+- Menu do topo com Suporte, Comandos, Daily, Premium, Wiki, Equipe, Fan Arts, Patrocinadores e Lojinha de Sonhos, nessa ordem, com ícones e âncoras para as seções da página.
+
 ### 2026-12-18 — Me adiciona hihi! (0.8.28)
 
 O botão do bloco “Bora deixar o servidor incrível?” agora diz “Me adiciona hihi!” (EN: “Add me, hehe!”; ES: “¡Añádeme, jiji!”). O clique segue abrindo a tela oficial do Discord para adicionar a Sophia Bot ao servidor.
