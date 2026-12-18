@@ -19,8 +19,8 @@ test("identidade aprovada usa artes versionadas, sem emoji coruja no hero/marca"
 test("rodapé público só com versão semântica e build da pipeline, sem dado interno", async () => {
   const html = await readFile(new URL("../index.html", import.meta.url), "utf8");
   const pkg = JSON.parse(await readFile(new URL("../package.json", import.meta.url), "utf8"));
-  assert.equal(pkg.version, "0.8.22");
-  assert.match(html, /Sophia v0\.8\.22/);
+  assert.equal(pkg.version, "0.8.23");
+  assert.match(html, /Sophia v0\.8\.23/);
   assert.match(html, /name="sophia-build"/);
   assert.doesNotMatch(html, /patch notes|run id|pipeline|develop|PR nº|gateway|homologa|dados internos/i);
 });
@@ -148,7 +148,7 @@ test("0.8.15: hero sem grid antigo, onda sobreposta, tema e paleta hex", async (
   assert.doesNotMatch(html, /id="identity"|data-nav="identity"|class="sw-hex"/);
 });
 
-test("0.8.22: cada seção com arte única no estilo megafone, sem repetir identidade/noticias", async () => {
+test("0.8.23: cada seção com arte única no estilo megafone, sem repetir identidade/noticias", async () => {
   const html = await readFile(new URL("../index.html", import.meta.url), "utf8");
   const arts = [...html.matchAll(/class="f-art"><img src="assets\/(sophia-[^"]+\.svg)"/g)].map(m=>m[1]);
   assert.deepEqual(arts, ["sophia-noticias.svg","sophia-moderacao.svg","sophia-diversao.svg","sophia-xp.svg","sophia-alertas.svg","sophia-customizacao.svg","sophia-comunidade.svg"]);

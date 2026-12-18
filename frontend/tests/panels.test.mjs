@@ -82,7 +82,7 @@ test("menu sem catálogo mantém filtro de acesso; catálogo vazio esconde módu
 });
 
 import {
-  contractScopes, guildAccess, loginAction, visibleSubfunctions,
+  contractScopes, guildAccess, inviteUrl, loginAction, visibleSubfunctions,
 } from "../dist/app/panels.js";
 
 test("login: OAuth real same-origin, demo simula, escopos só do contrato", () => {
@@ -465,4 +465,17 @@ test("cargos por reação: validação de pares e simulação unique", () => {
   assert.deepEqual(removed.roleIds, []);
   const normal = simulateReactionRole(["jogador"], pairs[1], "normal", pairs);
   assert.deepEqual(normal.roleIds.sort(), ["criativo", "jogador"]);
+});
+
+test("convite do bot: só authorize oficial bot+commands, sem Administrator", () => {
+  const ok = "https://discord.com/oauth2/authorize?client_id=123456789012345678&permissions=1099511627775&scope=bot%20applications.commands";
+  // permissions acima inclui Administrator (8): recusado
+  assert.equal(inviteUrl(ok), null);
+  const good = "https://discord.com/oauth2/authorize?client_id=123456789012345678&permissions=268435456&scope=bot%20applications.commands";
+  assert.equal(inviteUrl(good), good);
+  assert.equal(inviteUrl("https://evil.example/oauth2/authorize?client_id=123456789012345678&permissions=0&scope=bot%20applications.commands"), null);
+  assert.equal(inviteUrl("https://discord.com/oauth2/authorize?client_id=PENDENTE&permissions=0&scope=bot%20applications.commands"), null);
+  assert.equal(inviteUrl("https://discord.com/oauth2/authorize?client_id=123456789012345678&permissions=0&scope=identify%20guilds"), null);
+  assert.equal(inviteUrl(null), null);
+  assert.equal(inviteUrl(undefined), null);
 });

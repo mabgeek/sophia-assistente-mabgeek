@@ -40,7 +40,7 @@ test("0.8.17: nenhum botão da página sem id/data/disabled; chips/cards/cores/p
  const all=app+html; const bad=[...all.matchAll(/<button([^>]*)>/g)].filter(m=>!/id=|data-|disabled|\$\{attrs\}|\$\{dis\}/.test(m[1]));
  assert.deepEqual(bad.map(m=>m[0]),[]);
  for(const a of ["data-home-target","data-home-command","data-copy-color","data-payment"]) assert.match(app,new RegExp(`\\[${a}\\]`));
- assert.match(html,/Sophia v0\.8\.22/);
+ assert.match(html,/Sophia v0\.8\.23/);
 });
 
 test("0.8.17: seções originais de funcionalidades com chips funcionais",()=>{
@@ -51,10 +51,17 @@ test("0.8.17: seções originais de funcionalidades com chips funcionais",()=>{
 
 test("0.8.17: sem seção/menu Identidade visual na página pública",()=>{assert.doesNotMatch(html,/id="identity"|data-nav="identity"/);});
 
-test("0.8.22: chip Painel de controle abre o painel, nao busca comando; rodape sem proposta interna",()=>{
+test("0.8.23: chip Painel de controle abre o painel, nao busca comando; rodape sem proposta interna",()=>{
  assert.match(html,/data-home-panel[^>]*data-i18n="Painel de controle"/);
  assert.doesNotMatch(html,/data-home-command="Painel de controle"/);
  assert.match(app,/\[data-home-panel\][\s\S]{0,120}openControlPanel/);
  assert.doesNotMatch(html,/Proposta de telas/);
  assert.match(html,/organizada com sabedoria/);
+});
+
+test("0.8.23: CTA final convida a Sophia Bot, nao faz login SSO",()=>{
+ assert.match(html,/id="ctaInviteBtn"[^>]*data-i18n="Adicionar a Sophia ao meu servidor/);
+ assert.doesNotMatch(html,/ctaLoginBtn/);
+ assert.match(app,/#ctaInviteBtn[\s\S]{0,80}addEventListener\("click", invite\)/);
+ assert.match(html,/Adicione a Sophia Bot ao seu servidor/);
 });

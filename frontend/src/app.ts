@@ -36,7 +36,7 @@ import {
 import type { PanelGuild, ReactionRoleMode } from "./index.js";
 import {
   DAILY_REWARD, NOTIFICATION_OPTIONS, OAUTH_SCOPE_LABELS, SHOP_ITEMS,
-  buyItem, claimDaily, guildAccess, loginAction, nextOnboardingStep,
+  buyItem, claimDaily, guildAccess, inviteUrl, loginAction, nextOnboardingStep,
   normalizeFavoriteGuildIds, onboardingCanFinish, shipScore,
   COMMAND_CATEGORIES, MODERATION_PANELS, PAYMENT_METHODS, PERMISSION_MATRIX,
   commandSynonymsWithPrefix, commandToggleAccess, commandToggleKey,
@@ -197,7 +197,7 @@ const state = {
   guildCommandsError: null as string | null,
   mentionChannels: [] as Array<{ id: string; name: string }>,
   mentionChannelsGuildId: null as string | null,
-  authConfig: null as { configured?: boolean; login_url?: string; scopes?: string[] } | null,
+  authConfig: null as { configured?: boolean; login_url?: string; scopes?: string[]; invite_url?: string | null } | null,
   demo: {
     loggedIn: false,
     roles: [
@@ -544,8 +544,17 @@ function clearSession(nextMode: Mode): void {
   showHome();
 }
 
+/**
+ * Convite da Sophia Bot (hero, CTA final e servidor sem a Sophia): abre o
+ * authorize oficial do Discord (escopos bot + applications.commands,
+ * permissões mínimas) para o usuário escolher o servidor dele e adicionar
+ * a Sophia — sem exigir login no portal. A URL vem do back-end (bootstrap
+ * autenticado ou 401 público) e é validada fail-closed; sem URL válida,
+ * avisa em vez de mandar a um formulário inválido. Login SSO continua só
+ * autenticação (identify/guilds), nunca convite.
+ */
 function invite(): void {
-  const url = state.bootstrap?.invite_url;
+  const url = inviteUrl(state.bootstrap?.invite_url ?? state.authConfig?.invite_url);
   if (url) {
     window.open(url, "_blank", "noopener");
     return;
@@ -553,7 +562,7 @@ function invite(): void {
   toast(
     state.mode === "demo"
       ? t("Convite do bot: fluxo separado do login (demonstração).")
-      : t("Entre com o Discord para gerar o convite da Sophia — convidar é um fluxo separado do login."),
+      : t("O convite da Sophia ainda está sendo configurado neste ambiente. Tente de novo em instantes."),
   );
 }
 
@@ -3751,7 +3760,7 @@ function bindChrome(): void {
     const pay = (e.target as HTMLElement).closest<HTMLElement>("[data-payment]");
     if (pay?.dataset.payment) toast(`${t(pay.dataset.payment)}: ${t("disponível ao assinar no painel")}`);
   });
-  document.querySelector("#ctaLoginBtn")?.addEventListener("click", login);
+  document.querySelector("#ctaInviteBtn")?.addEventListener("click", invite);
   $("#panelBtn").addEventListener("click", openControlPanel);
   $("#userChip").addEventListener("click", openSessionModal);
   $("#closeAuthModal").addEventListener("click", () => closeModal("#authModal"));
@@ -3826,23 +3835,6 @@ function bindChrome(): void {
   });
 }
 
-function showAuthErrorFromCallback(): void {
-  const params = new URLSearchParams(window.location.search);
-  const reason = params.get("auth_error");
-  if (!reason) return;
-  params.delete("auth_error");
-  const clean = `${window.location.pathname}${params.toString() ? `?${params}` : ""}${window.location.hash}`;
-  window.history.replaceState(null, "", clean);
-  const messages: Record<string, string> = {
-    cancelled: "Login cancelado. Quando quiser, toque em Entrar com Discord para tentar de novo.",
-    missing_code: "O login não foi concluído. Toque em Entrar com Discord para tentar de novo.",
-    login_failed: "Não consegui concluir seu login. Toque em Entrar com Discord para tentar de novo.",
-    host_not_configured: "O login ainda não está liberado neste endereço. Tente pelo endereço oficial do ambiente.",
-  };
-  toast(t(messages[reason] ?? messages.login_failed));
-  document.querySelector<HTMLElement>("#loginBtn, [data-login]")?.focus();
-}
-
 async function init(): Promise<void> {
   const build = document.querySelector<HTMLMetaElement>('meta[name="sophia-build"]')?.content.trim();
   const buildCode = document.querySelector<HTMLElement>("#buildCode");
@@ -3859,7 +3851,6 @@ async function init(): Promise<void> {
     state.guilds = DEMO_GUILDS;
     state.readOnly = false;
     showHome();
-    showAuthErrorFromCallback();
     return;
   }
   try {
@@ -3887,15 +3878,18 @@ async function init(): Promise<void> {
       // login fica fail-closed (modal amigável, sem redirect inválido).
       const payload = error.payload as {
         auth?: typeof state.authConfig;
+        invite_url?: string | null;
         preferences?: { theme?: ThemePreference; locale?: LocalePreference };
       } | null;
       state.authConfig = payload?.auth ?? null;
+      if (state.authConfig && payload?.invite_url !== undefined) {
+        state.authConfig.invite_url = payload.invite_url;
+      }
       if (payload?.preferences?.theme) applyTheme(payload.preferences.theme);
       if (payload?.preferences?.locale) applyLocale(payload.preferences.locale);
       state.mode = "public";
       state.readOnly = true;
       showHome();
-      showAuthErrorFromCallback();
       return;
     }
     // Sem back-end alcançável (404/rede): página pública somente leitura.
@@ -3904,7 +3898,6 @@ async function init(): Promise<void> {
     state.mode = "public";
     state.readOnly = true;
     showHome();
-    showAuthErrorFromCallback();
     toast(t("A Sophia está indisponível no momento. Tente de novo em instantes."));
   }
 }

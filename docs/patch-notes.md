@@ -1,3 +1,7 @@
+### 2026-12-18 — CTA final convida a Sophia Bot (0.8.23)
+
+O botão do bloco “Bora deixar o servidor incrível?” virou “Adicionar a Sophia ao meu servidor”: abre a tela oficial do Discord para escolher o servidor e adicionar a Sophia Bot, com permissões mínimas. Entrar com Discord no topo continua sendo só login do painel.
+
 ### 2026-12-18 — Mesma Sophia em todas as seções (0.8.22)
 
 Diversão, XP, Alertas, Customização e Comunidade agora mostram a mesma Sophia de Notícias e Moderação, cada uma no seu contexto. A Comunidade virou um quadro completo de festa com amigas, bolo, calendário, jornal e sugestões.

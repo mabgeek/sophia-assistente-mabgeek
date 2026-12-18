@@ -133,6 +133,8 @@ export interface FrontendBootstrap {
     sessions_url?: string;
     state_url?: string;
     bootstrap_url?: string;
+    /** Convite público do bot (também no 401 sem sessão); null = não configurado. */
+    invite_url?: string | null;
   };
   /** Contrato de sessões/dispositivos (PR nº 36), quando presente. */
   sessions?: SessionsContract;

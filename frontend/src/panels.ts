@@ -234,6 +234,31 @@ export function loginAction(
   return { kind: "oauth", url: auth.login_url, scopes };
 }
 
+/**
+ * Valida a URL de convite do bot vinda do back-end (bootstrap, inclusive
+ * no 401 público): só o authorize oficial do Discord, com escopo `bot` +
+ * `applications.commands`, Client ID numérico e permissões sem
+ * Administrator. Qualquer outra URL é recusada (fail-closed).
+ */
+export function inviteUrl(raw: string | null | undefined): string | null {
+  if (!raw) return null;
+  try {
+    const url = new URL(raw);
+    if (url.protocol !== "https:" || url.hostname !== "discord.com" ||
+        url.pathname !== "/oauth2/authorize") return null;
+    const clientId = url.searchParams.get("client_id") ?? "";
+    const scopes = new Set((url.searchParams.get("scope") ?? "").split(/\s+/));
+    const permissions = BigInt(url.searchParams.get("permissions") ?? "0");
+    if (!/^\d{17,20}$/.test(clientId) || !scopes.has("bot") ||
+        !scopes.has("applications.commands") || (permissions & 8n) !== 0n) {
+      return null;
+    }
+    return url.toString();
+  } catch {
+    return null;
+  }
+}
+
 export interface GuildAccess {
   profile: "Dono" | "Administrador" | "Gerenciar servidor" | "Membro";
   canManage: boolean;

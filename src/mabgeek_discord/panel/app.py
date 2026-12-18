@@ -232,6 +232,10 @@ class PanelApp:
                 return _json(401, {
                     "error": "Faça login com o Discord para continuar.",
                     "auth": self._panel.auth_payload(),
+                    # Convite público do bot (sem sessão): o CTA final da
+                    # página principal adiciona a Sophia ao servidor do
+                    # usuário; login SSO continua só identify/guilds.
+                    "invite_url": self._panel.public_invite_url(),
                 })
             payload = self._panel.frontend_bootstrap(
                 session.access_token, user_id=session.user_id

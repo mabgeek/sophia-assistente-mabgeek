@@ -19,6 +19,11 @@ def test_bootstrap_exige_login_e_devolve_guilds_e_modulos(tmp_path):
     assert unauthorized.status == 401
     # 0.8.4 fail-closed: 401 sinaliza auth.configured sem segredo.
     assert json.loads(unauthorized.body)["auth"]["configured"] is True
+    # CTA final público: convite do bot sem sessão (bot+commands, sem admin).
+    invite = json.loads(unauthorized.body)["invite_url"]
+    assert invite.startswith("https://discord.com/oauth2/authorize?")
+    assert "scope=bot%20applications.commands" in invite
+    assert json.loads(unauthorized.body)["auth"]["invite_url"] == invite
     cookie, csrf = login(app)
     status, body = _get(app, "/api/frontend/bootstrap", cookie)
     assert status == 200
