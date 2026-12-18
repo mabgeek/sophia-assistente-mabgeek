@@ -14,6 +14,7 @@ test("tela do cliente sem dados internos do projeto", async () => {
 
 test("callback sem code volta amigável para login", async () => {
   const app = await readFile(new URL("../src/app.ts", import.meta.url), "utf8");
-  assert.match(app, /auth_error/); assert.match(app, /Login cancelado/);
+  const panels = await readFile(new URL("../src/panels.ts", import.meta.url), "utf8");
+  assert.match(app, /auth_error/); assert.match(panels, /Login cancelado/);
   assert.match(app, /replaceState/); assert.match(app, /#loginBtn/);
 });

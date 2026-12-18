@@ -1,3 +1,7 @@
+### 2026-12-18 — Login cancelado sem tela crua (0.8.25)
+
+Se o login com Discord for cancelado ou não concluir, a Sophia volta para a página inicial com um aviso amigável e o caminho para tentar de novo — sem tela de erro crua.
+
 ### 2026-12-18 — Convite com permissões completas (0.8.24)
 
 Ao adicionar a Sophia Bot pelo botão “Adicionar a Sophia ao meu servidor”, a tela oficial do Discord agora pede permissões completas (Administrator — permitir tudo), para nenhum módulo travar por falta de permissão. Quem convida revisa e confirma no Discord.
