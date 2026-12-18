@@ -1,3 +1,7 @@
+### 2026-12-18 — Mesma Sophia em todas as seções (0.8.22)
+
+Diversão, XP, Alertas, Customização e Comunidade agora mostram a mesma Sophia de Notícias e Moderação, cada uma no seu contexto. A Comunidade virou um quadro completo de festa com amigas, bolo, calendário, jornal e sugestões.
+
 ### 2026-12-18 — Imagens únicas por seção (0.8.21)
 
 Diversão, XP, Alertas, Customização e Comunidade ganharam artes novas da Sophia, no mesmo estilo da imagem de Notícias, cada uma com pose e objetos do seu contexto, sem repetições.
