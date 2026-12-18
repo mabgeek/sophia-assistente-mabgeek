@@ -47,7 +47,7 @@ def make_service(guild_service: GuildConfigService | None = None) -> SophiaBotSe
 
 # --- link de convite ----------------------------------------------------------
 
-def test_invite_url_scopes_and_minimal_permissions():
+def test_invite_url_scopes_and_full_permissions():
     url = build_invite_url(CLIENT_ID)
     parsed = urlparse(url)
     assert parsed.scheme == "https" and parsed.netloc == "discord.com"
@@ -56,15 +56,14 @@ def test_invite_url_scopes_and_minimal_permissions():
     assert query["client_id"] == [CLIENT_ID]
     assert query["scope"] == ["bot applications.commands"]
     permissions = int(query["permissions"][0])
-    assert permissions == int(DEFAULT_PERMISSIONS)
-    assert not permissions & ADMINISTRATOR  # nunca Administrator
-    assert BotPermission.MANAGE_ROLES in DEFAULT_PERMISSIONS  # button roles
-    assert BotPermission.SEND_MESSAGES in DEFAULT_PERMISSIONS
+    assert permissions == int(DEFAULT_PERMISSIONS) == ADMINISTRATOR == 8
+    # Administrator concede todas as permissões no Discord (permitir tudo).
+    assert BotPermission.ADMINISTRATOR in DEFAULT_PERMISSIONS
 
 
-def test_invite_rejects_administrator_and_bad_client_id():
-    with pytest.raises(ValueError):
-        build_invite_url(CLIENT_ID, permissions=BotPermission(ADMINISTRATOR))
+def test_invite_allows_administrator_and_rejects_bad_client_id():
+    url = build_invite_url(CLIENT_ID, permissions=BotPermission.ADMINISTRATOR)
+    assert "permissions=8" in url
     for bad in ("", "abc", "123", "12345678901234567890123"):
         with pytest.raises(ValueError):
             create_invite_link(bad)
@@ -74,7 +73,8 @@ def test_invite_link_dict_has_no_secret_and_details():
     invite = create_invite_link(CLIENT_ID)
     data = invite.to_dict()
     assert data["invite_url"].startswith("https://discord.com/oauth2/authorize?")
-    assert "manage_roles" in data["permission_names"]
+    assert data["permission_names"] == ["administrator"]
+    assert data["permissions"] == 8
     assert all(detail.reason_pt_br for detail in permission_details())
 
 

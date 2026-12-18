@@ -165,8 +165,8 @@ class PanelService:
 
         O CTA da página principal convida a Sophia Bot sem exigir login no
         portal; a URL só carrega o Client ID público, escopos
-        ``bot applications.commands`` e permissões mínimas (nunca
-        Administrator). Placeholder/inválido devolve ``None`` para o front
+        ``bot applications.commands`` e permissões completas
+        (Administrator — permitir tudo, autorizado pela Rebeca). Placeholder/inválido devolve ``None`` para o front
         não mandar o usuário a um formulário inválido do Discord.
         """
         try:

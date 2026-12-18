@@ -467,12 +467,11 @@ test("cargos por reação: validação de pares e simulação unique", () => {
   assert.deepEqual(normal.roleIds.sort(), ["criativo", "jogador"]);
 });
 
-test("convite do bot: só authorize oficial bot+commands, sem Administrator", () => {
-  const ok = "https://discord.com/oauth2/authorize?client_id=123456789012345678&permissions=1099511627775&scope=bot%20applications.commands";
-  // permissions acima inclui Administrator (8): recusado
-  assert.equal(inviteUrl(ok), null);
-  const good = "https://discord.com/oauth2/authorize?client_id=123456789012345678&permissions=268435456&scope=bot%20applications.commands";
-  assert.equal(inviteUrl(good), good);
+test("convite do bot: só authorize oficial bot+commands, permissões completas (Administrator)", () => {
+  const full = "https://discord.com/oauth2/authorize?client_id=123456789012345678&permissions=8&scope=bot%20applications.commands";
+  assert.equal(inviteUrl(full), full); // Administrator = permitir tudo
+  const partial = "https://discord.com/oauth2/authorize?client_id=123456789012345678&permissions=268435456&scope=bot%20applications.commands";
+  assert.equal(inviteUrl(partial), null); // sem Administrator: recusado
   assert.equal(inviteUrl("https://evil.example/oauth2/authorize?client_id=123456789012345678&permissions=0&scope=bot%20applications.commands"), null);
   assert.equal(inviteUrl("https://discord.com/oauth2/authorize?client_id=PENDENTE&permissions=0&scope=bot%20applications.commands"), null);
   assert.equal(inviteUrl("https://discord.com/oauth2/authorize?client_id=123456789012345678&permissions=0&scope=identify%20guilds"), null);

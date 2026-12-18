@@ -2,7 +2,7 @@
 
 Como fazer a Sophia entrar em **qualquer servidor do Discord** — não só no
 servidor da MabGeek — e como ela se comporta em cada um: link de convite
-OAuth2, permissões mínimas, configuração separada por servidor e os limites
+OAuth2, permissões completas (Administrator), configuração separada por servidor e os limites
 honestos dessa fase.
 
 Pré-requisito: a Sophia **online** (processo do Gateway rodando), conforme
@@ -48,7 +48,7 @@ servidor** nele), revisa as permissões pedidas e confirma. A Sophia entra
 na hora e já responde `!ping`, `!status`, `!help` e menções — desde que o
 processo dela esteja online (item 5).
 
-## 3. Permissões pedidas — e por quê (mínimas, sem Administrator)
+## 3. Permissões pedidas — completas (Administrator, permitir tudo)
 
 | Permissão | Para quê |
 |---|---|
@@ -61,10 +61,12 @@ processo dela esteja online (item 5).
 | `manage_roles` | dar/remover cargos (button roles e cargos por reação) |
 | `use_application_commands` | comandos de barra (slash commands, escopo `applications.commands`) |
 
-Deliberadamente **fora**: `Administrator` e permissões de moderação como
-expulsar/banir. Se um servidor não quiser cargos por botão/reação, pode
-desmarcar `manage_roles` na tela de convite — comandos e menções continuam
-funcionando. Ver `docs/reaction-roles.md`.
+O convite pede `Administrator` (`permissions=8`), que no Discord concede
+**todas** as permissões da tabela acima e qualquer outra (canais, cargos,
+moderação, voz) — decisão da Rebeca em 2026-12-18 (“PERMITIR TUDO”), para
+nenhum módulo da Sophia travar por falta de permissão. Quem convida revisa
+na tela oficial do Discord e pode desmarcar antes de confirmar; nesse caso,
+módulos que dependem da permissão removida podem não funcionar.
 
 Atenção à **hierarquia de cargos**: para alternar um cargo, o cargo da
 Sophia precisa estar **acima** dele em Configurações do servidor → Cargos.
