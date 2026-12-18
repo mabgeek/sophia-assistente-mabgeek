@@ -1,4 +1,5 @@
 # Changelog — Sophia — Assistente Mab Geek
+- Front-end 0.8.22 (PATCH): mesma Sophia das artes de Notícias/Moderação em todas as seções — cabelo longo roxo escuro com mechas magenta/ciano, óculos redondos, presilha de estrela e moletom violeta com estrela branca; Diversão/XP/Alertas/Customização refeitas mantendo contexto e Comunidade refeita em quadro completo ilustrado (amigas, bolo, calendário de eventos, jornal e sugestões), sem board cortado.
 - Front-end 0.8.21 (PATCH): artes das seções refeitas no estilo da Sophia do megafone — mesma personagem, poses e objetos únicos por contexto (Diversão dados/coração/enquete/sorteio; XP degraus de estrelas/troféu/medalhas; Alertas sino/vídeo/live; Customização painéis/cores/pincel; Comunidade festa com amigos/bolo/calendário), sem repetir Notícias/Identidade.
 - Front-end 0.8.20 (PATCH): artes originais próprias para Diversão, XP, Alertas e Customização; Comunidade com arte própria, sem repetir imagens entre seções.
 
