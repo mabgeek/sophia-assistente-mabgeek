@@ -138,6 +138,18 @@ cliente existente), testes em `tests/test_patch_notes.py`.
 
 ## Não lançado (`develop`)
 
+### 2026-12-18 — Scripts de pipeline executáveis (PR nº 97)
+
+- **Interno:** os scripts de deploy das pipelines (`deploy-environment.sh`, `smoke-test.sh` e `switch-production.sh`) agora são versionados como executáveis no Git.
+- Impacto: um clone novo do repositório não quebra mais com `Permission denied` nem depende de `chmod` manual via SSM/MFA para rodar o deploy.
+- Detalhe técnico: https://github.com/mabgeek/sophia-assistente-mabgeek/pull/97
+
+### 2026-12-18 — Gateway por portas documentado (PR nº 71)
+
+- **Interno:** o `Caddyfile.example` agora documenta o gateway atual por portas — DEV `:8082` → painel `8101`, homologação `:8081/:80` → `8102` e teste `:8080` → `8103` — com blocos comentados de referência.
+- Impacto: quem sobe um ambiente novo não precisa redescobrir o roteamento; ressalva registrada no review: o exemplo de `DISCORD_REDIRECT_URI` em HTTP `:8082` está desatualizado frente ao redirect HTTPS via nip.io validado no DEV e deve ser corrigido num PR de docs seguinte.
+- Detalhe técnico: https://github.com/mabgeek/sophia-assistente-mabgeek/pull/71
+
 ### 2026-12-17 — Hero do DEV corrigido (0.8.15)
 
 - Hero volta à largura do protótipo (sem coluna espremida nem título cortado), onda separadora no lugar certo, tema claro/escuro consistente e códigos hex da paleta legíveis. Saíram da página pública as seções internas de fluxo e cards do Trello, com os itens de menu correspondentes.
