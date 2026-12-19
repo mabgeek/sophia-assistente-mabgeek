@@ -1,4 +1,5 @@
 # Changelog — Sophia — Assistente Mab Geek
+- Front-end 0.8.30 (PATCH): header compacto até 1600px (gaps/fonte/paddings menores, `min-width:0` nos links) para o botão “Iniciar sesión con Discord” não cortar na borda direita a 1536px em ES; ordem do menu e identidade inalteradas; teste de regressão do breakpoint.
 - Front-end 0.8.29 (PATCH): menu do topo na ordem da referência — Suporte, Comandos, Daily, Premium, Wiki, Equipe, Fan Arts, Patrocinadores e Lojinha de Sonhos — com ícones, barra azul/violeta e âncoras para seções próprias da Sophia; i18n PT-BR/EN/ES.
 - Front-end 0.8.28 (PATCH): label do CTA final alterado para “Me adiciona hihi!” a pedido da Rebeca, com i18n EN (“Add me, hehe!”) e ES (“¡Añádeme, jiji!”); o clique continua abrindo o convite oficial da Sophia Bot com Administrator.
 - Front-end 0.8.27 (PATCH): menu do topo reforçado igual ao protótipo (itens em maiúsculas, espaçamento de 30px, sem sublinhado de link) e CSS/JS versionados na index + no-cache para HTML/CSS/JS, para o navegador não servir o styles.css antigo com o HTML novo no DEV.
@@ -23,6 +24,9 @@ Todas as mudanças relevantes deste projeto são registradas aqui, seguindo
 ## [Não lançado]
 
 ### Corrigido
+
+- Deploy/pipelines (PR nº 97): scripts `deploy/pipelines/deploy-environment.sh`, `smoke-test.sh` e `switch-production.sh` versionados como executáveis (`100755`, mode-only, sem mudança de conteúdo), para clone novo não quebrar com `Permission denied` nem depender de `chmod` via SSM/MFA.
+- Documentação de deploy (PR nº 71): `deploy/pipelines/Caddyfile.example` documenta o gateway por portas (DEV `:8082` → painel `8101`, homologação `:8081/:80` → `8102`, teste `:8080` → `8103`) em blocos comentados, sem mudança de comportamento; ressalva: exemplo de `DISCORD_REDIRECT_URI` HTTP `:8082` desatualizado frente ao redirect HTTPS via nip.io do DEV.
 
 - Front-end 0.8.15 (PATCH): hero quebrado no DEV corrigido — a regra antiga `.hero{display:grid;grid-template-columns:1.15fr .85fr;padding:56px 6vw}` nunca era resetada, então a section virava grid de 2 colunas (conteúdo espremido em ~190px, título Pacifico cortado e onda como barra grossa na coluna ao lado); reset completo (`display:block;padding:0`), onda sobreposta à base (`margin-top:-56px`, fill conforme tema), título sem margem negativa, chips na escala da coluna, tema consistente (tipo-ex/plan-card/cmd-code/tcard nos dois modos) e paleta com nome/hex em spans próprios sempre legíveis. Removidas da página pública as seções internas “As telas e o fluxo do usuário” e “Cards sugeridos para o Trello” e os itens de menu correspondentes (Telas & fluxo / Cards do Trello), a pedido da Rebeca.
 
