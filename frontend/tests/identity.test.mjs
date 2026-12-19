@@ -19,8 +19,8 @@ test("identidade aprovada usa artes versionadas, sem emoji coruja no hero/marca"
 test("rodapé público só com versão semântica e build da pipeline, sem dado interno", async () => {
   const html = await readFile(new URL("../index.html", import.meta.url), "utf8");
   const pkg = JSON.parse(await readFile(new URL("../package.json", import.meta.url), "utf8"));
-  assert.equal(pkg.version, "0.8.29");
-  assert.match(html, /Sophia v0\.8\.29/);
+  assert.equal(pkg.version, "0.8.30");
+  assert.match(html, /Sophia v0\.8\.30/);
   assert.match(html, /name="sophia-build"/);
   assert.doesNotMatch(html, /patch notes|run id|pipeline|develop|PR nº|gateway|homologa|dados internos/i);
 });
@@ -63,7 +63,7 @@ test("topo igual ao protótipo: marca, menu, ações e espaçamento", async () =
   assert.match(css, /\.logo\{font-family:Pacifico,cursive;font-size:23px/);
   assert.match(css, /\.topnav \.navlinks\{display:flex;gap:18px[^}]*justify-content:center[^}]*align-items:center\}/);
   assert.match(css, /\.topnav \.navlinks a\{[^}]*font-size:12px[^}]*text-transform:uppercase[^}]*text-decoration:none/);
-  assert.match(html, /styles\.css\?v=0\.8\.29/);
+  assert.match(html, /styles\.css\?v=0\.8\.30/);
   for (const href of ["#support","#commands","#daily","#plans","#wiki","#team","#fan-arts","#sponsors","#dream-shop"]) assert.ok(html.includes(`href="${href}"`), href);
   // sem pill no INÍCIO, PT-BR com chevron, Sair escondido deslogado
   assert.match(css, /\.topnav \.navlinks a\.active\{background:none[^}]*text-decoration:none/);
@@ -157,4 +157,11 @@ test("0.8.27: cada seção com arte única no estilo megafone, sem repetir ident
   assert.deepEqual(arts, ["sophia-noticias.svg","sophia-moderacao.svg","sophia-diversao.svg","sophia-xp.svg","sophia-alertas.svg","sophia-customizacao.svg","sophia-comunidade.svg"]);
   assert.equal(new Set(arts).size, arts.length);
   for (const name of arts) assert.ok((await stat(new URL(`../assets/${name}`, import.meta.url))).size > 10000, name);
+});
+
+test("0.8.30: header compacto até 1600px, botão ES sem corte a 1536px", async () => {
+  const css = await readFile(new URL("../styles.css", import.meta.url), "utf8");
+  assert.match(css, /@media\(max-width:1600px\)\{\.topnav-in\{gap:10px;padding:0 12px\}/);
+  assert.match(css, /\.topnav \.navlinks\{gap:10px;min-width:0\}/);
+  assert.match(css, /\.btn-discord\{font-size:12\.5px;padding:7px 10px;gap:6px\}/);
 });

@@ -1,3 +1,7 @@
+### 2026-12-18 — Header em espanhol sem corte (0.8.30)
+
+Em telas até 1600px o topo fica mais compacto, para o botão “Iniciar sesión con Discord” caber inteiro a 1536px sem cortar na borda direita. Menu, ordem e identidade seguem iguais.
+
 ### 2026-12-18 — Menu completo (0.8.29)
 
 - Menu do topo com Suporte, Comandos, Daily, Premium, Wiki, Equipe, Fan Arts, Patrocinadores e Lojinha de Sonhos, nessa ordem, com ícones e âncoras para as seções da página.
