@@ -1,4 +1,5 @@
 # Changelog — Sophia — Assistente Mab Geek
+- Front-end 0.8.30 (PATCH): header compacto até 1600px (gaps/fonte/paddings menores, `min-width:0` nos links) para o botão “Iniciar sesión con Discord” não cortar na borda direita a 1536px em ES; ordem do menu e identidade inalteradas; teste de regressão do breakpoint.
 - Front-end 0.8.29 (PATCH): menu do topo na ordem da referência — Suporte, Comandos, Daily, Premium, Wiki, Equipe, Fan Arts, Patrocinadores e Lojinha de Sonhos — com ícones, barra azul/violeta e âncoras para seções próprias da Sophia; i18n PT-BR/EN/ES.
 - Front-end 0.8.28 (PATCH): label do CTA final alterado para “Me adiciona hihi!” a pedido da Rebeca, com i18n EN (“Add me, hehe!”) e ES (“¡Añádeme, jiji!”); o clique continua abrindo o convite oficial da Sophia Bot com Administrator.
 - Front-end 0.8.27 (PATCH): menu do topo reforçado igual ao protótipo (itens em maiúsculas, espaçamento de 30px, sem sublinhado de link) e CSS/JS versionados na index + no-cache para HTML/CSS/JS, para o navegador não servir o styles.css antigo com o HTML novo no DEV.

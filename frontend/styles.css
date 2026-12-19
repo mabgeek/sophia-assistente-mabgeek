@@ -594,3 +594,6 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible{ou
 
 .nav-icon{font-size:15px;line-height:1}.menu-section{scroll-margin-top:82px}.menu-section .chiprow{justify-content:center}
 @media(max-width:1240px){.topnav-in{grid-template-columns:auto 1fr auto}.burger{display:block;justify-self:end}.topnav .navlinks{display:none;position:absolute;top:100%;left:0;right:0;background:#2563eb;flex-direction:column;align-items:stretch;padding:10px 16px 16px}.topnav .navlinks.open{display:flex}.nav-right{grid-column:1/-1;justify-content:flex-end;padding-bottom:10px}}
+
+/* 0.8.30 — header compacto até 1600px: em ES ("Iniciar sesión con Discord" + 9 links nowrap) o botão cortava na borda direita a 1536px; compacta gaps/fonte/paddings sem mudar ordem nem identidade */
+@media(max-width:1600px){.topnav-in{gap:10px;padding:0 12px}.logo{font-size:20px}.topnav .navlinks{gap:10px;min-width:0}.topnav .navlinks a{font-size:11px;letter-spacing:0;gap:4px;padding:8px 1px}.nav-icon{font-size:13px}.nav-right{gap:6px}.ctrl-btn,.lang-select{font-size:12px;padding:6px 8px}.lang-select{padding-right:20px}.btn-discord{font-size:12.5px;padding:7px 10px;gap:6px}}
