@@ -1,96 +1,127 @@
 # ESPECIFICAÇÃO FUNCIONAL — FN 001 AUTENTICAÇÃO DISCORD
-**Sophia — Assistente MAB GEEK**
+**Sophia — Assistente MAB GEEK · Versão 2.0 (19/12/2026)**
+Refeita com o conceito de épicos e histórias e com as telas do protótipo intercaladas.
+Protótipo: https://muse.ai/s/sophia-telas-do-painel-wxl76xjxbxzbxerxy/6UENjFS4FKWOb1Gd_kwxYy5fWBviJjjnOXfgA0eeR8I
 
 | Campo | Valor |
 |---|---|
 | Código | FN 001 |
-| Título | Autenticação Discord (SSO) |
-| Épico | Acesso e conta |
+| Status | Em validação |
+| Solicitante | Cléo Nascimento (19/12/2026, #requisitos-sophia-assistente) |
 | Autor | Michel Piroutek (via Lume) |
-| Versão | 1.0 — 19/12/2026 |
-| Status | Em validação (solicitada por Cléo Nascimento em 19/12/2026 no canal #requisitos-sophia-assistente) |
-| Prioridade MoSCoW | Must |
+| Prioridade | Must |
 
-## 1. Objetivo e escopo
-**Necessidade do negócio:** somente pessoas autorizadas devem administrar comunidades na Sophia; a identidade da pessoa é a conta do Discord que ela já usa, sem criar senha nova na Sophia.
-**Dentro do escopo:** entrar no painel web com a conta Discord (SSO/OAuth2), identificar a pessoa e as comunidades (guilds) a que ela tem acesso, aplicar o perfil RBAC, manter e encerrar a sessão, registrar auditoria de acesso.
-**Fora do escopo:** cadastro com e-mail/senha, autenticação do bot no Discord (token do bot), premium/keys, moderação e demais funções do painel.
+## Como está organizada (épicos e histórias)
+- **Épico** = grande fatia do produto, em linguagem de negócio, várias sprints, agrupa histórias.
+- **Funcionalidade** = experiência completa do produto, semanas.
+- **História de usuário** = ação de um ator com valor, dias até uma sprint.
+- **Tarefa** = passo técnico (front/back), não é história.
 
-## 2. Atores e pré-condições
-- **Administrador/operador da comunidade** — pessoa com conta Discord e acesso a pelo menos uma comunidade atendida pela Sophia.
-- **Sophia (painel web)** — inicia o fluxo OAuth2 e cria a sessão.
-- **Discord** — provedor de identidade (OAuth2).
-- Pré-condição: bot Sophia presente na comunidade e pessoa com permissão definida [a definir: quais permissões do Discord habilitam o acesso ao painel].
+```
+ÉPICO EP-01 Acesso seguro à Sophia
+├─ Funcionalidade F-01 Entrar com Discord (SSO)
+│  ├─ HU01 Entrar com a conta Discord
+│  ├─ HU02 Cancelar ou trocar de conta na autorização
+│  └─ HU03 Entender o que a Sophia acessa (escopos)
+├─ Funcionalidade F-02 Escolher o servidor
+│  ├─ HU04 Ver só os servidores que posso configurar
+│  ├─ HU05 Buscar e favoritar servidor
+│  └─ HU06 Convidar a Sophia para servidor novo (fluxo separado do login)
+└─ Funcionalidade F-03 Sessão e permissões no painel
+   ├─ HU07 Acessar o painel conforme meu papel
+   ├─ HU08 Sair e encerrar a sessão
+   └─ HU09 Ter meus acessos registrados (auditoria)
+```
 
-## 3. Histórias de usuário
-- **HU01** — Como administrador de comunidade, quero entrar no painel com minha conta Discord, para não criar nem lembrar outra senha.
-- **HU02** — Como administrador, quero ver apenas as comunidades às quais tenho acesso, para não enxergar nem alterar dados de outras comunidades.
-- **HU03** — Como operador, quero que minhas ações respeitem meu perfil (RBAC), para não executar o que não é da minha alçada.
-- **HU04** — Como administrador, quero sair do painel e encerrar minha sessão, para proteger o acesso em computador compartilhado.
+## ÉPICO EP-01 — Acesso seguro à Sophia
+**Objetivo de negócio:** só quem administra um servidor acessa o painel dele, usando a conta Discord que já tem, sem senha nova.
+**Fora do escopo:** cadastro e-mail/senha, MFA próprio, token do bot, premium, módulos do painel.
 
-## 4. Requisitos funcionais
-- **RF01** — O sistema deve oferecer “Entrar com Discord” na tela inicial do painel.
-- **RF02** — Ao acionar, o sistema deve redirecionar para a autorização OAuth2 do Discord solicitando apenas os escopos necessários [a definir: escopos exatos, ex. `identify` e `guilds`].
-- **RF03** — Após autorização, o sistema deve validar o retorno (state anti-CSRF e código de autorização) antes de criar sessão; retorno inválido deve ser recusado com mensagem clara.
-- **RF04** — O sistema deve identificar a pessoa pelo ID Discord e registrar/atualizar seu cadastro (nome de exibição e avatar) sem armazenar a senha do Discord.
-- **RF05** — O sistema deve listar somente as comunidades (guilds) em que a pessoa tem acesso e a Sophia está presente, isoladas por `guild_id`.
-- **RF06** — O sistema deve aplicar o perfil RBAC da pessoa (admin/operator/auditor/viewer) a cada ação no painel [a definir: perfil global ou por comunidade].
-- **RF07** — Pessoa sem comunidade acessível deve ver mensagem explicando que não há comunidade disponível e como solicitar acesso, sem acesso a dados.
-- **RF08** — Se a pessoa negar a autorização no Discord, o sistema deve voltar à tela inicial com mensagem amigável, sem criar sessão.
-- **RF09** — O sistema deve manter a sessão pelo prazo definido e renovar/expirar conforme a regra [a definir: sessão persistida ou só em memória; prazo de expiração].
-- **RF10** — O sistema deve oferecer “Sair”, encerrando a sessão no painel imediatamente.
-- **RF11** — O sistema deve registrar em auditoria: entrada, saída, falha de autenticação e acesso negado, com pessoa, comunidade (quando houver), data/hora e resultado.
-- **RF12** — Tokens de acesso do Discord devem ficar somente no servidor, nunca expostos no navegador além do cookie de sessão protegido.
+### Funcionalidade F-01 — Entrar com Discord (SSO)
 
-## 5. Fluxos
-**Principal:** abrir painel → “Entrar com Discord” → autorizar no Discord → retorno validado → sessão criada → lista de comunidades acessíveis → selecionar comunidade → painel conforme perfil RBAC.
-**Alternativos/exceções:** autorização negada (RF08); sem comunidade acessível (RF07); retorno inválido/adulterado (RF03); Discord indisponível — mensagem de indisponibilidade temporária e nova tentativa, sem sessão parcial; sessão expirada — retorno à tela de entrada com aviso.
+> **Figura 1 — Página principal (protótipo):** hero “Oi, eu sou a Sophia”, mascote de cabelo roxo, botões “Convidar a Sophia”, “Saiba mais” e “Painel de controle”; topo com “Entrar com Discord”. Os três caminhos ficam separados: convidar o bot ≠ entrar no painel.
+> *(imagem: tela inicial do protótipo — ver link acima, seção hero)*
 
-## 6. Regras de negócio (propostas a validar)
-- **RN04 — Sessão do painel** (Acesso): acesso ao painel somente via SSO Discord; sem login local. Implementada por RF01–RF04, RF09, RF10. [A definir: sessão persistida e prazo.]
-- **RN01 — Isolamento por comunidade** (Acesso/dados): toda consulta e ação é isolada pelo `guild_id`; nenhuma tela cruza comunidades. Implementada por RF05.
-- **RN02 — Acesso por perfil** (Acesso): cada ação exige perfil RBAC autorizado. Implementada por RF06. [A definir: global ou por comunidade.]
-- **RN03 — Auditoria de ações** (Governança): acessos e negações geram registro de auditoria. Implementada por RF11. [A definir: prazo de retenção.]
+**HU01 — Entrar com a conta Discord**
+Como administrador de servidor, quero entrar no painel com minha conta Discord, para não criar outra senha.
+- RF01 Botão “Entrar com Discord” no topo e no CTA final; “Painel de controle” leva ao mesmo fluxo.
+- RF02 Redirecionar à autorização OAuth2 do Discord (escopos do protótipo: identify + email + guilds — a validar se e-mail é necessário).
+- RF03 Validar retorno (state anti-CSRF, código de uso único) antes de criar sessão.
+- Aceite: autorizado → sessão criada e tela “Seus Servidores”; retorno adulterado → recusado.
 
-## 7. Dados e validações
-- Pessoa: `discord_user_id` (chave), nome de exibição, avatar, último acesso.
-- Sessão: identificador, pessoa, criação, expiração, comunidade selecionada.
-- Vínculo pessoa–comunidade–perfil: `guild_id`, `discord_user_id`, perfil RBAC.
-- Validações: `state` OAuth2 conferido; código de autorização de uso único; cookie de sessão `HttpOnly`, `Secure` e `SameSite` [a definir valores finais com a equipe técnica].
+> **Figura 2 — Autorização no Discord (protótipo):** cartão “Sophia quer acessar sua conta Discord”, conta conectada, escopos marcados (nome/avatar, e-mail, servidores), aviso de redirecionamento para o Painel de Controle, botões Cancelar/Autorizar e aviso de que o app não lê nem envia mensagens.
+> *(imagem: tela de autorização do protótipo)*
 
-## 8. Telas e interface
-- Tela inicial com botão “Entrar com Discord” e texto curto do que será acessado.
-- Estados: carregando (retorno do Discord), erro de autorização, sem comunidade acessível, sessão expirada.
-- Cabeçalho do painel com nome/avatar da pessoa, comunidade selecionada e “Sair”.
+**HU02 — Cancelar ou trocar de conta**
+Como usuário, quero cancelar a autorização ou trocar de conta (“Não é você?”), para não entrar com a conta errada.
+- RF04 Cancelar volta à página principal sem sessão.
+- RF05 “Não é você?” permite trocar a conta no Discord [no protótipo é só aviso — implementar de verdade].
+- Aceite: cancelar não cria sessão nem registro de acesso concedido.
 
-## 9. Integrações
-- **Discord OAuth2:** autorização, identidade e guilds da pessoa. Falha do Discord não deve criar sessão nem vazar erro técnico ao usuário.
-- **Painel web Sophia:** consome a sessão e o perfil RBAC em todas as telas.
+**HU03 — Entender o que a Sophia acessa**
+Como usuário, quero ver claramente os escopos e os links de privacidade/termos, para autorizar com confiança.
+- RF06 Exibir escopos em linguagem simples e o que o app não pode fazer.
+- RF07 Links reais de política de privacidade e termos [no protótipo são avisos — publicar páginas].
+- Aceite: escopos exibidos = escopos solicitados; links abrem as páginas.
 
-## 10. Requisitos não funcionais
-- **RNF01 Segurança:** tokens só no servidor; cookie protegido; proteção anti-CSRF no fluxo OAuth2.
-- **RNF02 Desempenho:** retorno do Discord até o painel exibido em até [a definir] segundos em condições normais.
-- **RNF03 Disponibilidade:** indisponibilidade do Discord gera mensagem clara, sem perda de dados.
-- **RNF04 Privacidade:** coletar o mínimo do Discord; não armazenar senha; dados pessoais conforme LGPD [a definir: base legal e retenção].
-- **RNF05 Auditoria:** registros de acesso retidos por [a definir] e consultáveis por perfil auditor/admin.
-- **RNF06 Usabilidade:** entrada em no máximo 2 cliques a partir da tela inicial (botão + autorização).
+### Funcionalidade F-02 — Escolher o servidor
 
-## 11. Critérios de aceite
-1. Pessoa autorizada entra com Discord e vê só suas comunidades.
-2. Pessoa sem comunidade acessível não acessa dados e entende o motivo.
-3. Negar autorização no Discord não cria sessão.
-4. Retorno adulterado é recusado.
-5. Perfil viewer não executa ação de admin (tentativa registrada).
-6. “Sair” encerra a sessão; voltar pelo navegador não reabre o painel.
-7. Entrada, saída, falha e negação constam na auditoria.
+> **Figura 3 — Seus Servidores (protótipo):** busca, contadores (configuráveis/total, favoritos), cards com ícone, membros, selo de papel (Dono/Administrador/Moderador), favorito e botão “Configurar”; servidor sem a Sophia mostra “Convidar a Sophia”; banner Casa da Sophia.
+> *(imagem: tela de seleção de servidores do protótipo)*
 
-## 12. Rastreabilidade
-HU01 → RN04 → RF01–RF04 → aceite 1, 3, 4 · HU02 → RN01 → RF05, RF07 → aceite 1, 2 · HU03 → RN02 → RF06 → aceite 5 · HU04 → RN04 → RF09, RF10 → aceite 6 · RN03 → RF11 → aceite 7.
+**HU04 — Ver só os servidores que posso configurar**
+Como administrador, quero ver apenas servidores onde tenho papel de acesso e a Sophia está presente, para não enxergar dados de outros.
+- RF08 Listar guilds do usuário ∩ guilds com Sophia ∩ papel autorizado, isoladas por `guild_id` (RN01).
+- RF09 Regra do protótipo: só admins do servidor acessam o painel dele [a validar papéis exatos: Dono/Administrador/Moderador/Membro].
+- RF10 Sem servidor acessível: mensagem explicando e caminho para convidar a Sophia.
+- Aceite: membro comum não configura servidor; nenhum card cruza comunidades.
 
-## 13. Decisões em aberto (para Cléo/Michel)
-1. Permissões do Discord que habilitam acesso ao painel.
-2. Escopos OAuth2 exatos.
-3. Perfil RBAC global ou por comunidade.
-4. Sessão persistida ou em memória; prazo de expiração.
-5. Retenção da auditoria e dados pessoais (LGPD).
-6. Meta de desempenho do retorno (RNF02).
+**HU05 — Buscar e favoritar servidor**
+Como administrador de vários servidores, quero buscar e favoritar, para chegar rápido ao que uso.
+- RF11 Busca por nome; RF12 favorito persiste por usuário.
+- Aceite: busca filtra sem recarregar sessão; favorito permanece no próximo acesso.
+
+**HU06 — Convidar a Sophia (separado do login)**
+Como dono de servidor novo, quero convidar o bot, entendendo que é ação separada da autenticação.
+- RF13 Convite do bot é OAuth distinto do login; sucesso retorna à seleção de servidores.
+- Aceite: entrar com Discord não instala bot; convidar não cria sessão de painel por si só.
+
+> **Figura 4 — Convite do bot + sucesso (protótipo)** e **Figura 5 — Onboarding Casa da Sophia** (Convite → Contas → Avisos → Regras → Boas-vindas): fluxos vizinhos, fora do FN 001, citados para não confundir com autenticação.
+> *(imagens: diálogo de convite e onboarding do protótipo)*
+
+### Funcionalidade F-03 — Sessão e permissões no painel
+
+> **Figura 6 — Painel do servidor (protótipo):** menu lateral (Visão geral, Boas-vindas, Moderação, Notícias, Comandos, Cargos e níveis, Automações, Logs, Configurações) e cards de módulos.
+> **Figura 7 — Matriz de Permissões (protótipo):** papel × recurso (Dono/Administrador/Moderador/Membro).
+> *(imagens: visão geral e permissões do protótipo)*
+
+**HU07 — Acessar conforme meu papel**
+Como operador, quero que o painel respeite meu papel (RBAC), para não executar o que não é minha alçada.
+- RF14 Aplicar matriz papel × recurso em toda ação (RN02) [a definir: papel global ou por servidor; protótipo sugere por servidor].
+- RF15 Menu e ações indisponíveis ocultos ou desabilitados com explicação.
+- Aceite: moderador não altera o que é só de administrador; tentativa negada é registrada.
+
+**HU08 — Sair e encerrar a sessão**
+Como usuário, quero sair do painel, para proteger o acesso.
+- RF16 “Sair” no menu da conta encerra a sessão e volta à página principal com “Entrar com Discord”.
+- RF17 Sessão expira no prazo definido [a definir: persistida ou em memória; prazo].
+- Aceite: após sair, voltar pelo navegador não reabre o painel.
+
+**HU09 — Acessos registrados**
+Como responsável pela comunidade, quero auditoria de entradas, saídas e negações, para governança.
+- RF18 Registrar pessoa, servidor, data/hora e resultado (RN03) [a definir retenção].
+- Aceite: entrada, saída, falha e negação consultáveis por papel autorizado.
+
+## Requisitos não funcionais
+- RNF01 Tokens só no servidor; cookie HttpOnly/Secure/SameSite; anti-CSRF.
+- RNF02 Erro e carregamento do SSO com telas próprias [citados no protótipo, ainda não exibidos — desenhar].
+- RNF03 Discord indisponível: mensagem clara, sem sessão parcial.
+- RNF04 Privacidade/LGPD: mínimo necessário; justificar escopo de e-mail ou removê-lo.
+- RNF05 Desempenho do retorno: até [a definir] segundos.
+- RNF06 Consistência: corrigir inconsistências do protótipo (contadores que mudam, dois shells de painel, Premium Pessoal dentro do servidor).
+
+## Regras de negócio ligadas
+RN01 Isolamento por comunidade → HU04 · RN02 Acesso por perfil → HU07 · RN03 Auditoria → HU09 · RN04 Sessão via SSO Discord → HU01/HU08.
+
+## Decisões em aberto
+1. Escopo de e-mail é necessário? 2. Papéis que acessam o painel. 3. RBAC por servidor ou global. 4. Sessão persistida e prazo. 5. Retenção de auditoria. 6. Telas de erro/carregamento do SSO. 7. Páginas de privacidade/termos.
